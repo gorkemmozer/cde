@@ -169,6 +169,34 @@ describe('yükleme ve sürümleme', () => {
     expect(job?.data).toEqual({ versionId: doc.latestVersion.id, kind: 'fragments' });
   });
 
+  it('türev hazır olana kadar 409, hazır olunca indirilebilir; üye olmayana 404', async () => {
+    const v = doc.latestVersion.id;
+    const pending = await call('viewer', 'GET', `/versions/${v}/derivatives/fragments`);
+    expect(pending).toMatchObject({ status: 409, body: { error: 'derivative_pending' } });
+    expect((await call('viewer', 'GET', `/versions/${v}/derivatives/gltf`)).status).toBe(404);
+    expect((await call('outsider', 'GET', `/versions/${v}/derivatives/fragments`)).status).toBe(
+      404,
+    );
+
+    // Worker'ın yapacağını taklit et: çıktıyı yaz, türevi hazır işaretle
+    const key = `derivatives/${v}/model.frag`;
+    await infra.deps.derivatives.delete(key).catch(() => undefined);
+    const s3 = infra.s3;
+    const { PutObjectCommand } = await import('@aws-sdk/client-s3');
+    await s3.send(
+      new PutObjectCommand({ Bucket: config.S3_BUCKET_DERIVATIVES, Key: key, Body: 'FRAG' }),
+    );
+    await db.derivative.update({
+      where: { versionId_kind: { versionId: v, kind: 'fragments' } },
+      data: { status: 'ready', storageKey: key },
+    });
+
+    const ready = await call('viewer', 'GET', `/versions/${v}/derivatives/fragments`);
+    expect(ready.status).toBe(200);
+    expect(await (await fetch(ready.body.url)).text()).toBe('FRAG');
+    await infra.deps.derivatives.delete(key);
+  });
+
   it('aynı adla yükleme yeni sürüm oluşturur; klasör son sürümü gösterir', async () => {
     const res = await upload(
       'editor',

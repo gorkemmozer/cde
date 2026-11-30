@@ -1,4 +1,4 @@
-import { convertJobId, QUEUES, type ConvertJob } from '@cde/shared';
+import { CONVERT_JOB_OPTIONS, convertJobId, QUEUES, type ConvertJob } from '@cde/shared';
 import { Queue } from 'bullmq';
 import type { Redis } from 'ioredis';
 
@@ -12,13 +12,7 @@ export function createJobQueue(connection: Redis): JobQueue {
   const convert = new Queue<ConvertJob>(QUEUES.convert, { connection });
   return {
     async enqueueConvert(job) {
-      await convert.add('convert', job, {
-        jobId: convertJobId(job),
-        attempts: 3,
-        backoff: { type: 'exponential', delay: 30_000 },
-        removeOnComplete: 1000,
-        removeOnFail: 5000,
-      });
+      await convert.add('convert', job, { ...CONVERT_JOB_OPTIONS, jobId: convertJobId(job) });
     },
     close: () => convert.close(),
   };

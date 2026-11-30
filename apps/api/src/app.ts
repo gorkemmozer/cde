@@ -21,6 +21,8 @@ export interface AppDeps {
   users: UserStore;
   db: PrismaClient;
   storage: FileStorage;
+  /** Dönüştürülmüş çıktılar (cde-derivatives) */
+  derivatives: FileStorage;
   jobs: JobQueue;
 }
 
@@ -37,7 +39,7 @@ export function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
   app.register(memberRoutes(deps.db, deps.users));
   app.register(folderRoutes(deps.db, deps.users));
   app.register(uploadRoutes(deps));
-  app.register(documentRoutes(deps.db, deps.users, deps.storage));
+  app.register(documentRoutes(deps.db, deps.users, deps.storage, deps.derivatives));
 
   return app;
 }

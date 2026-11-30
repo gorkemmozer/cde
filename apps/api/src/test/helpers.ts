@@ -74,6 +74,7 @@ export async function buildTestApp(overrides: Partial<AppDeps> = {}) {
     // Birim testlerinde DB'ye dokunan rotalar çağrılmaz; DB davranışı *.int.test.ts'te
     db: unavailable<AppDeps['db']>('DB'),
     storage: unavailable<AppDeps['storage']>('S3'),
+    derivatives: unavailable<AppDeps['derivatives']>('S3'),
     jobs: unavailable<AppDeps['jobs']>('kuyruk'),
     ...overrides,
   });

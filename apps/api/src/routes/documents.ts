@@ -1,4 +1,4 @@
-import { documentVersionsSchema, downloadUrlSchema } from '@cde/shared';
+import { derivativeKindSchema, documentVersionsSchema, downloadUrlSchema } from '@cde/shared';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -6,11 +6,16 @@ import { getActor, requireFolderAccess } from '../access/access.js';
 import { audit } from '../access/audit.js';
 import { toVersion, versionInclude } from '../files/mapping.js';
 import type { PrismaClient } from '@cde/db';
-import { notFound } from '../http/errors.js';
+import { HttpError, notFound } from '../http/errors.js';
 import { PRESIGN_TTL_SECONDS, type FileStorage } from '../infra/storage.js';
 import type { UserStore } from './me.js';
 
-export function documentRoutes(db: PrismaClient, users: UserStore, storage: FileStorage) {
+export function documentRoutes(
+  db: PrismaClient,
+  users: UserStore,
+  storage: FileStorage,
+  derivatives: FileStorage,
+) {
   return async (app: FastifyInstance) => {
     const r = app.withTypeProvider<ZodTypeProvider>();
 
@@ -63,6 +68,44 @@ export function documentRoutes(db: PrismaClient, users: UserStore, storage: File
         );
         const url = await storage.presignDownload(version.storageKey, version.document.name);
         return { url, expiresInSeconds: PRESIGN_TTL_SECONDS };
+      },
+    );
+
+    // Görüntüleyici için dönüştürülmüş çıktı (ör. .frag); hazır değilse 409 ve durum
+    r.get(
+      '/versions/:versionId/derivatives/:kind',
+      {
+        schema: {
+          params: z.object({ versionId: z.uuid(), kind: derivativeKindSchema }),
+          response: { 200: downloadUrlSchema },
+        },
+      },
+      async (request) => {
+        const actor = await getActor(request, users);
+        const { versionId, kind } = request.params;
+        const version = await db.version.findUnique({
+          where: { id: versionId },
+          include: { document: { select: { folderId: true, deletedAt: true } } },
+        });
+        if (!version || version.document.deletedAt) throw notFound('Sürüm');
+        await requireFolderAccess(db, actor, version.document.folderId, 'document.read');
+        const d = await db.derivative.findUnique({
+          where: { versionId_kind: { versionId, kind } },
+        });
+        if (!d) throw notFound('Görüntüleme çıktısı');
+        if (d.status !== 'ready' || !d.storageKey) {
+          throw new HttpError(
+            409,
+            `derivative_${d.status}`,
+            d.status === 'failed'
+              ? `Dönüştürme başarısız: ${d.error ?? ''}`
+              : 'Dosya henüz görüntülemeye hazır değil',
+          );
+        }
+        return {
+          url: await derivatives.presignDownload(d.storageKey, `${kind}.bin`),
+          expiresInSeconds: PRESIGN_TTL_SECONDS,
+        };
       },
     );
   };

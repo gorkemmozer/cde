@@ -42,6 +42,7 @@ export function createInfraDeps(config: Config) {
     users: new PrismaUserStore(prisma),
     db: prisma,
     storage: createS3Storage(s3, publicS3, config.S3_BUCKET_FILES),
+    derivatives: createS3Storage(s3, publicS3, config.S3_BUCKET_DERIVATIVES),
     jobs,
   };
 
