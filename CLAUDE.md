@@ -93,6 +93,11 @@ parola `Test1234!` (yalnızca geliştirme). Realm dosyası değişince `pnpm inf
 - Derivative: bir Version'ın dönüştürülmüş web çıktısı
 - Issue / RFI: bir Version'a ve isteğe bağlı konuma (pin) bağlı kayıt
 
-## Yol haritası
+## Yol haritası ve proje günlüğü
 
-Fazlar ve açık denemeler (spike) için: `docs/roadmap.md`
+`docs/roadmap.md` projenin tek durum kaynağıdır: güncel durum, sıradaki dilim, ortamı ayağa
+kaldırma, fazların ayrıntılı görevleri, açık riskler ve **karşılaşılan zorluklar ve çözümleri**.
+
+- Yeni oturuma başlarken (veya bağlam sıfırlandığında) önce bu dosya okunur.
+- Her dilim bittiğinde güncellenir: durum tablosu, dilim durumu ve yaşanan her yeni sorun
+  (belirti → sebep → çözüm → kodda nerede) bölüm 5'e eklenir.

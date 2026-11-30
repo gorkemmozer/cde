@@ -1,40 +1,373 @@
-# Yol haritası
+# Yol haritası ve proje günlüğü
 
-Ayrıntılı plan: "Yerel CDE Projesi – Claude Code Yol Haritası" dokümanı. Burada yalnızca
-güncel durum ve dokümana sonradan eklenen maddeler tutulur.
+Bu dosya projenin **tek durum kaynağıdır**: ne yapıldı, sırada ne var, hangi sorunla
+karşılaşılıp nasıl çözüldü. Yeni bir oturum (veya bağlamı sıfırlanmış bir oturum) önce bu
+dosyayı okur. Her dilim bittiğinde güncellenir.
 
-## Faz 0 – Hazırlık ve iskelet (Hafta 1–2) ✅
+- Orijinal plan: "Yerel CDE Projesi – Claude Code Yol Haritası" (PDF, 4 faz, ~8 ay)
+- Mimari kararlar: `docs/adr/` (0001–0008)
+- Kurallar ve komutlar: `CLAUDE.md`
+- Depo: https://github.com/gorkemmozer/cde (özel), ana dal `main`
 
-- [x] 0.1 Monorepo iskeleti, CLAUDE.md, lint/typecheck/test komutları
-- [x] 0.2 docker-compose: PostgreSQL, Redis, SeaweedFS (MinIO yerine, ADR 0003), Keycloak (realm import + test kullanıcıları), Caddy
-- [x] 0.3 API: sağlık uç noktası (DB/Redis/S3), Prisma bağlantısı, Keycloak JWT doğrulama, `/me` (ADR 0005)
-- [x] 0.4 Web: oidc-client-ts ile giriş/çıkış, korumalı rota, boş proje listesi; Playwright testi
-- [x] 0.5 CI (GitHub Actions): lint, typecheck, test, build, `infra:smoke`, `db:deploy`, `db:check`, `test:int`, e2e
+---
 
-## Faz 1 – Files + PDF/IFC görüntüleme ve ölçü (Hafta 3–10)
+## 1. Güncel durum
 
-Faz başında, kodlamadan önce iki deneme (spike) yapılır; sonuçları ADR olarak yazılır.
+|                    |                                                                     |
+| ------------------ | ------------------------------------------------------------------- |
+| Son güncelleme     | 2026-11-30                                                          |
+| Faz                | **Faz 1** (Files + PDF/IFC görüntüleme ve ölçü)                     |
+| Tamamlanan         | Faz 0 (0.1–0.5), Faz 1 spike'ları (That Open, PDF snap), 1.1a, 1.1b |
+| **Sıradaki dilim** | **1.2 Dosya yükleme ve sürümleme** (bkz. Faz 1 → 1.2)               |
+| `main`             | CI yeşil; birim 49, entegrasyon 23, e2e 11 test                     |
 
-- [x] **Spike: That Open Engine sürüm seçimi** → ADR 0006 (3.6.x sabit). Takip:
-  - [ ] 100 MB+ gerçek IFC ile dönüştürme süresi/bellek (hedef: 200 MB < 5 dk)
-  - [ ] Geliştirme makinesinde (gerçek GPU) FPS ölçümü – `spikes/thatopen`
-  - [ ] Aykırı elemanları dışlayan kamera sığdırma; ölçü etiketi görünürlüğü
-- [x] **Spike: PDF vektör snap** → ADR 0007 (pdf.js 6.5 + Flatbush, tarayıcıda). Kalibrasyonla
-      461/461 ölçü ±%0,5 içinde. Takip:
-  - [ ] Kesişim snap'i, eş doğrusal birleştirme ve snap önceliği (viewer2d)
-  - [ ] Farklı kaynaklardan PDF örnekleri (Revit, AutoCAD plot, taranmış) ile aynı testler
+### Şu an çalışan özellikler
 
-### Faz 1 kod dilimleri
+- Keycloak ile giriş/çıkış (PKCE), tüm sayfalar korumalı
+- Proje oluşturma (yalnızca `project-creator` realm rolü), listeleme, arşivleme
+- Üye ekleme (e-posta), rol değiştirme, çıkarma; son yönetici korumalı
+- Klasör ağacı: gezinme (breadcrumb), klasör oluşturma; klasör yetkisi (yalnızca yükseltir)
+  veri modelinde ve API'de var, arayüzü yok
+- İşlem kaydı (audit log) her değişiklikte
+- `/health`: DB, Redis, iki S3 bucket'ı
 
-- [x] 1.1a Veri modeli (Project, Member, Folder, FolderGrant, Document, Version, Derivative,
-      AuditLog), yetki fonksiyonları, proje/üye/klasör API'leri (ADR 0008)
-- [x] 1.1b Web: proje listesi ve oluşturma, klasör gezgini, üye yönetimi, proje arşivleme + e2e
-- [ ] Klasör yetkisi yönetimi API/UI; klasör yeniden adlandırma/silme
+---
 
-## Faz 2 – DWG ve SKP dönüştürme, markup, Issues (Hafta 11–18)
+## 2. Yeni oturumda devam etmek için
 
-- Faz öncesi: ODA File Converter ve SketchUp SDK lisans şartlarının kontrolü.
+### 2.1 Ortamı ayağa kaldırma
 
-## Faz 3 – Revit ve RFI (Hafta 19–26)
+```bash
+cd /home/user/cde
+docker info >/dev/null 2>&1 || (dockerd > /tmp/dockerd.log 2>&1 &)   # bulut oturumunda daemon kapalı gelebilir
+pnpm install                 # postinstall Prisma client'ı üretir
+pnpm infra:up                # sağlıklı olana kadar bekler (~45 sn)
+pnpm db:deploy
+pnpm infra:smoke && pnpm test && pnpm test:int && pnpm e2e
+```
 
-## Faz 4 – Forms, mobil, raporlar, canlıya alma (Hafta 27–34)
+### 2.2 Bu bulut ortamına özgü notlar
+
+- **Docker daemon** konteyner yeniden başlayınca kapalı gelir; `dockerd &` ile başlatılır.
+  Volume'lar kaybolmuş olabilir → `pnpm infra:up && pnpm db:deploy`.
+- **İmajlar:** `quay.io` ağda engelli → Keycloak Docker Hub'dan (`keycloak/keycloak`).
+  Docker Hub zaman zaman `429 Too Many Requests` verir → 20 sn bekleyip tekrar çek.
+- **GitHub:** `gh` CLI'ın token'ı geçersiz. Bu deponun API'si `curl` ile çalışır (proxy kimlik
+  ekler). CI sonucu:
+  ```bash
+  curl -s "https://api.github.com/repos/gorkemmozer/cde/actions/runs?head_sha=$(git rev-parse HEAD)"
+  ```
+  İş log'u: `.../actions/jobs/{job_id}/logs`. Push için `git -c push.negotiate=true push`.
+  **Uzak dal silme proxy tarafından reddedilir** (eski dallar GitHub arayüzünden silinir).
+- **Playwright:** önceden kurulu sürüm 1.63.0 (`/opt/pw-browsers`); `@playwright/test` aynı
+  sürüme sabit. Tekrar `playwright install` yapılmaz.
+- **GPU yok:** tarayıcı SwiftShader kullanır; FPS ölçümleri gerçek makineyi temsil etmez.
+- Kullanıcının bilgisayarındaki dosyalara erişim yok; örnek dosyalar GitHub'a yüklenir (web
+  arayüzü dosya başına 25 MB sınırlı).
+
+### 2.3 Çalışma yöntemi (her dilim)
+
+1. Dilim 1–3 saatlik olacak şekilde bölünür; büyükse ikiye ayrılır (ör. 1.1a / 1.1b).
+2. Tasarım kararları kısaca kullanıcıya söylenir, onay alınır.
+3. Dal: `feat/...`, `spike/...`. Kod + birim testleri + gerekiyorsa `*.int.test.ts` ve e2e.
+4. **Doğrulama:** `pnpm format:check lint typecheck test test:int e2e`; kritik yetki
+   kurallarında **mutasyon kontrolü** (kuralı bilerek boz → test kırılmalı → geri al).
+   Yeni testler ilk seferde geçerse şüphelenilir.
+5. Gerçek bileşenle doğrulama: gerçek Keycloak girişi, gerçek S3, ekran görüntüsü.
+6. ADR (önemli karar varsa), `CLAUDE.md` (yeni kural), **bu dosya** güncellenir.
+7. Push → CI yeşil → `main`'e fast-forward birleştirme (kullanıcı PR istemedi) → kullanıcıya
+   özet → bir sonraki dilim için onay.
+
+---
+
+## 3. Fazlar
+
+Durum işaretleri: ✅ bitti · 🔄 sürüyor · ⏳ bekliyor
+
+### Faz 0 – Hazırlık ve iskelet ✅
+
+**Bitti tanımı:** Temiz makinede `docker compose up -d && pnpm dev` sonrası giriş yapılabiliyor,
+CI yeşil. → Sağlandı (CI her push'ta sıfırdan doğruluyor).
+
+| Dilim  | İçerik                                                                                   | Sonuç / not                   |
+| ------ | ---------------------------------------------------------------------------------------- | ----------------------------- |
+| 0.1 ✅ | pnpm + Turborepo, web/api/worker/shared, TS strict, ESLint, Prettier, Vitest, CLAUDE.md  | TS 6.0'a sabit (ADR 0002)     |
+| 0.2 ✅ | docker-compose: PostgreSQL 16, Redis 7, **SeaweedFS** (MinIO yerine), Keycloak 26, Caddy | ADR 0003, 0004; `infra:smoke` |
+| 0.3 ✅ | Prisma 7, Keycloak JWT doğrulama (varsayılan korumalı), `/health`, `/me`                 | ADR 0005                      |
+| 0.4 ✅ | oidc-client-ts girişi, korumalı rotalar, Playwright e2e                                  |                               |
+| 0.5 ✅ | GitHub Actions: `checks` + `integration` (compose, migration, `db:check`, int, e2e)      | ~35 sn + ~2 dk                |
+
+### Faz 1 – Files + PDF/IFC görüntüleme ve ölçü 🔄
+
+**Hedef:** Ekip gerçek bir projede PDF ve IFC yükleyip revizyonlarıyla yönetir, tarayıcıda
+açıp ölçü alır. Faz sonunda ilk pilot.
+
+**Bitti tanımı:** 200 MB IFC 5 dk içinde görüntülenebilir; PDF'te kalibrasyondan sonra bilinen
+ölçü ±%0,5; Görüntüleyici rolü dosya yükleyemez.
+
+#### Spike'lar ✅
+
+- **That Open Engine** → ADR 0006. 3.6.x sabit. 15 MB Tekla IFC: dönüştürme 28 sn / 0,5 GB,
+  tarayıcıda 1,6 sn; seçim, özellikler, snap, ölçü, kesit çalışıyor; geometri mm doğru.
+- **PDF vektör snap** → ADR 0007. pdf.js 6.5 + Flatbush, tarayıcıda ~1 sn. Pafta sistematik
+  %1 küçük → **kalibrasyon zorunlu**; tek ölçüyle kalibrasyon sonrası 461/461 ölçü ±%0,5.
+
+#### Kod dilimleri
+
+| Dilim   | Durum           | İçerik                                                                                          |
+| ------- | --------------- | ----------------------------------------------------------------------------------------------- |
+| 1.1a    | ✅              | Veri modeli (8 tablo), `can`/`effectiveFolderRole`, proje/üye/klasör API'leri, audit (ADR 0008) |
+| 1.1b    | ✅              | Web: proje listesi/oluşturma, klasör gezgini, üyeler, proje arşivleme; Türkçe sıralama          |
+| **1.2** | ⏳ **sıradaki** | Dosya yükleme ve sürümleme (aşağıda)                                                            |
+| 1.3     | ⏳              | IFC worker                                                                                      |
+| 1.4     | ⏳              | `packages/viewer3d`                                                                             |
+| 1.5     | ⏳              | `packages/viewer2d` + kalibrasyon                                                               |
+| 1.6     | ⏳              | Arama (dosya adı, metadata)                                                                     |
+| 1.7     | ⏳              | Klasör yetkisi yönetimi UI/API; klasör yeniden adlandırma/silme                                 |
+| 1.8     | ⏳              | Faz sonu güvenlik/yetki gözden geçirmesi (ayrı oturum), pilot hazırlığı                         |
+
+**1.2 Dosya yükleme ve sürümleme – plan**
+
+- API: `POST /folders/:id/uploads` → yükleme oturumu (Document bul/oluştur, sonraki sürüm no,
+  S3 `CreateMultipartUpload`, parça başına presigned URL); `POST /uploads/:id/complete` →
+  `CompleteMultipartUpload`, `Version` + `Derivative(pending)` kaydı, `convert` işi kuyruğa;
+  iptal ucu (`AbortMultipartUpload`). Yetki: `document.upload` (editor+), klasör yetkisiyle.
+- S3 anahtarı: `projects/{projectId}/versions/{versionId}/{dosyaAdı}`; parça 8–16 MB;
+  `Version.storageKey` benzersiz. Yarım kalan yüklemeler için temizlik (lifecycle veya iş).
+- Web: sürükle-bırak + ilerleme çubuğu, parçalar paralel (3–4), yeniden deneme; klasör
+  listesinde dokümanlar (ad, sürüm, boyut, yükleyen, tarih, dönüştürme durumu).
+- Revizyon geçmişi, indirme (presigned GET, `Content-Disposition`), audit.
+- Kuyruk adları/iş şeması `packages/shared`'e taşınır (şu an `apps/worker/src/queues.ts`).
+- Testler: int (yetki, sürüm numarası yarışı, aynı ad = yeni sürüm), e2e (gerçek küçük IFC
+  ve PDF yükle, sürüm 2, indir). 2 GB üstü için en az bir yük testi (sentetik dosya).
+
+**1.3 IFC worker:** `IfcImporter` → `.frag` → `cde-derivatives/derivatives/{versionId}/model.frag`
+(üzerine yaz, ADR 0006), durum `processing → ready/failed`, deneme sayısı; eşzamanlılık 1,
+bellek sınırı; `BULGARYBAR` ile int testi; küçük resim (thumbnail).
+
+**1.4 viewer3d:** gezinme, model ağacı, seçim + özellik paneli, kesit, çoklu model, ölçü
+(mesafe/alan/açı, köşe/kenar snap), `showLogo=false`, aykırı elemanları dışlayan sığdırma,
+ölçü etiketi görünürlüğü. Fragments worker dosyası web build'ine kopyalanır.
+
+**1.5 viewer2d:** pdf.js ile sayfa gezinme, zoom (yakında tile çizim), metin arama, çok
+sayfalı paftalar; kalibrasyon `(versionId, sayfa)` için birim + oran olarak kaydedilir
+(yeni tablo); mesafe, çoklu çizgi, alan; snap: eş doğrusal birleştirme, kesişim, öncelik.
+Kalibre edilmemiş sayfada uyarı.
+
+**Spike takipleri:**
+
+- [ ] 100 MB+ gerçek IFC ile dönüştürme süresi/bellek (hedef 200 MB < 5 dk) – büyük dosya
+      GitHub web arayüzüyle yüklenemez; aktarım yolu kullanıcıyla konuşulacak
+- [ ] Gerçek GPU'da FPS (`spikes/thatopen`, kullanıcının makinesinde)
+- [ ] Farklı kaynaklı PDF'ler (Revit, AutoCAD plot, taranmış) ile ADR 0007 testleri
+- [ ] AUM-Steel modelinde ana yapıdan uzak elemanlar – Tekla'da kalmış nesneler mi?
+      (kullanıcıya soruldu)
+
+### Faz 2 – DWG ve SKP dönüştürme, markup, Issues ⏳
+
+**Hedef:** DWG ve SKP açılıp ölçülebiliyor; model ve paftalarda işaretleme, konuma bağlı Issue.
+**Bitti tanımı:** Örnek DWG'lerin en az %90'ı AutoCAD görünümüyle uyumlu; bir Issue BCF ile
+Revit'e aktarılıp geri alınabiliyor.
+
+- **Faz öncesi:** ODA File Converter ve SketchUp SDK lisans/kullanım şartları okunur.
+- Windows worker makinesi: BullMQ'dan `dwg` ve `skp` kuyruklarını dinleyen Node servisi (ayrı VM).
+- **DWG spike (1 hafta):** ODA File Converter → DXF → vektör JSON; gerçek paftalarla xref, SHX
+  fontlar, layout/paper space, katmanlar test edilir. %90 altıysa ODA Drawings SDK fiyatı → ADR.
+  (LibreDWG: GPL ve kalite düşük, değerlendirme dışı.)
+- DWG görüntüleme: katman aç/kapa, layout seçimi, DWG birimleriyle doğrudan ölçü (kalibrasyon yok).
+- SKP dönüştürücü: SketchUp C SDK ile C++ CLI (CMake), SKP → glTF; gruplar ve bileşen
+  örnekleri düğüm hiyerarşisi olarak, malzemeler.
+- Markup: 2D ve 3D'de bulut, ok, metin, dikdörtgen, serbest çizim; revizyona bağlı kayıt.
+- Revizyon karşılaştırma: iki PDF/DWG revizyonunu renkli üst üste gösterme.
+- Issues: başlık, açıklama, tip, durum, öncelik, atanan, termin, fotoğraf, yorumlar; modelde /
+  paftada pin ve kamera konumu. Liste: filtreler, Excel dışa aktarım. BCF 3.0 içe/dışa aktarım.
+- Bildirimler: uygulama içi + e-posta (yerel SMTP).
+
+### Faz 3 – Revit ve RFI ⏳
+
+**Hedef:** Tasarımcılar Revit'ten tek tıkla yayınlıyor; RFI süreci sistem üzerinden.
+**Bitti tanımı:** Gerçek bir Revit projesi eklentiyle 10 dk içinde görüntülenebilir; bir RFI
+baştan sona sistemden yürütülebilir.
+
+- Revit eklentisi (C#, `plugins/revit-publisher`): ribbon'da "CDE'ye yayınla", WPF'te
+  proje/klasör seçimi, API token ile giriş; seçili 3D görünümleri sabit IFC exporter profiliyle
+  IFC4 olarak dışa aktarıp presigned akışla yükleme; ElementId/UniqueId özelliklerde korunur;
+  isteğe bağlı paftaları PDF yayınlama.
+- Revit 2023–2024 (.NET Framework 4.8) ve 2025+ (.NET 8) için iki derleme.
+- Paralel araştırma: ODA BimRv deneme lisansıyla RVT'yi sunucuda doğrudan dönüştürme;
+  kalite/maliyet karşılaştırması → ADR.
+- RFI: otomatik numara, konu, soru, ekler, model/pafta referansı, cevap verecek kişi, termin,
+  ilgili kişiler. Akış: Taslak → Gönderildi → Cevaplandı → Kapatıldı (iade / yeniden açma);
+  her adımda bildirim. Durum makinesi `packages/shared`'de testleriyle. RFI PDF (firma
+  şablonu) ve gecikme raporu.
+
+### Faz 4 – Forms, mobil, raporlar, canlıya alma ⏳
+
+**Hedef:** Saha formları telefondan, internet olmadan da; sistem yedekli ve izlenen şekilde üretimde.
+**Bitti tanımı:** Pilot proje ACC olmadan 2 hafta yürütüldü; yedekten geri yükleme test edildi
+ve 1 saatin altında tamamlandı.
+
+- Form şablonu oluşturucu (Zod JSON şeması, `packages/shared`): metin, sayı, tarih, seçim,
+  evet/hayır/uygulanamaz, fotoğraf, imza, tablo; bölümler. Yanıtlar JSONB.
+- Form doldurma (mobil uyumlu), "Hayır" cevabından Issue açma; PDF çıktısı, onay/imza akışı.
+- PWA (vite-plugin-pwa): ana ekrana ekleme, çevrimdışı doldurma ve fotoğraf (IndexedDB),
+  bağlantı gelince sırayla senkron; Playwright ile çevrimdışı senaryo testi.
+- Panolar: açık Issue/RFI, gecikenler, kişi bazlı yük.
+- Canlıya alma: sunucu kurulumu, **HTTPS (Caddy) ve Keycloak'ın da Caddy arkasına alınması**,
+  `/health`'in yalnızca iç ağa açılması, günlük yedek (PostgreSQL dump + SeaweedFS yansıtma)
+  ve geri yükleme testi, runbook (`docs/`).
+- İzleme: Uptime Kuma veya Grafana + Prometheus; disk ve kuyruk alarmları.
+- Güvenlik gözden geçirmesi: yetki testleri, rate limit, bağımlılık taraması.
+- ACC'den taşıma aracı (indirilen klasör yapısını ve dosyaları toplu içe aktarma).
+- Pilot (2–3 hafta), geri bildirim, kullanıcı eğitimi, kısa kılavuz.
+
+---
+
+## 4. Açık kararlar ve riskler
+
+| Konu                 | Risk / soru                                                                               | Ne zaman        | Durum / önerilen yol                                                                                             |
+| -------------------- | ----------------------------------------------------------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Büyük IFC            | 200 MB IFC < 5 dk hedefi; 15 MB → 28 sn, 0,5 GB bellek (doğrusal tahmin ~6 dk, birkaç GB) | Faz 1           | ⚠️ 100 MB+ gerçek dosyayla ölçülmeli; worker eşzamanlılık 1, bellek sınırı                                       |
+| Tarayıcı belleği     | 500 MB+ IFC'lerde                                                                         | Faz 1           | Fragments + kademeli yükleme; gerçek en büyük modelle test                                                       |
+| PDF ölçek            | Paftalar yazdırırken ölçeklenmiş olabilir (%1 bulundu)                                    | Faz 1           | ✅ Karar: kalibrasyon zorunlu (ADR 0007)                                                                         |
+| DWG kalitesi         | Ücretsiz yolda xref, SHX, dinamik blok, hatch bozuk olabilir                              | Faz 2, 1. hafta | Spike ile ölç; %90 altıysa ODA Drawings SDK fiyatı                                                               |
+| SketchUp SDK lisansı | Ticari kullanım şartları                                                                  | Faz 2 öncesi    | Trimble geliştirici sözleşmesi okunacak                                                                          |
+| ODA üyeliği          | Yıllık ücret ve şartlar                                                                   | Faz 2–3         | DWG ve RVT ihtiyacı birlikte değerlendirilsin                                                                    |
+| RVT sunucuda okuma   | ODA BimRv ücretli, sürüm uyumu belirsiz                                                   | Faz 3           | Önce Revit eklentisi; BimRv paralel deneme                                                                       |
+| Dosya deposu         | MinIO imajları kaldırıldı                                                                 | Faz 0           | ✅ SeaweedFS (ADR 0003); yedekleme Faz 4'te                                                                      |
+| Dış firma erişimi    | Yerel sunucuya dışarıdan güvenli erişim                                                   | Faz 1 sonu      | Caddy + HTTPS + Keycloak; gerekirse Cloudflare Tunnel veya VPN                                                   |
+| Sunucu donanımı      | Depolama hızla büyür                                                                      | Faz 0           | Başlangıç: 16 çekirdek, 64 GB RAM, 4 TB SSD + ayrı yedek diski; Windows worker için ayrı VM (IT ile görüşülecek) |
+| Bakım sorumluluğu    | Canlı sonrası güncelleme/destek                                                           | Faz 4 öncesi    | İçeride bir sorumlu + runbook                                                                                    |
+| KVKK                 | Kişisel veri, dış firma kullanıcıları                                                     | Faz 1           | Audit log ✅; saklama süreleri, aydınlatma metni                                                                 |
+| TypeScript 7         | typescript-eslint desteklemiyor                                                           | sürekli         | TS 6.0.3'te kal; destek gelince yükselt (ADR 0002)                                                               |
+
+---
+
+## 5. Karşılaşılan zorluklar ve çözümleri
+
+Her madde: **belirti → sebep → çözüm** ve kodda nerede olduğu. Benzer bir sorunla
+karşılaşıldığında önce buraya bakılır.
+
+### 5.1 Araç zinciri ve bağımlılıklar
+
+1. **typescript-eslint TypeScript 7'yi desteklemiyor.**
+   npm `latest` TS 7.0 (yerel derleyici), typescript-eslint peer `<6.1.0`. → TS `6.0.3`'e
+   sabitlendi (ADR 0002). Yeni sürüm seçerken her zaman peer dependency kontrol edilir.
+2. **npm `latest` etiketi kararsız sürümü gösterebiliyor.** `prisma@latest` = `8.0.0-rc`.
+   → `npm view <paket> dist-tags` ile bakılır, kararlı sürüm (7.10.1) tam sürümle sabitlenir.
+3. **pnpm 10 kurulum betiklerini engelliyor.** Prisma'nın migration motoru inmedi
+   ("Ignored build scripts"). → `pnpm-workspace.yaml` → `onlyBuiltDependencies`:
+   `@prisma/engines`, `esbuild`, `msgpackr-extract`.
+4. **`pnpm add` sürüme `^` ekliyor** (kural: tam sürüm). → kökte `.npmrc`: `save-exact=true`.
+5. **tsup `--no-external` CLI bayrağı hata veriyor** ("option --external value is missing").
+   → `apps/api/tsup.config.ts`'te `noExternal: [/^@cde\//]` (workspace paketleri TS kaynağı
+   olduğu için çıktıya gömülmeli).
+6. **`vite.config.ts`'teki `test` anahtarı tip hatası.** → `defineConfig`'i `vitest/config`'ten
+   içe aktar.
+7. **Prisma 7 farkları:**
+   - `.env`'i kendisi okumuyor → `apps/api/prisma.config.ts`'te `process.loadEnvFile` + varsayılan URL.
+   - `migrate dev` client üretmiyor → `db:migrate` = `prisma migrate dev && prisma generate`.
+     Belirti: `Property 'project' does not exist on type 'PrismaClient'`.
+   - Client git'e girmez (`src/generated/prisma`) → `postinstall: prisma generate`.
+   - Driver adapter zorunlu: `@prisma/adapter-pg`.
+8. **BullMQ 6, ESM'de bağlantı ayarı kabul etmiyor.** Worker `pnpm dev`'de çöktü
+   ("could not load the optional 'ioredis' package"); birim testleri yakalamadı.
+   → `ioredis` açıkça kurulur, hazır `new Redis(url, { maxRetriesPerRequest: null })` verilir
+   (`apps/worker/src/queues.ts`). Ders: uygulama gerçekten çalıştırılıp denenir.
+9. **AWS SDK v3 presigned yüklemeleri `400 BadDigest` ile bozuyor.** SDK presigned URL'ye boş
+   gövdenin CRC32'sini gömüyor. → `S3Client({ forcePathStyle: true,
+requestChecksumCalculation: 'WHEN_REQUIRED' })` (`apps/api/src/infra/s3.ts`, ADR 0003).
+10. **pdf.js 6 API değişiklikleri:** `getDocument('/x.pdf')` hata verir → `getDocument({ url })`.
+    `constructPath` argümanı `[op, [Float32Array], minMax]`, dizi içinde `DrawOPS`
+    (0 moveTo, 1 lineTo, 2 curveTo, 3 quadraticCurveTo, 4 closePath); koordinatlar o anki CTM'de
+    (`save/restore/transform` yığını tutulur). Bkz. `spikes/pdf-snap/core.mjs`.
+11. **That Open:** `castRay({ position })` NDC (−1..1) ister, piksel değil; snap için
+    `castRay({ snappingClasses })`. Logo: `renderer.showLogo = false`.
+
+### 5.2 Altyapı
+
+12. **MinIO imajları Docker Hub'dan kaldırılmış** (`minio/minio` 404). → SeaweedFS 4.56
+    (ADR 0003). Uygulama yalnızca S3 API'si kullanır, depo değiştirilebilir.
+13. **`quay.io` ağda engelli** → `keycloak/keycloak` (Docker Hub). **Docker Hub 429** → bekle, tekrar çek.
+14. **Keycloak imajında `curl` yok** → sağlık kontrolü bash `/dev/tcp` ile yönetim portu
+    9000'deki `/health/ready` (`docker-compose.yml`).
+15. **Caddy → Vite `502`.** Vite yalnızca `localhost`'u dinliyordu, Docker içinden ulaşılamıyor.
+    → Vite `host: '0.0.0.0'`; API zaten `0.0.0.0`. Caddy `host.docker.internal:host-gateway`.
+16. **Keycloak realm yalnızca ilk açılışta içe aktarılır.** Realm JSON değişince etkisi olmaz.
+    → `pnpm infra:reset && pnpm infra:up` (yerel veri silinir).
+17. **Token issuer tutarlılığı:** Keycloak `KC_HOSTNAME=http://localhost:8180` sabit; tarayıcı
+    ve API aynı `iss`'i görür. Keycloak geliştirmede Caddy arkasında değil (ADR 0004).
+
+### 5.3 Turborepo, CI ve önbellek
+
+18. **Turbo strict env modu değişkenleri filtreliyor.** Playwright tarayıcıyı bulamadı
+    (`PLAYWRIGHT_BROWSERS_PATH` silinmiş); CI'da `DATABASE_URL` vb. de sessizce düşerdi.
+    → `turbo.json` `globalPassThroughEnv`; build için `env: ["VITE_*"]`. Yeni ortam değişkeni
+    buraya eklenir.
+19. **Turbo önbelleği yanlış "yeşil" verdi.** `packages/shared` değişti ama web testi
+    önbellekten "geçti"; önbelleksiz kırıktı. Sebep: workspace paketleri kaynak olarak
+    tüketiliyor, bağımlılık değişikliği hash'e girmiyordu. → "transit node" deseni:
+    `transit: { dependsOn: ["^transit"] }`, `lint/typecheck/test: { dependsOn: ["transit"] }`.
+    Şüphe halinde `pnpm test --force`.
+20. **CI'da Prettier, Prisma'nın ürettiği dosyaları kontrol etti** (yerelde geçiyordu, çünkü
+    `pnpm format` onları da biçimlendirmişti; Prettier yalnızca kök `.gitignore`'u okur).
+    → `.prettierignore`: `**/generated/`. Ders: CI'ın **iki işi de** temiz klonda taklit edilir.
+21. **Şema değişip migration unutulursa** → CI'da `pnpm db:check`
+    (`prisma migrate diff --from-config-datasource --to-schema ... --exit-code`).
+
+### 5.4 Test ve Playwright
+
+22. **Playwright `page.route` yönlendirmeyi yakalamadı** (Keycloak → `localhost:5173/?code=`).
+    → `response` olayında `location` başlığından kod okunur (yalnızca yardımcı betiklerde).
+23. **Keycloak 26'da yanlış parola için `#input-error` yok.** → `#username`'in
+    `aria-invalid="true"` olması beklenir.
+24. **Mantine `Select` erişilebilirlik rolü `combobox`;** `getByLabel` Playwright içinde
+    `TypeError` verdi. → `getByRole('combobox', { name })`. Şüphede `locator.ariaSnapshot()`.
+25. **`rerender` sağlayıcıları (MantineProvider) kaybediyor.** → `render(ui, { wrapper })`
+    (`apps/web/src/test/render.tsx`).
+26. **Sahte API ilk isteğin `/me` olduğunu varsayıyordu;** sayfalar birden çok istek atınca
+    kırıldı. → `mockApi({ 'GET /api/me': [200, ...] })` adres bazlı sahte API.
+27. **E2E verisi gerçek projelere karışıyordu.** → proje arşivleme özelliği eklendi; e2e kendi
+    projesini sonunda arşivler. Kodlar `E2E-<zaman>` ile benzersiz.
+28. **Testlerin gerçekten koruduğunu doğrulamak:** yetki kuralları (audience/issuer kontrolü,
+    görüntüleyiciye klasör açma, son yönetici, klasör yetkisi yükseltme) bilerek bozuldu, testler
+    kırıldı, geri alındı. Yeni yetki kuralında tekrarlanır.
+
+### 5.5 Uygulama hataları (testlerin yakaladığı)
+
+29. **Form alanı yazılanı kaybediyordu** (`Cannot read properties of null (reading 'value')`).
+    `setValues(v => ({ ...v, code: e.currentTarget.value }))` – güncelleyici olaydan sonra
+    çalışınca `currentTarget` `null`. → değer önce değişkene alınır (CLAUDE.md kuralı).
+30. **Üyeler sayfasında eski hata mesajı takılı kalıyordu.** `add.error ?? update.error`
+    ilk hatayı gösteriyordu. → `act()` yardımcısı: her işlem eski hatayı temizler, son hatayı
+    gösterir (`MembersPage.tsx`).
+31. **Türkçe sıralama yanlış** ("Paftalar" < "Çelik"). PostgreSQL bayt sırası. →
+    `sortByName` / `trCollator` (`Intl.Collator('tr', { numeric: true })`), API'de uygulanır.
+32. **4xx yanıtlar boşuna tekrar deneniyordu** (404'te gecikme). → QueryClient `retry`:
+    `ApiError` ve `status < 500` ise tekrar yok.
+
+### 5.6 Spike bulguları (tasarımı etkileyenler)
+
+33. **Fragments çıktısı bayt düzeyinde deterministik değil** (aynı IFC iki kez farklı hash).
+    → idempotentlik anahtarla: `derivatives/{versionId}/model.frag` üzerine yazılır.
+34. **Pafta ~%1 küçük** (ölçülen/yazı medyanı 0,990), muhtemelen yazdırırken sığdırma. →
+    "1/100" yazısına güvenilmez, kalibrasyon zorunlu.
+35. **Ölçüler cm cinsinden,** ölçü çizgisi tek parça ve tik işaretleri arası ölçülür; ilk
+    doğruluk testi mm sanıp ve parça boyuna bakıp yanlış sonuç verdi. → tik tabanlı test.
+36. **Sayfa `/Rotate 90`.** → snap/ölçü PDF koordinatında, ekran dönüşümü pdf.js viewport ile.
+37. **Kesikli çizgiler tek tek parça** (`setDash` yok, parçaların %53'ü < 1,5 mm). → eş doğrusal
+    birleştirme (45 bin → 25 bin) ve snap önceliği.
+38. **Büyük paftada tek canvas sınırı** (32× zoom'da 41.248 px). → yakın zoom'da tile çizim.
+39. **AUM-Steel'de ana yapıdan uzak elemanlar** tüm modele sığdırmayı bozuyor. → aykırı
+    elemanları dışlayan sığdırma (1.4).
+
+### 5.7 Süreç dersleri
+
+40. **Prettier'ın biçimlendirdiği dosyalarda Python `str.replace` sessizce eşleşmiyor**
+    (birkaç kez yarım kalan düzenleme). → çok satırlı değişiklikte Edit aracı; değişiklikten
+    sonra `grep` ile kontrol.
+41. **GitHub web arayüzünden yükleme `.gitignore`'u atlıyor** ve 25 MB sınırlı. → küçük örnekler
+    git'te, büyükler `samples/large/` (git dışı).
+42. **"Bitti" demeden önce gerçek bileşenle doğrula:** gerçek Keycloak token'ı (realm rolü
+    `realm_access.roles`'te geldi mi), gerçek S3 multipart, ekran görüntüsü (sıralama hatası
+    görüntüde fark edildi).
