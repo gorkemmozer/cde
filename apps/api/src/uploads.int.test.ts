@@ -237,6 +237,25 @@ describe('yükleme ve sürümleme', () => {
     );
   });
 
+  it('görüntüleme adresi ek başlığı olmadan döner ve "görüntüleme" olarak kaydedilir', async () => {
+    const res = await call('viewer', 'GET', `/versions/${doc.latestVersion.id}/view-url`);
+    expect(res.status).toBe(200);
+    const file = await fetch(res.body.url);
+    expect(file.status).toBe(200);
+    expect(file.headers.get('content-disposition')).toBeNull();
+    const log = await db.auditLog.findFirst({
+      where: {
+        action: 'version.view',
+        actorId: userId.viewer ?? '',
+        entityId: doc.latestVersion.id,
+      },
+    });
+    expect(log).not.toBeNull();
+    expect(
+      (await call('outsider', 'GET', `/versions/${doc.latestVersion.id}/view-url`)).status,
+    ).toBe(404);
+  });
+
   it('indirme işlem kaydına yazılır; üye olmayan indiremez', async () => {
     await call('viewer', 'GET', `/versions/${doc.latestVersion.id}/download`);
     const log = await db.auditLog.findFirst({

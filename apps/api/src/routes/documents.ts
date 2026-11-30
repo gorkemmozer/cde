@@ -71,6 +71,36 @@ export function documentRoutes(
       },
     );
 
+    // Tarayıcıda görüntüleme (PDF vb.): ek olarak indirtmez, işlem kaydına "görüntüleme" yazar
+    r.get(
+      '/versions/:versionId/view-url',
+      {
+        schema: { params: z.object({ versionId: z.uuid() }), response: { 200: downloadUrlSchema } },
+      },
+      async (request) => {
+        const actor = await getActor(request, users);
+        const version = await db.version.findUnique({
+          where: { id: request.params.versionId },
+          include: { document: { select: { folderId: true, projectId: true, deletedAt: true } } },
+        });
+        if (!version || version.document.deletedAt) throw notFound('Sürüm');
+        await requireFolderAccess(db, actor, version.document.folderId, 'document.read');
+        await db.$transaction((tx) =>
+          audit(tx, {
+            projectId: version.document.projectId,
+            actorId: actor.id,
+            action: 'version.view',
+            entityType: 'version',
+            entityId: version.id,
+          }),
+        );
+        return {
+          url: await storage.presignView(version.storageKey),
+          expiresInSeconds: PRESIGN_TTL_SECONDS,
+        };
+      },
+    );
+
     // Görüntüleyici için dönüştürülmüş çıktı (ör. .frag); hazır değilse 409 ve durum
     r.get(
       '/versions/:versionId/derivatives/:kind',

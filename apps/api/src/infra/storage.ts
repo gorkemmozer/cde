@@ -24,6 +24,8 @@ export interface FileStorage {
   size(key: string): Promise<number | null>;
   delete(key: string): Promise<void>;
   presignDownload(key: string, fileName: string): Promise<string>;
+  /** Tarayıcıda görüntüleme için (ek olarak indirtmeden) */
+  presignView(key: string): Promise<string>;
 }
 
 export const PRESIGN_TTL_SECONDS = 3600;
@@ -105,5 +107,9 @@ export function createS3Storage(s3: S3Client, publicS3: S3Client, bucket: string
         }),
         { expiresIn: PRESIGN_TTL_SECONDS },
       ),
+    presignView: (key) =>
+      getSignedUrl(publicS3, new GetObjectCommand({ Bucket: bucket, Key: key }), {
+        expiresIn: PRESIGN_TTL_SECONDS,
+      }),
   };
 }

@@ -228,3 +228,15 @@ export function useDerivativeUrl(versionId: string, kind: 'fragments') {
     staleTime: 5 * 60_000,
   });
 }
+
+/** Dosyanın tarayıcıda görüntüleme adresi (ek olarak indirtmez; işlem kaydına "görüntüleme") */
+export function useViewUrl(versionId: string) {
+  const { getToken, enabled } = useToken();
+  return useQuery({
+    queryKey: ['versions', versionId, 'view-url'],
+    queryFn: () =>
+      apiFetch(`/versions/${versionId}/view-url`, getToken, (d) => downloadUrlSchema.parse(d)),
+    enabled,
+    staleTime: 5 * 60_000,
+  });
+}

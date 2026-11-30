@@ -1,3 +1,5 @@
+import { Center, Loader } from '@mantine/core';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { Route, Routes } from 'react-router';
 import { AppLayout } from './layout/AppLayout.js';
 import { NotFoundPage } from './pages/NotFoundPage.js';
@@ -5,12 +7,26 @@ import { FolderBrowser } from './pages/project/FolderBrowser.js';
 import { MembersPage } from './pages/project/MembersPage.js';
 import { ProjectLayout } from './pages/project/ProjectLayout.js';
 import { ProjectsPage } from './pages/ProjectsPage.js';
-import { lazy, Suspense } from 'react';
-import { Center, Loader } from '@mantine/core';
 
-// Görüntüleyici three.js ve That Open'ı getirir (birkaç MB); ana pakete girmesin
+// Görüntüleyiciler ağır kütüphaneler getirir (three.js + That Open ≈3 MB, pdf.js); ana pakete
+// girmesinler ve soğuk CI'da Vite'ı test sırasında yeniden yüklemeye zorlamasınlar (roadmap §5.12/71)
 const ViewerPage = lazy(() =>
   import('./pages/viewer/ViewerPage.js').then((m) => ({ default: m.ViewerPage })),
+);
+const PdfViewerPage = lazy(() =>
+  import('./pages/viewer/PdfViewerPage.js').then((m) => ({ default: m.PdfViewerPage })),
+);
+
+const lazyPage = (page: ReactNode) => (
+  <Suspense
+    fallback={
+      <Center h={300}>
+        <Loader aria-label="Görüntüleyici yükleniyor" />
+      </Center>
+    }
+  >
+    {page}
+  </Suspense>
 );
 
 export function AppRoutes() {
@@ -23,20 +39,8 @@ export function AppRoutes() {
           <Route path="folders/:folderId" element={<FolderBrowser />} />
           <Route path="members" element={<MembersPage />} />
         </Route>
-        <Route
-          path="projects/:projectId/view/:versionId"
-          element={
-            <Suspense
-              fallback={
-                <Center h={300}>
-                  <Loader aria-label="Görüntüleyici yükleniyor" />
-                </Center>
-              }
-            >
-              <ViewerPage />
-            </Suspense>
-          }
-        />
+        <Route path="projects/:projectId/view/:versionId" element={lazyPage(<ViewerPage />)} />
+        <Route path="projects/:projectId/pdf/:versionId" element={lazyPage(<PdfViewerPage />)} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

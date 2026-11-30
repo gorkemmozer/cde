@@ -15,6 +15,7 @@ export default defineConfig({
       '@thatopen/fragments',
       '@cde/viewer3d > camera-controls',
       '@cde/viewer3d > web-ifc',
+      '@cde/viewer2d > pdfjs-dist',
     ],
   },
   server: {

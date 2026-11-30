@@ -179,6 +179,18 @@ export function FolderBrowser() {
                       </Text>
                     </Table.Td>
                     <Table.Td>
+                      {/* PDF'ler dönüştürülmeden doğrudan pdf.js ile açılır */}
+                      {(v.contentType === 'application/pdf' || /\.pdf$/i.test(d.name)) && (
+                        <Button
+                          size="compact-xs"
+                          variant="light"
+                          component={Link}
+                          to={`/projects/${project.id}/pdf/${v.id}`}
+                          aria-label={`${d.name} görüntüle`}
+                        >
+                          Görüntüle
+                        </Button>
+                      )}
                       {v.derivatives.map((x) =>
                         x.kind === 'fragments' && x.status === 'ready' ? (
                           <Button
