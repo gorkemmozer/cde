@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                                                                      |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| Son güncelleme     | 2026-11-30                                                                                                           |
-| Faz                | **Faz 1** (Files + PDF/IFC görüntüleme ve ölçü)                                                                      |
-| Tamamlanan         | Faz 0 (0.1–0.5), Faz 1 spike'ları (That Open, PDF snap), 1.1a, 1.1b, 1.2a, 1.2b, 1.3                                 |
-| **Sıradaki dilim** | **1.5 `packages/viewer2d`** (PDF görüntüleme: sayfalar, zoom/kaydırma, tile çizim, metin arama, döndürme) – ölçü yok |
-| `main`             | CI yeşil; birim 74, entegrasyon 42, e2e 22 test                                                                      |
+|                    |                                                                                     |
+| ------------------ | ----------------------------------------------------------------------------------- |
+| Son güncelleme     | 2026-11-30                                                                          |
+| Faz                | **Faz 1** (Files + PDF/IFC görüntüleme ve ölçü)                                     |
+| Tamamlanan         | Faz 0 (0.1–0.5), Faz 1 spike'ları, 1.1a, 1.1b, 1.2a, 1.2b, 1.3, 1.4, 1.5            |
+| **Sıradaki dilim** | **1.6 Arama** (dosya adı ve metadata; proje içi) — ardından 1.7 yetki modeli ADR'si |
+| `main`             | CI yeşil; birim 81, entegrasyon 43, e2e 25 test                                     |
 
 ### Şu an çalışan özellikler
 
@@ -39,6 +39,9 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
   ("yeni sürüm" uyarısı); klasörde sürüm/boyut/yükleyen/dönüştürme durumu; sürüm geçmişi
   çekmecesi ve indirme (Türkçe ad). IFC için dönüştürme işi kuyruğa gider; worker işi alıyor
   ve dönüştürüyor (1.3)
+- **PDF görüntüleyici:** "Görüntüle" ile tarayıcıda; sayfa geçişi, tekerlekle imleçte zoom,
+  sürükleyerek kaydırma, sığdır, döndür, tüm sayfalarda metin arama (döndürülmüş metinde de
+  doğru vurgu); yalnızca görünen bölge çizilir. Görüntüleme ayrı audit kaydı (`version.view`)
 - **3B görüntüleyici:** "Görüntüle" ile tarayıcıda IFC; kategori listesi ve görünürlük, tıklanan
   elemanın öznitelik ve özellik setleri, mesafe/alan/açı ölçüsü (snap, sahnede Türkçe etiket),
   kesit düzlemi, aykırı elemanları dışlayan sığdırma
@@ -143,8 +146,8 @@ tarayıcıda açılır (ölçü gerekmez); Görüntüleyici rolü dosya yükleye
 | 1.2b    | ✅              | Web: sürükle-bırak yükleme, ilerleme, iptal, sürüm geçmişi, indirme + e2e                                                                      |
 | 1.3     | ✅              | IFC worker: Fragments dönüştürme, türev durumu, tarama, türev URL'si; Prisma `packages/db`'ye taşındı                                          |
 | 1.4     | ✅              | `packages/viewer3d` + görüntüleyici sayfası (ADR 0006 ek)                                                                                      |
-| **1.5** | ⏳ **sıradaki** | `packages/viewer2d`: PDF görüntüleme (ölçü yok)                                                                                                |
-| 1.6     | ⏳              | Arama (dosya adı, metadata)                                                                                                                    |
+| 1.5     | ✅              | `packages/viewer2d`: PDF görüntüleme (ölçü yok), `view-url` uç noktası                                                                         |
+| **1.6** | ⏳ **sıradaki** | Arama (dosya adı, metadata)                                                                                                                    |
 | 1.7     | ⏳              | **Yetki modeli ADR'si** (araç bazlı erişim, 5 klasör seviyesi, üye/rol/şirkete yetki – kapsam §1.2, §2) + klasör yetkisi UI/API + yetki raporu |
 | 1.7b    | ⏳              | Dosya işlemleri: yeniden adlandır, taşı, kopyala, sil/geri yükle (çöp kutusu), önceki sürümü güncel yap, kilitleme, klasör yükleme             |
 | 1.8     | ⏳              | Faz sonu güvenlik/yetki gözden geçirmesi (ayrı oturum), pilot hazırlığı                                                                        |
@@ -551,3 +554,27 @@ requestChecksumCalculation: 'WHEN_REQUIRED' })` (`apps/api/src/infra/s3.ts`, ADR
     → `ViewerPage` `React.lazy` ile ayrı parça (ana paket ~715 kB), `optimizeDeps.include` ile ağır
     bağımlılıklar açılışta işlenir (`'@cde/viewer3d > three'` iç içe sözdizimi; doğrudan ad
     "Failed to resolve dependency" verir). Soğuk önbellekle doğrulama: `rm -rf apps/web/node_modules/.vite`.
+
+### 5.13 Dilim 1.5'te eklenenler
+
+72. **Arama vurgusu boş bir alana gidiyordu; e2e yine de geçti** (yalnızca sayaç "2 / 15"
+    kontrol ediliyordu). Ekran görüntüsünde fark edildi. Sebep: AutoCAD paftasındaki metinler PDF'te
+    90° döndürülmüş (`[0, 9.45, -9.43, 0, e, f]`); kutu metnin hep yatay olduğu varsayımıyla
+    hesaplanıyordu. → `textRect` yön (a,b) ve yukarı (c,d) vektörleriyle 4 köşe
+    (`packages/viewer2d/src/text-rect.ts`, gerçek örnekle birim testi); e2e vurgu piksellerini sayar.
+    Ders: görsel bir özelliğin testi görsel sonucu da doğrular (piksel/ekran görüntüsü).
+73. **pdf.js 6:** `PageViewport.convertToViewportRectangle` kaldırılmış → köşeler
+    `convertToViewportPoint` ile; belgeyi kapatmak `loadingTask.destroy()` (proxy'de yok).
+74. **Görüntüleme ≠ indirme:** indirme adresi `attachment` ve `version.download` audit'i
+    yazıyordu; görüntülemeyi indirme gibi kaydetmek yanıltıcı → ayrı `view-url` (`version.view`).
+75. **Prettier rotaları yeniden biçimlendirdiği için Python düzenlemesi yine tutmadı** (madde 40);
+    kısa dosyalarda tamamını yeniden yazmak (Write) daha güvenli. Tablo satırları içerik yerine
+    **satır başına göre** değiştirilir (dolgu boşlukları değişken). 1.4'teki durum satırı
+    güncellemesi bu yüzden sessizce uygulanmamıştı; `re.sub` sonucu her zaman doğrulanır.
+76. **Stop hook "commit edilmemiş değişiklik var" uyarısı verdi.** → dilim ortasında da ara
+    commit + push (madde 62 ile aynı alışkanlık).
+77. **Betik hatası komut zincirini durdurmadı:** `python … ; pnpm format; git commit && push`
+    yarım dokümanla commit attı. → doküman betiği ile commit aynı `&&` zincirinde olur.
+78. **PDF e2e'de "sayfa çizildi" eşiği CI'da tutmadı** (koyu piksel oranı döndürülmüş sayfada
+    yerelde 0,0062, CI'da < 0,005). → eşik 0,001 (çizilmemiş sayfa = 0); eşikler ölçülen
+    değerin çok altına konur.

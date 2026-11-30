@@ -61,7 +61,7 @@ test('çok sayfalı PDF açılır ve çizilir', async () => {
   await page.getByTestId('file-input').setInputFiles(PDF3);
   await page.getByRole('link', { name: 'cok-sayfali-3.pdf görüntüle' }).click();
   await expect(page.getByTestId('pdf-page')).toHaveText('Sayfa 1 / 3', { timeout: 30_000 });
-  await expect.poll(() => inkRatio(page), { timeout: 15_000 }).toBeGreaterThan(0.005);
+  await expect.poll(() => inkRatio(page), { timeout: 15_000 }).toBeGreaterThan(0.001);
 });
 
 test('sayfa geçişi, zoom, sığdır ve döndür', async () => {
@@ -85,7 +85,7 @@ test('sayfa geçişi, zoom, sığdır ve döndür', async () => {
   // Döndürme: yatay pafta dikey olunca sığdırma ölçeği değişir
   await page.getByRole('button', { name: 'Döndür' }).click();
   await expect(zoom).not.toHaveText(fitText ?? '');
-  await expect.poll(() => inkRatio(page)).toBeGreaterThan(0.005);
+  await expect.poll(() => inkRatio(page)).toBeGreaterThan(0.001);
 });
 
 test('tüm sayfalarda metin arar ve eşleşmeler arasında gezinir', async () => {
