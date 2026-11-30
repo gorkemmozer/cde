@@ -19,12 +19,19 @@ Tamamen yerel sunucuda çalışır; dış bulut servisine bağımlılık eklenme
 - `pnpm test` – Vitest birim testleri (altyapı gerektirmez)
 - `pnpm test:int` – entegrasyon testleri (`*.int.test.ts`; `infra:up` + `db:deploy` gerekir)
 - `pnpm db:migrate` – şema değişikliğinden yeni migration; `pnpm db:deploy` – migration'ları uygula
+- `pnpm db:check` – şema ile migration'lar uyumlu mu (CI'da çalışır)
 - `pnpm e2e` – Playwright uçtan uca testleri (`apps/web/e2e`; altyapı + `db:deploy` gerekir,
   API ve web'i kendisi başlatır; `E2E_BASE_URL=http://localhost:8080` ile Caddy üzerinden)
 - `pnpm lint && pnpm typecheck` – her commit öncesi
 - `pnpm format` – Prettier
 - `pnpm infra:up` / `infra:down` / `infra:reset` (volume'ları siler) – altyapı
 - `pnpm infra:smoke` – altyapı yapılandırma testi
+
+## CI
+
+`.github/workflows/ci.yml` her push ve PR'da iki iş çalıştırır: `checks` (format, lint, typecheck,
+birim testleri, build) ve `integration` (docker compose, `infra:smoke`, `db:deploy`, `db:check`,
+`test:int`, `e2e`). Bir iş kırmızıyken dal `main`'e birleştirilmez.
 
 ## Kurallar
 

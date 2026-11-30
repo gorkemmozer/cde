@@ -1,5 +1,7 @@
 # CDE – Yerel Ortak Veri Ortamı
 
+[![CI](https://github.com/gorkemmozer/cde/actions/workflows/ci.yml/badge.svg)](https://github.com/gorkemmozer/cde/actions/workflows/ci.yml)
+
 Files, Issues, RFI, Forms ve RVT/IFC/SKP/DWG/PDF görüntüleme; tamamen yerel sunucuda.
 
 ## Hızlı başlangıç

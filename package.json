@@ -21,7 +21,8 @@
     "test:int": "turbo run test:int",
     "db:migrate": "pnpm --filter @cde/api db:migrate",
     "db:deploy": "pnpm --filter @cde/api db:deploy",
-    "e2e": "turbo run e2e"
+    "e2e": "turbo run e2e",
+    "db:check": "pnpm --filter @cde/api db:check"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
