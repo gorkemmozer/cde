@@ -1,5 +1,6 @@
 import * as pdfjs from 'pdfjs-dist';
 import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist';
+import { textRect } from './text-rect.js';
 import { fitView, pan, zoomAt, type View } from './view.js';
 
 export interface PdfViewerState {
@@ -218,18 +219,7 @@ export function createPdfViewer(container: HTMLElement, opts: PdfViewerOptions):
         const content = await p.getTextContent();
         for (const item of content.items) {
           if (!('str' in item) || !lower(item.str).includes(q)) continue;
-          const [, , , , ex, ey] = item.transform as number[];
-          const hgt = Math.hypot(item.transform[2] ?? 0, item.transform[3] ?? 0) || item.height;
-          // pdf.js 6'da convertToViewportRectangle yok: iki köşe ayrı dönüştürülür
-          const [x0, y0] = vp.convertToViewportPoint(ex ?? 0, ey ?? 0) as [number, number];
-          const [x1, y1] = vp.convertToViewportPoint((ex ?? 0) + item.width, (ey ?? 0) + hgt) as [
-            number,
-            number,
-          ];
-          matches.push({
-            page: n,
-            rect: [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)],
-          });
+          matches.push({ page: n, rect: textRect(item.transform as number[], item.width, vp) });
         }
       }
       if (matches.length) await showMatch(0);
