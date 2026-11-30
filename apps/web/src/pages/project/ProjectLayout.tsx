@@ -1,0 +1,80 @@
+import { can } from '@cde/shared';
+import {
+  Anchor,
+  Badge,
+  Button,
+  Container,
+  Group,
+  Skeleton,
+  Stack,
+  Tabs,
+  Text,
+  Title,
+} from '@mantine/core';
+import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
+import { useArchiveProject, useProject } from '../../api/hooks.js';
+import { ErrorAlert } from '../../components/ErrorAlert.js';
+import { ROLE_LABELS } from '../../labels.js';
+
+export function ProjectLayout() {
+  const { projectId = '' } = useParams();
+  const project = useProject(projectId);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const archive = useArchiveProject();
+  const tab = location.pathname.endsWith('/members') ? 'members' : 'files';
+
+  if (project.error) {
+    return (
+      <Container size="lg" py="md">
+        <ErrorAlert error={project.error} />
+        <Anchor component={Link} to="/" mt="md">
+          Projelere dön
+        </Anchor>
+      </Container>
+    );
+  }
+
+  return (
+    <Container size="lg" py="md">
+      <Stack>
+        <Anchor component={Link} to="/" size="sm">
+          ← Projeler
+        </Anchor>
+        {project.data ? (
+          <Group gap="sm">
+            <Title order={2}>{project.data.name}</Title>
+            <Text c="dimmed">{project.data.code}</Text>
+            <Badge variant="light">{ROLE_LABELS[project.data.myRole]}</Badge>
+            {can(project.data.myRole, 'project.manage') && (
+              <Button
+                ml="auto"
+                size="xs"
+                variant="subtle"
+                color="red"
+                loading={archive.isPending}
+                onClick={() => {
+                  if (
+                    window.confirm(`"${project.data.name}" arşivlensin mi? Proje listeden kalkar.`)
+                  )
+                    archive.mutate(project.data.id, { onSuccess: () => void navigate('/') });
+                }}
+              >
+                Projeyi arşivle
+              </Button>
+            )}
+          </Group>
+        ) : (
+          <Skeleton h={32} w={300} />
+        )}
+        <Tabs value={tab} onChange={(v) => void navigate(v === 'members' ? 'members' : '.')}>
+          <Tabs.List>
+            <Tabs.Tab value="files">Dosyalar</Tabs.Tab>
+            <Tabs.Tab value="members">Üyeler</Tabs.Tab>
+          </Tabs.List>
+        </Tabs>
+        {project.data && <Outlet context={project.data} />}
+      </Stack>
+    </Container>
+  );
+}

@@ -3,6 +3,7 @@ import { config } from '../config.js';
 export class ApiError extends Error {
   constructor(
     readonly status: number,
+    readonly code: string,
     message: string,
   ) {
     super(message);
@@ -12,20 +13,38 @@ export class ApiError extends Error {
 
 export type GetToken = () => string | undefined;
 
-/** API'ye kimlik doğrulamalı istek atar ve yanıtı verilen şemayla doğrular. */
+interface FetchOptions {
+  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  body?: unknown;
+}
+
+/**
+ * API'ye kimlik doğrulamalı istek atar ve yanıtı verilen şemayla doğrular.
+ * Hata durumunda API'nin Türkçe mesajını taşıyan `ApiError` fırlatır.
+ */
 export async function apiFetch<T>(
   path: string,
   getToken: GetToken,
   parse: (data: unknown) => T,
-  init: RequestInit = {},
+  { method = 'GET', body }: FetchOptions = {},
 ): Promise<T> {
+  const headers = new Headers();
   const token = getToken();
-  const headers = new Headers(init.headers);
   if (token) headers.set('authorization', `Bearer ${token}`);
+  if (body !== undefined) headers.set('content-type', 'application/json');
 
-  const res = await fetch(`${config.apiBaseUrl}${path}`, { ...init, headers });
+  const res = await fetch(`${config.apiBaseUrl}${path}`, {
+    method,
+    headers,
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
   if (!res.ok) {
-    throw new ApiError(res.status, `API ${res.status}: ${path}`);
+    const err = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
+    throw new ApiError(
+      res.status,
+      err?.error ?? 'unknown',
+      err?.message ?? `İstek başarısız (${res.status})`,
+    );
   }
-  return parse(await res.json());
+  return parse(res.status === 204 ? undefined : await res.json());
 }

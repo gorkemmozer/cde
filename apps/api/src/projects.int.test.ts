@@ -238,6 +238,19 @@ describe('klasörler', () => {
     ]);
   });
 
+  it('klasörler Türkçe alfabeye göre sıralanır', async () => {
+    for (const name of ['Paftalar', 'Çelik', 'Betonarme']) {
+      await call('editor', 'POST', '/folders', { parentId: mimariId, name });
+    }
+    const res = await call('editor', 'GET', `/folders/${mimariId}`);
+    const names = (res.body.folders as { name: string }[]).map((f) => f.name);
+    expect(names.filter((n) => ['Paftalar', 'Çelik', 'Betonarme'].includes(n))).toEqual([
+      'Betonarme',
+      'Çelik',
+      'Paftalar',
+    ]);
+  });
+
   it('üye olmayan klasörü göremez (404)', async () => {
     expect((await call('outsider', 'GET', `/folders/${mimariId}`)).status).toBe(404);
     expect(
@@ -270,6 +283,26 @@ describe('klasörler', () => {
     await call('creator', 'DELETE', `/projects/${project.id}/members/${userId.viewer}`);
     expect((await call('viewer', 'GET', `/folders/${mimariId}`)).status).toBe(404);
     expect(await db.folderGrant.count({ where: { userId: idOf('viewer') } })).toBe(0);
+  });
+});
+
+describe('arşivleme', () => {
+  it('yalnızca yönetici arşivler; arşivlenen proje listeden ve erişimden kalkar', async () => {
+    const res = await call('creator', 'POST', '/projects', { name: 'Arşiv', code: `ARS-${run}` });
+    const id = res.body.id as string;
+    await call('creator', 'POST', `/projects/${id}/members`, {
+      email: `editor-${run}@int.test`,
+      role: 'editor',
+    });
+    expect((await call('editor', 'DELETE', `/projects/${id}`)).status).toBe(403);
+
+    expect((await call('creator', 'DELETE', `/projects/${id}`)).status).toBe(204);
+    expect((await call('creator', 'GET', `/projects/${id}`)).status).toBe(404);
+    const list = (await call('creator', 'GET', '/projects')).body as Project[];
+    expect(list.map((p) => p.id)).not.toContain(id);
+    expect((await call('creator', 'GET', `/folders/${res.body.rootFolderId}`)).status).toBe(404);
+    // Veri silinmez
+    expect(await db.project.count({ where: { id, archivedAt: { not: null } } })).toBe(1);
   });
 });
 

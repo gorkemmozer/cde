@@ -1,4 +1,10 @@
-import { createProjectSchema, projectSchema, SYSTEM_ROLES, type Project } from '@cde/shared';
+import {
+  createProjectSchema,
+  projectSchema,
+  sortByName,
+  SYSTEM_ROLES,
+  type Project,
+} from '@cde/shared';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -57,7 +63,7 @@ export function projectRoutes(db: PrismaClient, users: UserStore) {
           select: { role: true, project: { select: projectSelect } },
           orderBy: { project: { name: 'asc' } },
         });
-        return memberships.map((m) => toProject(m.project, m.role));
+        return sortByName(memberships.map((m) => toProject(m.project, m.role)));
       },
     );
 
@@ -115,6 +121,28 @@ export function projectRoutes(db: PrismaClient, users: UserStore) {
         });
         if (!p) throw notFound('Proje');
         return toProject(p, role);
+      },
+    );
+
+    // Arşivleme: proje listeden ve erişimden kalkar; veri ve işlem kaydı korunur.
+    r.delete(
+      '/projects/:projectId',
+      { schema: { params: z.object({ projectId: z.uuid() }) } },
+      async (request, reply) => {
+        const actor = await getActor(request, users);
+        const { projectId } = request.params;
+        await requireProjectAccess(db, actor, projectId, 'project.manage');
+        await db.$transaction(async (tx) => {
+          await tx.project.update({ where: { id: projectId }, data: { archivedAt: new Date() } });
+          await audit(tx, {
+            projectId,
+            actorId: actor.id,
+            action: 'project.archive',
+            entityType: 'project',
+            entityId: projectId,
+          });
+        });
+        return reply.code(204).send();
       },
     );
   };

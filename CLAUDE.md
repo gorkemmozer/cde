@@ -59,6 +59,12 @@ birim testleri, build) ve `integration` (docker compose, `infra:smoke`, `db:depl
   oluşturulur; yoksa presigned yüklemeler `400 BadDigest` verir
 - Dönüştürme işleri idempotent olmalı; aynı sürüm iki kez işlenebilir
 - Arayüz metinleri Türkçe, kod ve commit mesajları İngilizce
+- Ada göre sıralama veritabanında değil `sortByName` / `trCollator` (`@cde/shared`) ile yapılır;
+  PostgreSQL bayt sırası Ç, Ğ, İ, Ö, Ş, Ü'yü sona atar
+- React'te `onChange` içinde `e.currentTarget.value` önce değişkene alınır; state güncelleyici
+  fonksiyonun içinde okunmaz (olaydan sonra `null` olur)
+- Rol bazlı arayüz öğeleri (`Yeni klasör`, `Üye ekle` …) `can(myRole, action)` ile gösterilir;
+  API yine de her isteği kendisi doğrular
 - Veritabanı değişikliği = Prisma migration; elle SQL yok
 - Önemli kararlar `docs/adr/` altına kısa ADR olarak yazılır
 - Bağımlılık sürümleri tam sürüm olarak sabitlenir (`^` yok)

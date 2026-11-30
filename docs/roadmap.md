@@ -28,7 +28,7 @@ Faz başında, kodlamadan önce iki deneme (spike) yapılır; sonuçları ADR ol
 
 - [x] 1.1a Veri modeli (Project, Member, Folder, FolderGrant, Document, Version, Derivative,
       AuditLog), yetki fonksiyonları, proje/üye/klasör API'leri (ADR 0008)
-- [ ] 1.1b Web: proje listesi ve oluşturma, klasör gezgini, üye yönetimi + e2e
+- [x] 1.1b Web: proje listesi ve oluşturma, klasör gezgini, üye yönetimi, proje arşivleme + e2e
 - [ ] Klasör yetkisi yönetimi API/UI; klasör yeniden adlandırma/silme
 
 ## Faz 2 – DWG ve SKP dönüştürme, markup, Issues (Hafta 11–18)

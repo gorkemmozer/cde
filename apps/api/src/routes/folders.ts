@@ -2,6 +2,7 @@ import {
   createFolderSchema,
   folderContentsSchema,
   folderSchema,
+  sortByName,
   type Folder,
   type ProjectRole,
 } from '@cde/shared';
@@ -42,10 +43,10 @@ export function folderRoutes(db: PrismaClient, users: UserStore) {
       async (request) => {
         const actor = await getActor(request, users);
         const access = await requireFolderAccess(db, actor, request.params.folderId, 'folder.read');
-        const children = await db.folder.findMany({
-          where: { parentId: access.folder.id },
-          orderBy: { name: 'asc' },
-        });
+        // Türkçe sıralama veritabanında değil uygulamada (DB collation bayt sırası)
+        const children = sortByName(
+          await db.folder.findMany({ where: { parentId: access.folder.id } }),
+        );
         // Alt klasörlerdeki ek yetkiler bu listede yansıtılır
         const grants = await db.folderGrant.findMany({
           where: { userId: actor.id, folderId: { in: children.map((c) => c.id) } },
