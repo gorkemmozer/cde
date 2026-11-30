@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+.turbo/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+playwright-report/
+test-results/
+
+# Örnek proje dosyaları büyük olabilir; git'e girmez (bkz. samples/README.md)
+samples/**
+!samples/README.md
