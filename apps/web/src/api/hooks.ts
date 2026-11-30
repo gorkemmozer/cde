@@ -29,6 +29,9 @@ function useToken() {
 
 const none = () => undefined;
 
+const CONVERSION_POLL_MS = 4000;
+const isConverting = (status: string) => status === 'pending' || status === 'processing';
+
 export const queryKeys = {
   me: (sub?: string) => ['me', sub] as const,
   projects: ['projects'] as const,
@@ -83,6 +86,13 @@ export function useFolder(folderId: string) {
     queryKey: queryKeys.folder(folderId),
     queryFn: () => apiFetch(`/folders/${folderId}`, getToken, (d) => folderContentsSchema.parse(d)),
     enabled,
+    // Dönüştürme sürerken durum rozetleri güncel kalsın
+    refetchInterval: (q) =>
+      q.state.data?.documents.some((d) =>
+        d.latestVersion.derivatives.some((x) => isConverting(x.status)),
+      )
+        ? CONVERSION_POLL_MS
+        : false,
   });
 }
 
@@ -155,6 +165,10 @@ export function useDocumentVersions(documentId: string | null) {
         documentVersionsSchema.parse(d),
       ),
     enabled: enabled && documentId !== null,
+    refetchInterval: (q) =>
+      q.state.data?.versions.some((v) => v.derivatives.some((x) => isConverting(x.status)))
+        ? CONVERSION_POLL_MS
+        : false,
   });
 }
 

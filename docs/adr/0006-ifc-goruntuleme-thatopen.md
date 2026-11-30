@@ -60,3 +60,18 @@ Doğrulananlar:
 3. **Kamera sığdırma:** Büyük modelde ana yapıdan uzakta birkaç eleman var; tüm modele
    sığdırmak yapıyı küçültüyor. Aykırı elemanları dışlayan "yapıya sığdır" gerekebilir.
 4. Ölçü etiketi (değer yazısı) ekran görüntüsünde görünmedi; viewer3d'de kontrol edilecek.
+
+## Uygulama (dilim 1.3)
+
+- `apps/worker/src/convert/ifc.ts`: `IfcImporter`, `web-ifc` .wasm yolu `require.resolve('web-ifc')`
+  dizininden (paket `package.json`'ını dışa açmaz).
+- `processConvert` (`apps/worker/src/convert/process.ts`): `processing` → S3'ten kaynak → dönüştür →
+  `cde-derivatives/derivatives/{versionId}/model.frag` → `ready`; hata: ara denemede `pending`,
+  son denemede `failed` + mesaj. BullMQ 3 deneme, üstel bekleme 30 sn; eşzamanlılık
+  `WORKER_CONCURRENCY` (varsayılan 1).
+- `sweepPending`: 2 dk'dan eski `pending` ve 1 saatten eski `processing` türevleri 5 dk'da bir
+  yeniden kuyruklar (iş kimliği sabit → tekrar eklenmez). Worker zorla kapatıldığında BullMQ'nun
+  takılan iş kurtarması da işi geri aldı.
+- Gerçek akış: BULGARYBAR 168 KB → 28 KB, 0,4 sn; AUM-Steel 15,4 MB → 3,2 MB, 31 sn.
+- API: `GET /versions/:id/derivatives/:kind` → hazırsa presigned URL, değilse 409
+  (`derivative_pending|processing|failed`), yoksa 404. Web listesi dönüştürme sürerken 4 sn'de bir yenilenir.

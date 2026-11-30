@@ -8,7 +8,8 @@ Tamamen yerel sunucuda çalışır; dış bulut servisine bağımlılık eklenme
 - pnpm + Turborepo monorepo, TypeScript strict (TS 6.0'a sabit, bkz. docs/adr/0002)
 - web (`apps/web`): React 19, Vite, Mantine, TanStack Query
 - api (`apps/api`): Fastify 5, Zod 4 (fastify-type-provider-zod), Prisma, PostgreSQL
-- worker (`apps/worker`): BullMQ 6 + ioredis (Redis)
+- worker (`apps/worker`): BullMQ 6 + ioredis (Redis); IFC → Fragments dönüştürücü (That Open 3.6)
+- veritabanı (`packages/db`): Prisma şeması, migration'lar ve client (API ve worker paylaşır)
 - dosya deposu: SeaweedFS, yalnızca S3 API ile (MinIO değil, bkz. docs/adr/0003)
 - ortak (`packages/shared`): Zod şemaları, roller, yetki fonksiyonları
 - kimlik: Keycloak OIDC
@@ -21,7 +22,7 @@ Tamamen yerel sunucuda çalışır; dış bulut servisine bağımlılık eklenme
 - `pnpm db:migrate --name <ad>` – şema değişikliğinden yeni migration (+ client üretimi); `pnpm db:deploy` – migration'ları uygula
 - `pnpm db:check` – şema ile migration'lar uyumlu mu (CI'da çalışır)
 - `pnpm e2e` – Playwright uçtan uca testleri (`apps/web/e2e`; altyapı + `db:deploy` gerekir,
-  API ve web'i kendisi başlatır; `E2E_BASE_URL=http://localhost:8080` ile Caddy üzerinden)
+  API, worker ve web'i kendisi başlatır; `E2E_BASE_URL=http://localhost:8080` ile Caddy üzerinden)
 - `pnpm lint && pnpm typecheck` – her commit öncesi
 - `pnpm format` – Prettier
 - `pnpm infra:up` / `infra:down` / `infra:reset` (volume'ları siler) – altyapı
@@ -46,8 +47,13 @@ birim testleri, build) ve `integration` (docker compose, `infra:smoke`, `db:depl
   önbelleği geçersiz olur; yeni bir kontrol görevi eklenirse `dependsOn: ["transit"]` alır
 - Turborepo strict env modundadır: görevlerin okuduğu yeni ortam değişkeni `turbo.json`'a
   (`globalPassThroughEnv` veya build için `env`) eklenmelidir
-- Prisma client `apps/api/src/generated/prisma` altında üretilir (git'e girmez); import
-  `../generated/prisma/client.js`
+- Prisma `packages/db`'de; client `packages/db/src/generated/prisma` altında üretilir (git'e girmez),
+  her yerde `import { … } from '@cde/db'`
+- `@cde/db`'yi kullanan uygulama (api, worker) `@prisma/client` ve `@prisma/adapter-pg`'yi kendi
+  bağımlılığı olarak da listeler: tsup uygulamada listelenmeyen paketleri gömer ve gömülen `pg`
+  ESM'de çalışmaz ("Dynamic require of events"). CI'da build edilmiş API'nin açıldığı denetlenir
+- Türev (derivative) durumları: `pending → processing → ready`, hata: son denemede `failed`;
+  worker `processConvert` ile işler, takılanları `sweepPending` yeniden kuyruklar
 - Şemalar API ve web arasında paylaşılıyorsa `packages/shared` içinde tanımlanır
 - Yetki kontrolü her zaman proje üyeliği üzerinden: kurallar `packages/shared/src/permissions.ts`
   (`can`, `effectiveFolderRole`), API'de `requireProjectAccess` / `requireFolderAccess`

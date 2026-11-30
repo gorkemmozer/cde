@@ -28,6 +28,13 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
+      // Dönüştürme worker'ı (HTTP yok; hazır olduğunu log satırından anlar)
+      command: 'pnpm --dir ../worker dev',
+      wait: { stdout: /kuyruğu dinleniyor/ },
+      reuseExistingServer: !isCI,
+      timeout: 60_000,
+    },
+    {
       command: 'pnpm dev',
       url: 'http://localhost:5173',
       reuseExistingServer: !isCI,

@@ -42,7 +42,9 @@ test('hazırlık: admin proje açar, editor ve viewer eklenir', async ({ browser
   await admin.context().close();
 });
 
-test('editor IFC ve PDF yükler; IFC dönüştürme bekliyor, PDF türevsiz', async ({ browser }) => {
+test('editor IFC ve PDF yükler; IFC worker ile görüntülemeye hazır olur, PDF türevsiz', async ({
+  browser,
+}) => {
   const page = await session(browser, 'editor');
   await openProject(page);
   await expect(page.getByText('Dosyaları buraya sürükleyip bırakabilirsiniz')).toBeVisible();
@@ -56,7 +58,8 @@ test('editor IFC ve PDF yükler; IFC dönüştürme bekliyor, PDF türevsiz', as
 
   const ifcRow = page.getByTestId('doc-BULGARYBAR_2026-07-10.ifc');
   await expect(ifcRow).toContainText('v1');
-  await expect(ifcRow).toContainText('Dönüştürme bekliyor');
+  // Worker dönüştürür; liste dönüştürme sürerken kendini yeniler
+  await expect(ifcRow).toContainText('Görüntülemeye hazır', { timeout: 60_000 });
   await expect(ifcRow).toContainText('Mehmet Düzenleyici');
   const pdfRow = page.getByTestId(`doc-${PDF_NAME}`);
   await expect(pdfRow).toContainText('841 KB');
