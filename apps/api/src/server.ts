@@ -1,12 +1,33 @@
+import { createRemoteJWKSet } from 'jose';
 import { buildApp } from './app.js';
+import { loadConfig } from './config.js';
+import { createInfraDeps } from './infra/deps.js';
 
-const port = Number(process.env.API_PORT ?? 3000);
-const host = process.env.API_HOST ?? '0.0.0.0';
+const config = loadConfig();
+const infra = createInfraDeps(config);
 
-const app = buildApp({ logger: true });
+const app = buildApp(
+  {
+    ...infra.deps,
+    auth: {
+      issuer: config.OIDC_ISSUER,
+      audience: config.OIDC_AUDIENCE,
+      getKey: createRemoteJWKSet(new URL(`${config.OIDC_ISSUER}/protocol/openid-connect/certs`)),
+    },
+  },
+  { logger: { level: config.NODE_ENV === 'production' ? 'info' : 'debug' } },
+);
+
+app.addHook('onClose', infra.close);
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, () => {
+    void app.close().then(() => process.exit(0));
+  });
+}
 
 try {
-  await app.listen({ port, host });
+  await app.listen({ port: config.API_PORT, host: config.API_HOST });
 } catch (err) {
   app.log.error(err);
   process.exit(1);

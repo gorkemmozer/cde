@@ -1,0 +1,25 @@
+// Veritabanı şeması. Değişiklik = `pnpm db:migrate` ile yeni migration; elle SQL yok.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  runtime      = "nodejs"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Keycloak kullanıcısının uygulamadaki karşılığı; ilk istekte `sub` ile oluşturulur.
+model User {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  keycloakSub String   @unique @map("keycloak_sub")
+  username    String
+  email       String?
+  name        String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  lastSeenAt  DateTime @default(now()) @map("last_seen_at")
+
+  @@map("users")
+}

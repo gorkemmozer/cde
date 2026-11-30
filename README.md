@@ -10,6 +10,7 @@ Gerekenler: Node 22, pnpm 10, Docker.
 pnpm install
 pnpm infra:up      # PostgreSQL, Redis, SeaweedFS, Keycloak, Caddy (sağlıklı olana kadar bekler)
 pnpm infra:smoke   # altyapı yapılandırmasını doğrular
+pnpm db:deploy     # veritabanı migration'ları
 pnpm dev           # web, api, worker
 ```
 

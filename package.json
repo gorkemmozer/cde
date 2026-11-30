@@ -17,7 +17,10 @@
     "infra:up": "docker compose up -d --wait",
     "infra:down": "docker compose down",
     "infra:reset": "docker compose down -v",
-    "infra:smoke": "node scripts/infra-smoke.mjs"
+    "infra:smoke": "node scripts/infra-smoke.mjs",
+    "test:int": "turbo run test:int",
+    "db:migrate": "pnpm --filter @cde/api db:migrate",
+    "db:deploy": "pnpm --filter @cde/api db:deploy"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

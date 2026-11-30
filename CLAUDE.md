@@ -16,7 +16,9 @@ Tamamen yerel sunucuda çalışır; dış bulut servisine bağımlılık eklenme
 ## Komutlar
 
 - `pnpm dev` – tüm uygulamalar
-- `pnpm test` – Vitest
+- `pnpm test` – Vitest birim testleri (altyapı gerektirmez)
+- `pnpm test:int` – entegrasyon testleri (`*.int.test.ts`; `infra:up` + `db:deploy` gerekir)
+- `pnpm db:migrate` – şema değişikliğinden yeni migration; `pnpm db:deploy` – migration'ları uygula
 - `pnpm e2e` – Playwright
 - `pnpm lint && pnpm typecheck` – her commit öncesi
 - `pnpm format` – Prettier
@@ -26,6 +28,12 @@ Tamamen yerel sunucuda çalışır; dış bulut servisine bağımlılık eklenme
 ## Kurallar
 
 - Her API uç noktası Zod şeması + yetki kontrolü + test ile gelir
+- API rotaları varsayılan olarak kimlik doğrulamalıdır; yalnızca gerçekten herkese açık rota
+  `config: { public: true }` alır (bkz. docs/adr/0005)
+- API dış bağımlılıkları `buildApp(deps)` ile enjekte edilir; birim testleri `src/test/helpers.ts`
+  ile (yerel JWKS, sahte depolar), DB'ye dokunan davranış `*.int.test.ts` ile test edilir
+- Prisma client `apps/api/src/generated/prisma` altında üretilir (git'e girmez); import
+  `../generated/prisma/client.js`
 - Şemalar API ve web arasında paylaşılıyorsa `packages/shared` içinde tanımlanır
 - Yetki kontrolü her zaman proje üyeliği üzerinden (`packages/shared/permissions`)
 - Dosyalar API üzerinden değil, S3 presigned URL ile yüklenir
