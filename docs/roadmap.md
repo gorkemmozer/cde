@@ -15,10 +15,10 @@ güncel durum ve dokümana sonradan eklenen maddeler tutulur.
 
 Faz başında, kodlamadan önce iki deneme (spike) yapılır; sonuçları ADR olarak yazılır.
 
-- [ ] **Spike: That Open Engine sürüm seçimi (1–2 gün).** `@thatopen/components` ve
-      `@thatopen/fragments` büyük sürümler arasında API değiştirdi (Fragments v3'te IFC import ve
-      yükleme farklı). Node worker'da IFC → Fragments dönüşümü + tarayıcıda yükleme + ölçü aracını
-      samples/ifc'deki en büyük dosyayla dene; sürümü sabitle → ADR.
+- [x] **Spike: That Open Engine sürüm seçimi** → ADR 0006 (3.6.x sabit). Takip:
+  - [ ] 100 MB+ gerçek IFC ile dönüştürme süresi/bellek (hedef: 200 MB < 5 dk)
+  - [ ] Geliştirme makinesinde (gerçek GPU) FPS ölçümü – `spikes/thatopen`
+  - [ ] Aykırı elemanları dışlayan kamera sığdırma; ölçü etiketi görünürlüğü
 - [ ] **Spike: PDF vektör snap (2–3 gün).** PDF.js çizgileri doğrudan vermez; `getOperatorList`
       ile yol operatörlerini ve dönüşüm matrislerini çözüp snap noktası üretmeyi büyük bir paftada
       dene. Ölç: çıkarma süresi, bellek, snap doğruluğu. Yetersizse alternatif (sunucuda ön işleme)

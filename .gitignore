@@ -9,6 +9,5 @@ coverage/
 playwright-report/
 test-results/
 
-# Örnek proje dosyaları büyük olabilir; git'e girmez (bkz. samples/README.md)
-samples/**
-!samples/README.md
+# Büyük örnek dosyalar git'e girmez (bkz. samples/README.md)
+samples/large/

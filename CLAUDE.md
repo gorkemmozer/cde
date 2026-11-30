@@ -58,7 +58,9 @@ birim testleri, build) ve `integration` (docker compose, `infra:smoke`, `db:depl
 - Bağımlılık sürümleri tam sürüm olarak sabitlenir (`^` yok)
 - Workspace paketleri derlenmez, TS kaynağı olarak dışa açılır (`exports: ./src/index.ts`);
   api/worker build'i bunları tsup ile çıktıya gömer
-- Örnek dosyalar `samples/` altında durur ama git'e girmez
+- Örnek dosyalar `samples/` altında; küçükler (< 25 MB) git'te durur ve testlerde kullanılabilir,
+  büyükler `samples/large/` altında git dışında tutulur
+- `spikes/` deneme kodudur: workspace'e, lint'e ve CI'a dahil değildir; karar ADR'dedir
 
 ## Geliştirme adresleri (bkz. docs/adr/0004)
 
