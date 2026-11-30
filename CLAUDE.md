@@ -8,7 +8,8 @@ Tamamen yerel sunucuda çalışır; dış bulut servisine bağımlılık eklenme
 - pnpm + Turborepo monorepo, TypeScript strict (TS 6.0'a sabit, bkz. docs/adr/0002)
 - web (`apps/web`): React 19, Vite, Mantine, TanStack Query
 - api (`apps/api`): Fastify 5, Zod 4 (fastify-type-provider-zod), Prisma, PostgreSQL
-- worker (`apps/worker`): BullMQ (Redis); dosyalar MinIO'da
+- worker (`apps/worker`): BullMQ 6 + ioredis (Redis)
+- dosya deposu: SeaweedFS, yalnızca S3 API ile (MinIO değil, bkz. docs/adr/0003)
 - ortak (`packages/shared`): Zod şemaları, roller, yetki fonksiyonları
 - kimlik: Keycloak OIDC
 
@@ -19,14 +20,17 @@ Tamamen yerel sunucuda çalışır; dış bulut servisine bağımlılık eklenme
 - `pnpm e2e` – Playwright
 - `pnpm lint && pnpm typecheck` – her commit öncesi
 - `pnpm format` – Prettier
-- `docker compose up -d` – altyapı
+- `pnpm infra:up` / `infra:down` / `infra:reset` (volume'ları siler) – altyapı
+- `pnpm infra:smoke` – altyapı yapılandırma testi
 
 ## Kurallar
 
 - Her API uç noktası Zod şeması + yetki kontrolü + test ile gelir
 - Şemalar API ve web arasında paylaşılıyorsa `packages/shared` içinde tanımlanır
 - Yetki kontrolü her zaman proje üyeliği üzerinden (`packages/shared/permissions`)
-- Dosyalar API üzerinden değil, MinIO presigned URL ile yüklenir
+- Dosyalar API üzerinden değil, S3 presigned URL ile yüklenir
+- S3Client her zaman `forcePathStyle: true, requestChecksumCalculation: 'WHEN_REQUIRED'` ile
+  oluşturulur; yoksa presigned yüklemeler `400 BadDigest` verir
 - Dönüştürme işleri idempotent olmalı; aynı sürüm iki kez işlenebilir
 - Arayüz metinleri Türkçe, kod ve commit mesajları İngilizce
 - Veritabanı değişikliği = Prisma migration; elle SQL yok
@@ -35,6 +39,18 @@ Tamamen yerel sunucuda çalışır; dış bulut servisine bağımlılık eklenme
 - Workspace paketleri derlenmez, TS kaynağı olarak dışa açılır (`exports: ./src/index.ts`);
   api/worker build'i bunları tsup ile çıktıya gömer
 - Örnek dosyalar `samples/` altında durur ama git'e girmez
+
+## Geliştirme adresleri (bkz. docs/adr/0004)
+
+| Servis                                     | Adres                                         |
+| ------------------------------------------ | --------------------------------------------- |
+| Uygulama (Caddy: web + /api)               | http://localhost:8080                         |
+| Web (Vite) / API                           | http://localhost:5173 / http://localhost:3000 |
+| Keycloak (realm `cde`, konsol admin/admin) | http://localhost:8180                         |
+| S3 (SeaweedFS)                             | http://localhost:8333                         |
+| PostgreSQL / Redis                         | localhost:5432 / localhost:6379               |
+
+Test kullanıcıları: `admin`, `editor`, `viewer` — parola `Test1234!` (yalnızca geliştirme).
 
 ## Alan sözlüğü
 

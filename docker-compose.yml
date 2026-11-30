@@ -1,0 +1,136 @@
+# Geliştirme altyapısı. Uygulamalar (web, api, worker) host üzerinde `pnpm dev` ile çalışır.
+# Değerler .env dosyasından okunur; yoksa aşağıdaki varsayılanlar kullanılır (bkz. .env.example).
+name: cde
+
+services:
+  postgres:
+    image: postgres:16.16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-cde}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cde}
+      POSTGRES_DB: ${POSTGRES_DB:-cde}
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7.4.12-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '${REDIS_PORT:-6379}:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # S3 uyumlu dosya deposu (bkz. docs/adr/0003)
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.56
+    restart: unless-stopped
+    command:
+      [
+        'server',
+        '-dir=/data',
+        '-s3',
+        '-s3.port=8333',
+        '-volume.max=0',
+        '-master.volumeSizeLimitMB=1024',
+      ]
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-cde-dev}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-cde-dev-secret}
+    ports:
+      - '${S3_PORT:-8333}:8333'
+      - '${SEAWEEDFS_MASTER_PORT:-9333}:9333'
+    volumes:
+      - seaweedfs-data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:8333/healthz']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # Bucket'ları ve CORS kuralını oluşturur, sonra çıkar (idempotent).
+  s3-init:
+    image: amazon/aws-cli:2.42.7
+    depends_on:
+      seaweedfs:
+        condition: service_healthy
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-cde-dev}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-cde-dev-secret}
+      AWS_DEFAULT_REGION: ${S3_REGION:-us-east-1}
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_BUCKETS: ${S3_BUCKET_FILES:-cde-files} ${S3_BUCKET_DERIVATIVES:-cde-derivatives}
+    volumes:
+      - ./infra/s3:/infra:ro
+    entrypoint: ['/bin/sh', '/infra/init.sh']
+    restart: 'no'
+
+  keycloak:
+    image: keycloak/keycloak:26.8.2
+    restart: unless-stopped
+    command: ['start-dev', '--import-realm']
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: ${POSTGRES_USER:-cde}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:-cde}
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8180}
+      KC_HEALTH_ENABLED: 'true'
+    ports:
+      - '${KEYCLOAK_PORT:-8180}:8080'
+    volumes:
+      - ./infra/keycloak:/opt/keycloak/data/import:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # İmajda curl yok; yönetim portundaki /health/ready'yi bash ile sorgula.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"UP"' <&3
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  # Tek origin: http://localhost:8080 → web (5173) ve /api → api (3000), ikisi de host'ta.
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    ports:
+      - '${CADDY_PORT:-8080}:8080'
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:2019/config/']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  postgres-data:
+  redis-data:
+  seaweedfs-data:
+  caddy-data:
