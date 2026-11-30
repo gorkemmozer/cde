@@ -535,3 +535,11 @@ requestChecksumCalculation: 'WHEN_REQUIRED' })` (`apps/api/src/infra/s3.ts`, ADR
     `fragments`) tipte yok → tip genişletilerek okunur.
 70. **Docker bu oturumda iki kez daha kapandı** (süreç yeniden başlaması); ikinci seferde
     containerd sorunu olmadan `dockerd &` yetti. Her dilim başında `docker info` kontrolü.
+71. **CI'da giriş e2e testleri zaman aşımına düştü, yerelde geçiyordu.** Görüntüleyici rotası doğrudan
+    import edildiği için her sayfa three.js + That Open'ı (≈3 MB) çekiyordu; soğuk CI'da Vite bu
+    bağımlılıkları test sırasında keşfedip işledi/yeniden yükledi. Yerelde önbelleği silince ilk yük
+    1 sn → 6–7 sn oldu ama zaman aşımı olmadı (CI daha yavaş). Artifact (Playwright raporu) blob
+    depolamadan indiği için bu ortamdan okunamadı; webServer çıktısı CI log'unda görünmüyor.
+    → `ViewerPage` `React.lazy` ile ayrı parça (ana paket ~715 kB), `optimizeDeps.include` ile ağır
+    bağımlılıklar açılışta işlenir (`'@cde/viewer3d > three'` iç içe sözdizimi; doğrudan ad
+    "Failed to resolve dependency" verir). Soğuk önbellekle doğrulama: `rm -rf apps/web/node_modules/.vite`.
