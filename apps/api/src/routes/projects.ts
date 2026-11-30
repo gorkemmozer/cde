@@ -10,7 +10,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { getActor, requireProjectAccess } from '../access/access.js';
 import { audit } from '../access/audit.js';
-import type { PrismaClient, ProjectRole } from '../generated/prisma/client.js';
+import type { PrismaClient, ProjectRole } from '@cde/db';
 import { conflict, forbidden, notFound } from '../http/errors.js';
 import type { UserStore } from './me.js';
 

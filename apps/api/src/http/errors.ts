@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
-import { Prisma } from '../generated/prisma/client.js';
+import { Prisma } from '@cde/db';
 
 /** Beklenen, kullanıcıya gösterilebilir hata. */
 export class HttpError extends Error {

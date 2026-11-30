@@ -19,10 +19,10 @@
     "infra:reset": "docker compose down -v",
     "infra:smoke": "node scripts/infra-smoke.mjs",
     "test:int": "turbo run test:int",
-    "db:migrate": "pnpm --filter @cde/api db:migrate",
-    "db:deploy": "pnpm --filter @cde/api db:deploy",
+    "db:migrate": "pnpm --filter @cde/db db:migrate --",
+    "db:deploy": "pnpm --filter @cde/db db:deploy",
     "e2e": "turbo run e2e",
-    "db:check": "pnpm --filter @cde/api db:check"
+    "db:check": "pnpm --filter @cde/db db:check"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

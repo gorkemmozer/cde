@@ -1,6 +1,6 @@
 import { can, effectiveFolderRole, type ProjectAction, type ProjectRole } from '@cde/shared';
 import type { FastifyRequest } from 'fastify';
-import type { PrismaClient } from '../generated/prisma/client.js';
+import type { PrismaClient } from '@cde/db';
 import { requireUser } from '../auth/auth.js';
 import type { UserStore } from '../routes/me.js';
 import { forbidden, notFound } from '../http/errors.js';

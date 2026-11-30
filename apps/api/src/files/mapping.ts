@@ -1,5 +1,5 @@
 import type { DocumentItem, Version } from '@cde/shared';
-import type { Prisma } from '../generated/prisma/client.js';
+import type { Prisma } from '@cde/db';
 
 export const versionInclude = {
   uploadedBy: { select: { id: true, name: true, username: true } },

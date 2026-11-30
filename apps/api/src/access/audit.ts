@@ -1,4 +1,4 @@
-import type { Prisma } from '../generated/prisma/client.js';
+import type { Prisma } from '@cde/db';
 
 type Tx = Prisma.TransactionClient;
 

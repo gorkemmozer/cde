@@ -11,7 +11,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { getActor, requireFolderAccess } from '../access/access.js';
 import { audit } from '../access/audit.js';
-import type { PrismaClient } from '../generated/prisma/client.js';
+import type { PrismaClient } from '@cde/db';
 import { documentInclude, toDocument } from '../files/mapping.js';
 import { conflict } from '../http/errors.js';
 import type { UserStore } from './me.js';

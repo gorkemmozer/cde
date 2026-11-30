@@ -16,7 +16,7 @@ import { z } from 'zod';
 import { getActor, requireFolderAccess, type Actor } from '../access/access.js';
 import { audit } from '../access/audit.js';
 import { documentInclude, toDocument } from '../files/mapping.js';
-import { Prisma, type PrismaClient } from '../generated/prisma/client.js';
+import { Prisma, type PrismaClient } from '@cde/db';
 import { conflict, HttpError, notFound } from '../http/errors.js';
 import type { JobQueue } from '../infra/jobs.js';
 import type { FileStorage } from '../infra/storage.js';

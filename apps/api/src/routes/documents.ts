@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { getActor, requireFolderAccess } from '../access/access.js';
 import { audit } from '../access/audit.js';
 import { toVersion, versionInclude } from '../files/mapping.js';
-import type { PrismaClient } from '../generated/prisma/client.js';
+import type { PrismaClient } from '@cde/db';
 import { notFound } from '../http/errors.js';
 import { PRESIGN_TTL_SECONDS, type FileStorage } from '../infra/storage.js';
 import type { UserStore } from './me.js';

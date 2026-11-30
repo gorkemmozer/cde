@@ -71,6 +71,18 @@ jobs:
 
       - run: pnpm e2e
 
+      # Build edilmiş API gerçekten açılıyor mu (paketleme hataları testlerde görünmez)
+      - name: Built API starts
+        run: |
+          pnpm --filter @cde/api build
+          node apps/api/dist/server.js > api-dist.log 2>&1 &
+          PID=$!
+          for i in $(seq 1 30); do
+            if curl -sf localhost:3000/health; then kill $PID; exit 0; fi
+            sleep 1
+          done
+          cat api-dist.log; kill $PID; exit 1
+
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v7

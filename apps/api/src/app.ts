@@ -1,7 +1,7 @@
 import Fastify, { type FastifyServerOptions } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { registerAuth, type AuthOptions } from './auth/auth.js';
-import type { PrismaClient } from './generated/prisma/client.js';
+import type { PrismaClient } from '@cde/db';
 import { registerErrorHandler } from './http/errors.js';
 import type { JobQueue } from './infra/jobs.js';
 import type { FileStorage } from './infra/storage.js';
