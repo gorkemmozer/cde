@@ -14,6 +14,9 @@ export default defineConfig({
     baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:5173',
     locale: 'tr-TR',
     trace: isCI ? 'retain-on-failure' : 'off',
+    // Chromium, UTF-8 yerel ayarı olmadan Content-Disposition filename* (Türkçe dosya adı)
+    // çözemez ve adı "download" yapar; LANG boş ortamlarda (bulut konteyneri) gerekli.
+    launchOptions: { env: { ...process.env, LANG: 'C.UTF-8' } },
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [

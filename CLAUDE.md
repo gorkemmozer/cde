@@ -66,6 +66,9 @@ birim testleri, build) ve `integration` (docker compose, `infra:smoke`, `db:depl
   PostgreSQL bayt sırası Ç, Ğ, İ, Ö, Ş, Ü'yü sona atar
 - React'te `onChange` içinde `e.currentTarget.value` önce değişkene alınır; state güncelleyici
   fonksiyonun içinde okunmaz (olaydan sonra `null` olur)
+- Playwright tarayıcısı `LANG=C.UTF-8` ile başlatılır (`playwright.config.ts`); aksi halde Chromium
+  Türkçe `filename*` indirme adlarını çözemez ve "download" yapar
+- Mantine `Badge` metni büyük harfe çevirir; sürüm (`v2`) gibi değerlerde `tt="none"`
 - Rol bazlı arayüz öğeleri (`Yeni klasör`, `Üye ekle` …) `can(myRole, action)` ile gösterilir;
   API yine de her isteği kendisi doğrular
 - Veritabanı değişikliği = Prisma migration; elle SQL yok

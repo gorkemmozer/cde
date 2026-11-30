@@ -13,13 +13,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 ## 1. Güncel durum
 
-|                    |                                                                                  |
-| ------------------ | -------------------------------------------------------------------------------- |
-| Son güncelleme     | 2026-11-30                                                                       |
-| Faz                | **Faz 1** (Files + PDF/IFC görüntüleme ve ölçü)                                  |
-| Tamamlanan         | Faz 0 (0.1–0.5), Faz 1 spike'ları (That Open, PDF snap), 1.1a, 1.1b, 1.2a        |
-| **Sıradaki dilim** | **1.2b Yükleme arayüzü** (sürükle-bırak, ilerleme, sürüm geçmişi, indirme) + e2e |
-| `main`             | CI yeşil; birim 60, entegrasyon 36, e2e 11 test                                  |
+|                    |                                                                                 |
+| ------------------ | ------------------------------------------------------------------------------- |
+| Son güncelleme     | 2026-11-30                                                                      |
+| Faz                | **Faz 1** (Files + PDF/IFC görüntüleme ve ölçü)                                 |
+| Tamamlanan         | Faz 0 (0.1–0.5), Faz 1 spike'ları (That Open, PDF snap), 1.1a, 1.1b, 1.2a, 1.2b |
+| **Sıradaki dilim** | **1.3 IFC worker** (IFC → Fragments, türev durumu, eşzamanlılık/bellek sınırı)  |
+| `main`             | CI yeşil; birim 65, entegrasyon 36, e2e 18 test                                 |
 
 ### Şu an çalışan özellikler
 
@@ -28,9 +28,11 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 - Üye ekleme (e-posta), rol değiştirme, çıkarma; son yönetici korumalı
 - Klasör ağacı: gezinme (breadcrumb), klasör oluşturma; klasör yetkisi (yalnızca yükseltir)
   veri modelinde ve API'de var, arayüzü yok
-- **Dosya yükleme API'si** (arayüzü 1.2b'de): S3 presigned multipart (20 GB'a kadar, 2,1 GB
-  denendi), aynı ad = yeni sürüm, sürüm geçmişi, indirme (UTF-8 ad), IFC için dönüştürme işi
-  kuyruğa (worker işi alıyor ama henüz dönüştürmüyor → 1.3)
+- **Dosya yükleme:** "Dosya yükle" düğmesi ve sürükle-bırak; dosya başına ilerleme, iptal, parça
+  başına 3 deneme; S3 presigned multipart (20 GB'a kadar, 2,1 GB denendi); aynı ad = yeni sürüm
+  ("yeni sürüm" uyarısı); klasörde sürüm/boyut/yükleyen/dönüştürme durumu; sürüm geçmişi
+  çekmecesi ve indirme (Türkçe ad). IFC için dönüştürme işi kuyruğa gider; worker işi alıyor
+  ama henüz dönüştürmüyor → 1.3
 - İşlem kaydı (audit log) her değişiklikte, indirmeler dahil
 - `/health`: DB, Redis, iki S3 bucket'ı
 
@@ -117,18 +119,18 @@ açıp ölçü alır. Faz sonunda ilk pilot.
 
 #### Kod dilimleri
 
-| Dilim    | Durum           | İçerik                                                                                          |
-| -------- | --------------- | ----------------------------------------------------------------------------------------------- |
-| 1.1a     | ✅              | Veri modeli (8 tablo), `can`/`effectiveFolderRole`, proje/üye/klasör API'leri, audit (ADR 0008) |
-| 1.1b     | ✅              | Web: proje listesi/oluşturma, klasör gezgini, üyeler, proje arşivleme; Türkçe sıralama          |
-| 1.2a     | ✅              | Yükleme/sürümleme/indirme API'si, S3 multipart, kuyruk, `uploads` tablosu (ADR 0009)            |
-| **1.2b** | ⏳ **sıradaki** | Web: sürükle-bırak yükleme, ilerleme, iptal, sürüm geçmişi, indirme + e2e                       |
-| 1.3      | ⏳              | IFC worker                                                                                      |
-| 1.4      | ⏳              | `packages/viewer3d`                                                                             |
-| 1.5      | ⏳              | `packages/viewer2d` + kalibrasyon                                                               |
-| 1.6      | ⏳              | Arama (dosya adı, metadata)                                                                     |
-| 1.7      | ⏳              | Klasör yetkisi yönetimi UI/API; klasör yeniden adlandırma/silme                                 |
-| 1.8      | ⏳              | Faz sonu güvenlik/yetki gözden geçirmesi (ayrı oturum), pilot hazırlığı                         |
+| Dilim   | Durum           | İçerik                                                                                          |
+| ------- | --------------- | ----------------------------------------------------------------------------------------------- |
+| 1.1a    | ✅              | Veri modeli (8 tablo), `can`/`effectiveFolderRole`, proje/üye/klasör API'leri, audit (ADR 0008) |
+| 1.1b    | ✅              | Web: proje listesi/oluşturma, klasör gezgini, üyeler, proje arşivleme; Türkçe sıralama          |
+| 1.2a    | ✅              | Yükleme/sürümleme/indirme API'si, S3 multipart, kuyruk, `uploads` tablosu (ADR 0009)            |
+| 1.2b    | ✅              | Web: sürükle-bırak yükleme, ilerleme, iptal, sürüm geçmişi, indirme + e2e                       |
+| **1.3** | ⏳ **sıradaki** | IFC worker                                                                                      |
+| 1.4     | ⏳              | `packages/viewer3d`                                                                             |
+| 1.5     | ⏳              | `packages/viewer2d` + kalibrasyon                                                               |
+| 1.6     | ⏳              | Arama (dosya adı, metadata)                                                                     |
+| 1.7     | ⏳              | Klasör yetkisi yönetimi UI/API; klasör yeniden adlandırma/silme                                 |
+| 1.8     | ⏳              | Faz sonu güvenlik/yetki gözden geçirmesi (ayrı oturum), pilot hazırlığı                         |
 
 **1.2a ✅ (API) – yapılanlar:** ADR 0009'daki akış; 16 MiB'den başlayan dinamik parça
 boyutu, URL'ler 100'lük partilerle; sürüm numarası tamamlanırken (eşzamanlı yarışta tekrar
@@ -138,6 +140,14 @@ Testler: 13 entegrasyon testi (gerçek IFC, 17 MiB çok parçalı, sha256 ile in
 uyuşmazlığı, iptal, başkasının yüklemesi, eşzamanlı sürüm, yükleme sırasında yetkinin
 kaldırılması); 3 mutasyon kontrolü (boyut, yarış, yetki) yakalandı. Tek seferlik 2,1 GiB yük
 testi (commit edilmedi): 10,4 sn, 206 MiB/sn.
+
+**1.2b ✅ (Web) – yapılanlar:** aşağıdaki plan uygulandı. Yükleme çekirdeği
+(`apps/web/src/upload/uploader.ts`) React'ten bağımsız, dış bağlantıları (`UploaderPorts`)
+sahtelerle birim testinde (parçalama, URL partileri, yeniden deneme, iptal). E2E 7 test:
+gerçek IFC+PDF, yeni sürüm, eski sürümü indirme (boyut), sürükle-bırak (DataTransfer),
+Türkçe adla indirme, iptal (S3 istekleri geciktirilerek), viewer yükleyemez ama indirir.
+Bilinen iyileştirme: yükleme paneli klasör değişince de görünür kalır (yüklemeler doğru
+klasöre gider); ileride proje düzeyinde yükleme listesi.
 
 **1.2b (Web) – plan:**
 
@@ -406,3 +416,24 @@ requestChecksumCalculation: 'WHEN_REQUIRED' })` (`apps/api/src/infra/s3.ts`, ADR
 48. **Klasör içeriği şemasına alan eklenince web birim testi kırıldı** (sahte yanıtta
     `documents` yok). Transit ayarı (5.3/19) bunu doğru yakaladı. → paylaşılan şema değişince
     `apps/web/src/test` ve `roles.test.tsx` sahteleri güncellenir.
+
+### 5.9 Dilim 1.2b'de eklenenler
+
+49. **Türkçe adlı indirmeler Playwright'ta "download" adıyla indi.** Sunucu başlığı doğruydu
+    (`filename*=UTF-8''Zemin%20Kat%20Plan%C4%B1.pdf`); aynı origin'den, S3 olmadan ve tam
+    Chromium ile de aynıydı. Kök neden: konteynerde `LANG` boş; Chromium UTF-8 yerel ayarı
+    olmadan `filename*`'ı çözemiyor ve ASCII yedeği de kullanmadan "download" diyor.
+    `LANG=C.UTF-8` ile düzeldi (`en_US.UTF-8` kurulu değil). → `playwright.config.ts`
+    `launchOptions.env.LANG`. Gerçek kullanıcı tarayıcılarını etkilemez. Ayıklama yöntemi:
+    değişkenleri tek tek ayıran küçük betikler (içerik türü → başlık biçimi → origin →
+    tarayıcı → ortam).
+50. **ESM betikte `import 'playwright'` çözülmüyor** (paket workspace'te değil). →
+    `createRequire(import.meta.url)('playwright')` (ortamda global kurulu).
+51. **URL partisi 21 parça istiyordu** (istenen parça kuyruktan zaten çıkarılmıştı, üstüne 20
+    parça daha eklendi). Birim testi yakaladı. → parti `[istenen, ...sıradakiler].slice(0, n)`.
+52. **Klasör değişirken dosya seçen Playwright betiği boşa düştü:** yeni klasörün verisi gelene
+    kadar rol bilinmediği için "Dosya yükle" girişi DOM'dan kısa süre kalkıyor, dosyalar kopmuş
+    elemana gidiyor. Uygulama hatası değil; betik klasörün yüklenmesini bekler.
+53. **Güvenlik denetleyicisi iç içe parantezli kabuk komutunu reddetti** (`(cmd || ((x &); ...))`
+    biçimi silme içeriyor olabilir diye). Komut hiçbir şey silmiyordu. → komutlar sade,
+    ayrı adımlar halinde yazılır.

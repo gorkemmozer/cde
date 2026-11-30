@@ -1,15 +1,21 @@
 import {
+  documentSchema,
+  documentVersionsSchema,
+  downloadUrlSchema,
   folderContentsSchema,
   folderSchema,
   memberSchema,
+  partUrlsSchema,
   meResponseSchema,
   projectSchema,
   type CreateProjectInput,
   type ProjectRole,
+  uploadSessionSchema,
 } from '@cde/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from 'react-oidc-context';
 import { z } from 'zod';
+import type { UploaderPorts } from '../upload/uploader.js';
 import { apiFetch } from './client.js';
 
 function useToken() {
@@ -138,4 +144,59 @@ export function useArchiveProject() {
       apiFetch(`/projects/${projectId}`, getToken, none, { method: 'DELETE' }),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.projects }),
   });
+}
+
+export function useDocumentVersions(documentId: string | null) {
+  const { getToken, enabled } = useToken();
+  return useQuery({
+    queryKey: ['documents', documentId, 'versions'],
+    queryFn: () =>
+      apiFetch(`/documents/${documentId}/versions`, getToken, (d) =>
+        documentVersionsSchema.parse(d),
+      ),
+    enabled: enabled && documentId !== null,
+  });
+}
+
+/** İndirme: kısa ömürlü presigned URL alınır, tarayıcı dosyayı doğrudan S3'ten indirir. */
+export function useDownload() {
+  const { getToken } = useToken();
+  return useMutation({
+    mutationFn: async (versionId: string) => {
+      const { url } = await apiFetch(`/versions/${versionId}/download`, getToken, (d) =>
+        downloadUrlSchema.parse(d),
+      );
+      const a = document.createElement('a');
+      a.href = url;
+      a.rel = 'noopener';
+      document.body.append(a);
+      a.click();
+      a.remove();
+    },
+  });
+}
+
+/** Yükleme çekirdeğinin API bağlantıları */
+export function useUploaderPorts(): Omit<UploaderPorts, 'putPart'> {
+  const { getToken } = useToken();
+  return {
+    start: (folderId, body) =>
+      apiFetch(`/folders/${folderId}/uploads`, getToken, (d) => uploadSessionSchema.parse(d), {
+        method: 'POST',
+        body,
+      }),
+    partUrls: async (uploadId, partNumbers) =>
+      (
+        await apiFetch(`/uploads/${uploadId}/parts`, getToken, (d) => partUrlsSchema.parse(d), {
+          method: 'POST',
+          body: { partNumbers },
+        })
+      ).parts,
+    complete: (uploadId, parts) =>
+      apiFetch(`/uploads/${uploadId}/complete`, getToken, (d) => documentSchema.parse(d), {
+        method: 'POST',
+        body: { parts },
+      }),
+    abort: (uploadId) => apiFetch(`/uploads/${uploadId}`, getToken, none, { method: 'DELETE' }),
+  };
 }

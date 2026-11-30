@@ -31,6 +31,7 @@ export const fileNameSchema = z
 export const derivativeKindSchema = z.enum(['fragments', 'gltf', 'vectors', 'thumbnail']);
 export type DerivativeKind = z.infer<typeof derivativeKindSchema>;
 export const derivativeStatusSchema = z.enum(['pending', 'processing', 'ready', 'failed']);
+export type DerivativeStatus = z.infer<typeof derivativeStatusSchema>;
 
 /**
  * Bir dosya için üretilecek web türevleri. Yalnızca işleyicisi olan türler döner;

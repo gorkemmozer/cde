@@ -1,28 +1,62 @@
 import { can, folderNameSchema, type Project } from '@cde/shared';
 import {
   Anchor,
+  Badge,
+  Box,
   Breadcrumbs,
   Button,
   Group,
   Modal,
+  Overlay,
   Skeleton,
   Stack,
   Table,
   Text,
   TextInput,
+  UnstyledButton,
 } from '@mantine/core';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router';
 import { useCreateFolder, useFolder } from '../../api/hooks.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
-import { formatDate } from '../../labels.js';
+import { DERIVATIVE_STATUS, formatBytes, formatDate, formatDateTime } from '../../labels.js';
+import { useUploads } from '../../upload/useUploads.js';
+import { UploadPanel } from './UploadPanel.js';
+import { VersionsDrawer } from './VersionsDrawer.js';
 
 export function FolderBrowser() {
   const project = useOutletContext<Project>();
   const { folderId = project.rootFolderId } = useParams();
   const folder = useFolder(folderId);
+  const uploads = useUploads(folderId);
   const [creating, setCreating] = useState(false);
+  const [historyOf, setHistoryOf] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   const link = (id: string) => `/projects/${project.id}/folders/${id}`;
+  const role = folder.data?.folder.myRole;
+  const canUpload = can(role, 'document.upload');
+
+  const dropHandlers = canUpload
+    ? {
+        onDragOver: (e: DragEvent) => {
+          if (!e.dataTransfer.types.includes('Files')) return;
+          e.preventDefault();
+          setDragging(true);
+        },
+        onDragLeave: (e: DragEvent) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+        },
+        onDrop: (e: DragEvent) => {
+          e.preventDefault();
+          setDragging(false);
+          uploads.add([...e.dataTransfer.files]);
+        },
+      }
+    : {};
+
+  const empty =
+    folder.data && folder.data.folders.length === 0 && folder.data.documents.length === 0;
 
   return (
     <Stack>
@@ -40,24 +74,70 @@ export function FolderBrowser() {
             ),
           )}
         </Breadcrumbs>
-        {folder.data && can(folder.data.folder.myRole, 'folder.create') && (
-          <Button size="xs" onClick={() => setCreating(true)}>
-            Yeni klasör
-          </Button>
-        )}
+        <Group gap="xs">
+          {can(role, 'folder.create') && (
+            <Button size="xs" variant="default" onClick={() => setCreating(true)}>
+              Yeni klasör
+            </Button>
+          )}
+          {canUpload && (
+            <>
+              <Button size="xs" onClick={() => fileInput.current?.click()}>
+                Dosya yükle
+              </Button>
+              <input
+                ref={fileInput}
+                type="file"
+                multiple
+                hidden
+                data-testid="file-input"
+                onChange={(e) => {
+                  const files = [...(e.currentTarget.files ?? [])];
+                  e.currentTarget.value = ''; // aynı dosya tekrar seçilebilsin
+                  uploads.add(files);
+                }}
+              />
+            </>
+          )}
+        </Group>
       </Group>
 
+      <UploadPanel
+        items={uploads.items}
+        onCancel={uploads.cancel}
+        onClear={uploads.clearFinished}
+      />
       <ErrorAlert error={folder.error} />
       {folder.isPending && <Skeleton h={120} />}
-      {folder.data &&
-        (folder.data.folders.length === 0 ? (
-          <Text c="dimmed">Bu klasör boş.</Text>
-        ) : (
+
+      <Box pos="relative" mih={120} {...dropHandlers}>
+        {dragging && (
+          <Overlay
+            color="var(--mantine-color-blue-1)"
+            backgroundOpacity={0.85}
+            blur={1}
+            radius="md"
+            center
+          >
+            <Text fw={600} c="blue">
+              Yüklemek için dosyaları bırakın
+            </Text>
+          </Overlay>
+        )}
+        {empty && (
+          <Text c="dimmed">
+            Bu klasör boş.{canUpload && ' Dosyaları buraya sürükleyip bırakabilirsiniz.'}
+          </Text>
+        )}
+        {folder.data && !empty && (
           <Table highlightOnHover>
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>Ad</Table.Th>
-                <Table.Th>Oluşturulma</Table.Th>
+                <Table.Th>Sürüm</Table.Th>
+                <Table.Th>Boyut</Table.Th>
+                <Table.Th>Son değişiklik</Table.Th>
+                <Table.Th>Durum</Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
@@ -68,14 +148,58 @@ export function FolderBrowser() {
                       📁 {f.name}
                     </Anchor>
                   </Table.Td>
+                  <Table.Td />
+                  <Table.Td />
                   <Table.Td>{formatDate(f.createdAt)}</Table.Td>
+                  <Table.Td />
                 </Table.Tr>
               ))}
+              {folder.data.documents.map((d) => {
+                const v = d.latestVersion;
+                return (
+                  <Table.Tr key={d.id} data-testid={`doc-${d.name}`}>
+                    <Table.Td>
+                      <UnstyledButton
+                        onClick={() => setHistoryOf(d.id)}
+                        aria-label={`${d.name} sürüm geçmişi`}
+                      >
+                        <Text c="blue">📄 {d.name}</Text>
+                      </UnstyledButton>
+                    </Table.Td>
+                    <Table.Td>
+                      <Badge variant="light" size="sm" tt="none">
+                        v{v.number}
+                      </Badge>
+                    </Table.Td>
+                    <Table.Td>{formatBytes(v.sizeBytes)}</Table.Td>
+                    <Table.Td>
+                      <Text size="sm">{formatDateTime(v.createdAt)}</Text>
+                      <Text size="xs" c="dimmed">
+                        {v.uploadedBy.name}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      {v.derivatives.map((x) => (
+                        <Badge
+                          key={x.kind}
+                          size="sm"
+                          variant="dot"
+                          color={DERIVATIVE_STATUS[x.status].color}
+                        >
+                          {DERIVATIVE_STATUS[x.status].label}
+                        </Badge>
+                      ))}
+                    </Table.Td>
+                  </Table.Tr>
+                );
+              })}
             </Table.Tbody>
           </Table>
-        ))}
+        )}
+      </Box>
 
       <CreateFolderModal parentId={folderId} opened={creating} onClose={() => setCreating(false)} />
+      <VersionsDrawer documentId={historyOf} onClose={() => setHistoryOf(null)} />
     </Stack>
   );
 }

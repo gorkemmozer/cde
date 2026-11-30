@@ -15,3 +15,29 @@ export async function login(page: Page, username: string, password = PASSWORD) {
   await page.fill('#password', password);
   await page.click('#kc-login');
 }
+
+/** Giriş yapılmış sayfanın access token'ı (oidc-client-ts sessionStorage). */
+export async function accessToken(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const key = Object.keys(sessionStorage).find((k) => k.startsWith('oidc.user:'));
+    if (!key) throw new Error('Oturum bulunamadı');
+    return (JSON.parse(sessionStorage.getItem(key) ?? '{}') as { access_token: string })
+      .access_token;
+  });
+}
+
+/** Test hazırlığı için API'yi oturumdaki kullanıcı adına doğrudan çağırır. */
+export async function api<T = unknown>(
+  page: Page,
+  method: 'GET' | 'POST' | 'DELETE',
+  path: string,
+  data?: object,
+): Promise<T> {
+  const res = await page.request.fetch(`/api${path}`, {
+    method,
+    headers: { authorization: `Bearer ${await accessToken(page)}` },
+    ...(data ? { data } : {}),
+  });
+  if (!res.ok()) throw new Error(`${method} ${path} → ${res.status()} ${await res.text()}`);
+  return (res.status() === 204 ? undefined : await res.json()) as T;
+}
