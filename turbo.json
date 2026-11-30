@@ -1,9 +1,21 @@
 {
   "$schema": "https://turborepo.com/schema.json",
+  "globalPassThroughEnv": [
+    "CI",
+    "NODE_ENV",
+    "PLAYWRIGHT_*",
+    "E2E_BASE_URL",
+    "DATABASE_URL",
+    "REDIS_URL",
+    "S3_*",
+    "OIDC_*",
+    "API_*"
+  ],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**"]
+      "outputs": ["dist/**"],
+      "env": ["VITE_*"]
     },
     "dev": {
       "cache": false,
@@ -15,6 +27,9 @@
       "outputs": []
     },
     "test:int": {
+      "cache": false
+    },
+    "e2e": {
       "cache": false
     }
   }

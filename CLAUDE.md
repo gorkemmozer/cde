@@ -19,7 +19,8 @@ Tamamen yerel sunucuda çalışır; dış bulut servisine bağımlılık eklenme
 - `pnpm test` – Vitest birim testleri (altyapı gerektirmez)
 - `pnpm test:int` – entegrasyon testleri (`*.int.test.ts`; `infra:up` + `db:deploy` gerekir)
 - `pnpm db:migrate` – şema değişikliğinden yeni migration; `pnpm db:deploy` – migration'ları uygula
-- `pnpm e2e` – Playwright
+- `pnpm e2e` – Playwright uçtan uca testleri (`apps/web/e2e`; altyapı + `db:deploy` gerekir,
+  API ve web'i kendisi başlatır; `E2E_BASE_URL=http://localhost:8080` ile Caddy üzerinden)
 - `pnpm lint && pnpm typecheck` – her commit öncesi
 - `pnpm format` – Prettier
 - `pnpm infra:up` / `infra:down` / `infra:reset` (volume'ları siler) – altyapı
@@ -32,6 +33,10 @@ Tamamen yerel sunucuda çalışır; dış bulut servisine bağımlılık eklenme
   `config: { public: true }` alır (bkz. docs/adr/0005)
 - API dış bağımlılıkları `buildApp(deps)` ile enjekte edilir; birim testleri `src/test/helpers.ts`
   ile (yerel JWKS, sahte depolar), DB'ye dokunan davranış `*.int.test.ts` ile test edilir
+- Web'de API çağrıları `apiFetch` + `packages/shared` şemasıyla doğrulanır; TanStack Query
+  hook'ları `apps/web/src/api/hooks.ts`'te. Tüm sayfalar `RequireAuth` arkasındadır
+- Turborepo strict env modundadır: görevlerin okuduğu yeni ortam değişkeni `turbo.json`'a
+  (`globalPassThroughEnv` veya build için `env`) eklenmelidir
 - Prisma client `apps/api/src/generated/prisma` altında üretilir (git'e girmez); import
   `../generated/prisma/client.js`
 - Şemalar API ve web arasında paylaşılıyorsa `packages/shared` içinde tanımlanır

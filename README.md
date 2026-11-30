@@ -14,5 +14,8 @@ pnpm db:deploy     # veritabanı migration'ları
 pnpm dev           # web, api, worker
 ```
 
+Uçtan uca testler için bir kez `pnpm --filter @cde/web exec playwright install chromium`,
+sonra `pnpm e2e`.
+
 Uygulama: http://localhost:8080 — adresler ve test kullanıcıları için `CLAUDE.md`,
 mimari kararlar için `docs/adr/`, plan için `docs/roadmap.md`.

@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
+  // VITE_* değişkenleri kökteki .env'den okunur.
+  envDir: '../../',
   server: {
     // Docker'daki Caddy'nin erişebilmesi için tüm arayüzlerde dinle.
     host: '0.0.0.0',
@@ -18,5 +20,6 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
+    include: ['src/**/*.test.{ts,tsx}'],
   },
 });

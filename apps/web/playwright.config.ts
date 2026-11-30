@@ -1,0 +1,34 @@
+import { defineConfig, devices } from '@playwright/test';
+
+// Uçtan uca testler gerçek altyapı ister: `pnpm infra:up && pnpm db:deploy`.
+// API ve web sunucularını Playwright başlatır (çalışıyorsa yeniden kullanır).
+const isCI = !!process.env.CI;
+
+export default defineConfig({
+  testDir: './e2e',
+  fullyParallel: true,
+  forbidOnly: isCI,
+  retries: isCI ? 1 : 0,
+  reporter: isCI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  use: {
+    baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:5173',
+    locale: 'tr-TR',
+    trace: isCI ? 'retain-on-failure' : 'off',
+  },
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  webServer: [
+    {
+      command: 'pnpm --dir ../api dev',
+      // 503 (altyapı kapalı) kabul edilmez; önce `pnpm infra:up`.
+      url: 'http://localhost:3000/health',
+      reuseExistingServer: !isCI,
+      timeout: 60_000,
+    },
+    {
+      command: 'pnpm dev',
+      url: 'http://localhost:5173',
+      reuseExistingServer: !isCI,
+      timeout: 60_000,
+    },
+  ],
+});

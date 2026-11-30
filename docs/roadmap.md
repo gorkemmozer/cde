@@ -8,7 +8,7 @@ güncel durum ve dokümana sonradan eklenen maddeler tutulur.
 - [x] 0.1 Monorepo iskeleti, CLAUDE.md, lint/typecheck/test komutları
 - [x] 0.2 docker-compose: PostgreSQL, Redis, SeaweedFS (MinIO yerine, ADR 0003), Keycloak (realm import + test kullanıcıları), Caddy
 - [x] 0.3 API: sağlık uç noktası (DB/Redis/S3), Prisma bağlantısı, Keycloak JWT doğrulama, `/me` (ADR 0005)
-- [ ] 0.4 Web: oidc-client-ts ile giriş/çıkış, korumalı rota, boş proje listesi; Playwright testi
+- [x] 0.4 Web: oidc-client-ts ile giriş/çıkış, korumalı rota, boş proje listesi; Playwright testi
 - [ ] 0.5 CI (GitHub Actions): lint, typecheck, test, `infra:smoke`, `db:deploy`, `test:int`, e2e
 
 ## Faz 1 – Files + PDF/IFC görüntüleme ve ölçü (Hafta 3–10)
