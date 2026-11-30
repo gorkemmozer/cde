@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { getActor, requireFolderAccess } from '../access/access.js';
 import { audit } from '../access/audit.js';
 import type { PrismaClient } from '../generated/prisma/client.js';
+import { documentInclude, toDocument } from '../files/mapping.js';
 import { conflict } from '../http/errors.js';
 import type { UserStore } from './me.js';
 
@@ -60,6 +61,16 @@ export function folderRoutes(db: PrismaClient, users: UserStore) {
             const g = grantOf.get(c.id);
             return toFolder(c, g && rank[g] > rank[access.role] ? g : access.role);
           }),
+          documents: sortByName(
+            (
+              await db.document.findMany({
+                where: { folderId: access.folder.id, deletedAt: null },
+                include: documentInclude,
+              })
+            )
+              .map(toDocument)
+              .filter((d) => d !== null),
+          ),
         };
       },
     );

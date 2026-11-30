@@ -1,0 +1,248 @@
+import { randomUUID } from 'node:crypto';
+import {
+  completeUploadSchema,
+  derivativeKindsFor,
+  documentSchema,
+  partCountFor,
+  partSizeFor,
+  partUrlsRequestSchema,
+  partUrlsSchema,
+  startUploadSchema,
+  uploadSessionSchema,
+} from '@cde/shared';
+import type { FastifyInstance } from 'fastify';
+import type { ZodTypeProvider } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import { getActor, requireFolderAccess, type Actor } from '../access/access.js';
+import { audit } from '../access/audit.js';
+import { documentInclude, toDocument } from '../files/mapping.js';
+import { Prisma, type PrismaClient } from '../generated/prisma/client.js';
+import { conflict, HttpError, notFound } from '../http/errors.js';
+import type { JobQueue } from '../infra/jobs.js';
+import type { FileStorage } from '../infra/storage.js';
+import type { UserStore } from './me.js';
+
+const uploadParams = z.object({ uploadId: z.uuid() });
+
+export interface UploadDeps {
+  db: PrismaClient;
+  users: UserStore;
+  storage: FileStorage;
+  jobs: JobQueue;
+}
+
+/** Süren, bu kullanıcıya ait yüklemeyi getirir; başkasının yüklemesi görünmez (404). */
+async function pendingUpload(db: PrismaClient, actor: Actor, uploadId: string) {
+  const upload = await db.upload.findUnique({
+    where: { id: uploadId },
+    include: { folder: { select: { projectId: true } } },
+  });
+  if (!upload || upload.createdById !== actor.id) throw notFound('Yükleme');
+  if (upload.status !== 'pending') throw conflict('Yükleme zaten tamamlandı veya iptal edildi');
+  return upload;
+}
+
+export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
+  return async (app: FastifyInstance) => {
+    const r = app.withTypeProvider<ZodTypeProvider>();
+
+    r.post(
+      '/folders/:folderId/uploads',
+      {
+        schema: {
+          params: z.object({ folderId: z.uuid() }),
+          body: startUploadSchema,
+          response: { 201: uploadSessionSchema },
+        },
+      },
+      async (request, reply) => {
+        const actor = await getActor(request, users);
+        const { folder } = await requireFolderAccess(
+          db,
+          actor,
+          request.params.folderId,
+          'document.upload',
+        );
+        const { fileName, sizeBytes, contentType } = request.body;
+
+        const existing = await db.document.findUnique({
+          where: { folderId_name: { folderId: folder.id, name: fileName } },
+          select: { id: true },
+        });
+        const storageKey = `projects/${folder.projectId}/uploads/${randomUUID()}/${fileName}`;
+        const s3UploadId = await storage.createMultipart(storageKey, contentType);
+        const partSize = partSizeFor(sizeBytes);
+        const upload = await db.upload.create({
+          data: {
+            folderId: folder.id,
+            fileName,
+            sizeBytes: BigInt(sizeBytes),
+            contentType,
+            partSize,
+            s3UploadId,
+            storageKey,
+            createdById: actor.id,
+          },
+        });
+        return reply.code(201).send({
+          uploadId: upload.id,
+          partSize,
+          partCount: partCountFor(sizeBytes),
+          existingDocumentId: existing?.id ?? null,
+        });
+      },
+    );
+
+    r.post(
+      '/uploads/:uploadId/parts',
+      {
+        schema: {
+          params: uploadParams,
+          body: partUrlsRequestSchema,
+          response: { 200: partUrlsSchema },
+        },
+      },
+      async (request) => {
+        const actor = await getActor(request, users);
+        const upload = await pendingUpload(db, actor, request.params.uploadId);
+        const max = partCountFor(Number(upload.sizeBytes));
+        const bad = request.body.partNumbers.find((n) => n > max);
+        if (bad)
+          throw new HttpError(400, 'validation', `Parça numarası ${bad}, en fazla ${max} olabilir`);
+        const parts = await Promise.all(
+          request.body.partNumbers.map(async (partNumber) => ({
+            partNumber,
+            url: await storage.presignPart(upload.storageKey, upload.s3UploadId, partNumber),
+          })),
+        );
+        return { parts };
+      },
+    );
+
+    r.post(
+      '/uploads/:uploadId/complete',
+      {
+        schema: {
+          params: uploadParams,
+          body: completeUploadSchema,
+          response: { 201: documentSchema },
+        },
+      },
+      async (request, reply) => {
+        const actor = await getActor(request, users);
+        const upload = await pendingUpload(db, actor, request.params.uploadId);
+        // Yükleme sürerken yetki geri alınmış olabilir
+        await requireFolderAccess(db, actor, upload.folderId, 'document.upload');
+
+        await storage.completeMultipart(upload.storageKey, upload.s3UploadId, request.body.parts);
+        const actual = await storage.size(upload.storageKey);
+        if (actual !== Number(upload.sizeBytes)) {
+          await storage.delete(upload.storageKey);
+          await db.upload.update({
+            where: { id: upload.id },
+            data: { status: 'aborted', finishedAt: new Date() },
+          });
+          throw new HttpError(
+            400,
+            'size_mismatch',
+            `Yüklenen boyut (${actual ?? 0} bayt) beklenenle (${upload.sizeBytes} bayt) uyuşmuyor`,
+          );
+        }
+
+        const kinds = derivativeKindsFor(upload.fileName);
+        // Sürüm numarası tamamlanırken verilir; eşzamanlı tamamlanmada benzersizlik ihlali → tekrar dene
+        let created: { documentId: string; versionId: string } | undefined;
+        for (let attempt = 1; !created; attempt++) {
+          try {
+            created = await db.$transaction(async (tx) => {
+              const doc =
+                (await tx.document.findUnique({
+                  where: { folderId_name: { folderId: upload.folderId, name: upload.fileName } },
+                })) ??
+                (await tx.document.create({
+                  data: {
+                    projectId: upload.folder.projectId,
+                    folderId: upload.folderId,
+                    name: upload.fileName,
+                    createdById: actor.id,
+                  },
+                }));
+              const last = await tx.version.aggregate({
+                where: { documentId: doc.id },
+                _max: { number: true },
+              });
+              const version = await tx.version.create({
+                data: {
+                  documentId: doc.id,
+                  number: (last._max.number ?? 0) + 1,
+                  storageKey: upload.storageKey,
+                  sizeBytes: upload.sizeBytes,
+                  contentType: upload.contentType,
+                  uploadedById: actor.id,
+                  derivatives: { create: kinds.map((kind) => ({ kind })) },
+                },
+              });
+              await tx.upload.update({
+                where: { id: upload.id },
+                data: { status: 'completed', finishedAt: new Date(), versionId: version.id },
+              });
+              await audit(tx, {
+                projectId: upload.folder.projectId,
+                actorId: actor.id,
+                action: 'version.create',
+                entityType: 'version',
+                entityId: version.id,
+                data: {
+                  documentId: doc.id,
+                  name: upload.fileName,
+                  number: version.number,
+                  sizeBytes: Number(upload.sizeBytes),
+                },
+              });
+              return { documentId: doc.id, versionId: version.id };
+            });
+          } catch (err) {
+            if (
+              attempt < 5 &&
+              err instanceof Prisma.PrismaClientKnownRequestError &&
+              err.code === 'P2002'
+            )
+              continue;
+            throw err;
+          }
+        }
+
+        // İşler commit sonrası eklenir; başarısız olursa türev "pending" kalır, yeniden kuyruklanabilir
+        for (const kind of kinds) {
+          await jobs
+            .enqueueConvert({ versionId: created.versionId, kind })
+            .catch((err: unknown) => {
+              request.log.error(
+                { err, versionId: created?.versionId, kind },
+                'convert job enqueue failed',
+              );
+            });
+        }
+
+        const doc = await db.document.findUniqueOrThrow({
+          where: { id: created.documentId },
+          include: documentInclude,
+        });
+        const item = toDocument(doc);
+        if (!item) throw new Error('Tamamlanan yüklemenin sürümü yok');
+        return reply.code(201).send(item);
+      },
+    );
+
+    r.delete('/uploads/:uploadId', { schema: { params: uploadParams } }, async (request, reply) => {
+      const actor = await getActor(request, users);
+      const upload = await pendingUpload(db, actor, request.params.uploadId);
+      await storage.abortMultipart(upload.storageKey, upload.s3UploadId);
+      await db.upload.update({
+        where: { id: upload.id },
+        data: { status: 'aborted', finishedAt: new Date() },
+      });
+      return reply.code(204).send();
+    });
+  };
+}

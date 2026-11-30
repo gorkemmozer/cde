@@ -1,15 +1,17 @@
+import { convertJobSchema, QUEUES } from '@cde/shared';
 import { Worker } from 'bullmq';
-import { QUEUES, createRedis } from './queues.js';
+import { createRedis } from './queues.js';
 
 const connection = createRedis(process.env.REDIS_URL ?? 'redis://localhost:6379');
 
-// Faz 1'de gerçek dönüştürücülerle doldurulacak; şimdilik iskelet.
+// Dönüştürücüler 1.3'te (IFC → Fragments) eklenecek; şimdilik iş doğrulanıp kaydedilir.
 const worker = new Worker(
   QUEUES.convert,
   async (job) => {
-    console.log(`[convert] iş alındı: ${job.id}`);
+    const data = convertJobSchema.parse(job.data);
+    console.log(`[convert] iş alındı: ${data.kind} ${data.versionId} (henüz işleyici yok)`);
   },
-  { connection },
+  { connection, concurrency: 1 },
 );
 
 worker.on('failed', (job, err) => console.error(`[convert] iş başarısız: ${job?.id}`, err));

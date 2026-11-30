@@ -1,0 +1,101 @@
+import { z } from 'zod';
+
+const MiB = 1024 * 1024;
+
+/** Yüklenebilecek en büyük dosya (20 GiB). */
+export const MAX_UPLOAD_BYTES = 20 * 1024 * MiB;
+/** S3 multipart: parça en az 5 MiB, en fazla 10.000 parça. */
+const MIN_PART = 16 * MiB;
+const MAX_PARTS = 10_000;
+
+/** Dosya boyutuna göre parça boyutu: 16 MiB'den başlar, parça sayısı 10.000'i aşmayacak şekilde büyür. */
+export function partSizeFor(sizeBytes: number): number {
+  const needed = Math.ceil(sizeBytes / MAX_PARTS);
+  return Math.max(MIN_PART, Math.ceil(needed / MiB) * MiB);
+}
+
+export function partCountFor(sizeBytes: number): number {
+  return Math.max(1, Math.ceil(sizeBytes / partSizeFor(sizeBytes)));
+}
+
+export const fileNameSchema = z
+  .string()
+  .trim()
+  .min(1, 'Dosya adı boş olamaz')
+  .max(255, 'Dosya adı en fazla 255 karakter')
+  // Kontrol karakterleri (NUL, satır sonu…) bilerek reddedilir: S3 anahtarı ve indirme başlığında sorun çıkarır
+  // eslint-disable-next-line no-control-regex
+  .regex(/^[^/\\:*?"<>|\u0000-\u001f]+$/, 'Dosya adında / \\ : * ? " < > | olamaz')
+  .refine((n) => n !== '.' && n !== '..', 'Geçersiz dosya adı');
+
+export const derivativeKindSchema = z.enum(['fragments', 'gltf', 'vectors', 'thumbnail']);
+export type DerivativeKind = z.infer<typeof derivativeKindSchema>;
+export const derivativeStatusSchema = z.enum(['pending', 'processing', 'ready', 'failed']);
+
+/**
+ * Bir dosya için üretilecek web türevleri. Yalnızca işleyicisi olan türler döner;
+ * DWG (vectors) ve SKP (gltf) Faz 2'de eklenecek.
+ */
+export function derivativeKindsFor(fileName: string): DerivativeKind[] {
+  const ext = fileName.toLowerCase().split('.').pop();
+  if (ext === 'ifc') return ['fragments'];
+  return [];
+}
+
+// --- Yükleme akışı ---
+
+export const startUploadSchema = z.object({
+  fileName: fileNameSchema,
+  sizeBytes: z.number().int().positive().max(MAX_UPLOAD_BYTES, 'Dosya en fazla 20 GB olabilir'),
+  contentType: z.string().trim().max(200).default('application/octet-stream'),
+});
+export type StartUploadInput = z.input<typeof startUploadSchema>;
+
+export const uploadSessionSchema = z.object({
+  uploadId: z.uuid(),
+  partSize: z.number().int(),
+  partCount: z.number().int(),
+  /** Aynı adla bir doküman varsa bu yükleme onun yeni sürümü olur */
+  existingDocumentId: z.uuid().nullable(),
+});
+export type UploadSession = z.infer<typeof uploadSessionSchema>;
+
+export const partUrlsRequestSchema = z.object({
+  partNumbers: z.array(z.number().int().min(1).max(MAX_PARTS)).min(1).max(100),
+});
+export const partUrlsSchema = z.object({
+  parts: z.array(z.object({ partNumber: z.number().int(), url: z.url() })),
+});
+
+export const completeUploadSchema = z.object({
+  parts: z.array(z.object({ partNumber: z.number().int().min(1), etag: z.string().min(1) })).min(1),
+});
+
+// --- Doküman ve sürümler ---
+
+export const versionSchema = z.object({
+  id: z.uuid(),
+  number: z.number().int(),
+  sizeBytes: z.number().int(),
+  contentType: z.string(),
+  uploadedBy: z.object({ id: z.uuid(), name: z.string() }),
+  createdAt: z.iso.datetime(),
+  derivatives: z.array(z.object({ kind: derivativeKindSchema, status: derivativeStatusSchema })),
+});
+export type Version = z.infer<typeof versionSchema>;
+
+export const documentSchema = z.object({
+  id: z.uuid(),
+  folderId: z.uuid(),
+  name: z.string(),
+  versionCount: z.number().int(),
+  latestVersion: versionSchema,
+});
+export type DocumentItem = z.infer<typeof documentSchema>;
+
+export const documentVersionsSchema = z.object({
+  document: z.object({ id: z.uuid(), name: z.string(), folderId: z.uuid() }),
+  versions: z.array(versionSchema),
+});
+
+export const downloadUrlSchema = z.object({ url: z.url(), expiresInSeconds: z.number().int() });

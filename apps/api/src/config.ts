@@ -7,6 +7,7 @@ const DEV_DEFAULTS = {
   DATABASE_URL: 'postgresql://cde:cde@localhost:5432/cde',
   REDIS_URL: 'redis://localhost:6379',
   S3_ENDPOINT: 'http://localhost:8333',
+  S3_PUBLIC_ENDPOINT: 'http://localhost:8333',
   S3_REGION: 'us-east-1',
   S3_ACCESS_KEY: 'cde-dev',
   S3_SECRET_KEY: 'cde-dev-secret',
@@ -23,6 +24,8 @@ const configSchema = z.object({
   DATABASE_URL: z.url(),
   REDIS_URL: z.url(),
   S3_ENDPOINT: z.url(),
+  /** Tarayıcının S3'e ulaştığı adres; presigned URL'ler bununla imzalanır */
+  S3_PUBLIC_ENDPOINT: z.url(),
   S3_REGION: z.string().min(1),
   S3_ACCESS_KEY: z.string().min(1),
   S3_SECRET_KEY: z.string().min(1),

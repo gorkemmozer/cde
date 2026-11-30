@@ -13,13 +13,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 ## 1. Güncel durum
 
-|                    |                                                                     |
-| ------------------ | ------------------------------------------------------------------- |
-| Son güncelleme     | 2026-11-30                                                          |
-| Faz                | **Faz 1** (Files + PDF/IFC görüntüleme ve ölçü)                     |
-| Tamamlanan         | Faz 0 (0.1–0.5), Faz 1 spike'ları (That Open, PDF snap), 1.1a, 1.1b |
-| **Sıradaki dilim** | **1.2 Dosya yükleme ve sürümleme** (bkz. Faz 1 → 1.2)               |
-| `main`             | CI yeşil; birim 49, entegrasyon 23, e2e 11 test                     |
+|                    |                                                                                  |
+| ------------------ | -------------------------------------------------------------------------------- |
+| Son güncelleme     | 2026-11-30                                                                       |
+| Faz                | **Faz 1** (Files + PDF/IFC görüntüleme ve ölçü)                                  |
+| Tamamlanan         | Faz 0 (0.1–0.5), Faz 1 spike'ları (That Open, PDF snap), 1.1a, 1.1b, 1.2a        |
+| **Sıradaki dilim** | **1.2b Yükleme arayüzü** (sürükle-bırak, ilerleme, sürüm geçmişi, indirme) + e2e |
+| `main`             | CI yeşil; birim 60, entegrasyon 36, e2e 11 test                                  |
 
 ### Şu an çalışan özellikler
 
@@ -28,7 +28,10 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 - Üye ekleme (e-posta), rol değiştirme, çıkarma; son yönetici korumalı
 - Klasör ağacı: gezinme (breadcrumb), klasör oluşturma; klasör yetkisi (yalnızca yükseltir)
   veri modelinde ve API'de var, arayüzü yok
-- İşlem kaydı (audit log) her değişiklikte
+- **Dosya yükleme API'si** (arayüzü 1.2b'de): S3 presigned multipart (20 GB'a kadar, 2,1 GB
+  denendi), aynı ad = yeni sürüm, sürüm geçmişi, indirme (UTF-8 ad), IFC için dönüştürme işi
+  kuyruğa (worker işi alıyor ama henüz dönüştürmüyor → 1.3)
+- İşlem kaydı (audit log) her değişiklikte, indirmeler dahil
 - `/health`: DB, Redis, iki S3 bucket'ı
 
 ---
@@ -114,32 +117,39 @@ açıp ölçü alır. Faz sonunda ilk pilot.
 
 #### Kod dilimleri
 
-| Dilim   | Durum           | İçerik                                                                                          |
-| ------- | --------------- | ----------------------------------------------------------------------------------------------- |
-| 1.1a    | ✅              | Veri modeli (8 tablo), `can`/`effectiveFolderRole`, proje/üye/klasör API'leri, audit (ADR 0008) |
-| 1.1b    | ✅              | Web: proje listesi/oluşturma, klasör gezgini, üyeler, proje arşivleme; Türkçe sıralama          |
-| **1.2** | ⏳ **sıradaki** | Dosya yükleme ve sürümleme (aşağıda)                                                            |
-| 1.3     | ⏳              | IFC worker                                                                                      |
-| 1.4     | ⏳              | `packages/viewer3d`                                                                             |
-| 1.5     | ⏳              | `packages/viewer2d` + kalibrasyon                                                               |
-| 1.6     | ⏳              | Arama (dosya adı, metadata)                                                                     |
-| 1.7     | ⏳              | Klasör yetkisi yönetimi UI/API; klasör yeniden adlandırma/silme                                 |
-| 1.8     | ⏳              | Faz sonu güvenlik/yetki gözden geçirmesi (ayrı oturum), pilot hazırlığı                         |
+| Dilim    | Durum           | İçerik                                                                                          |
+| -------- | --------------- | ----------------------------------------------------------------------------------------------- |
+| 1.1a     | ✅              | Veri modeli (8 tablo), `can`/`effectiveFolderRole`, proje/üye/klasör API'leri, audit (ADR 0008) |
+| 1.1b     | ✅              | Web: proje listesi/oluşturma, klasör gezgini, üyeler, proje arşivleme; Türkçe sıralama          |
+| 1.2a     | ✅              | Yükleme/sürümleme/indirme API'si, S3 multipart, kuyruk, `uploads` tablosu (ADR 0009)            |
+| **1.2b** | ⏳ **sıradaki** | Web: sürükle-bırak yükleme, ilerleme, iptal, sürüm geçmişi, indirme + e2e                       |
+| 1.3      | ⏳              | IFC worker                                                                                      |
+| 1.4      | ⏳              | `packages/viewer3d`                                                                             |
+| 1.5      | ⏳              | `packages/viewer2d` + kalibrasyon                                                               |
+| 1.6      | ⏳              | Arama (dosya adı, metadata)                                                                     |
+| 1.7      | ⏳              | Klasör yetkisi yönetimi UI/API; klasör yeniden adlandırma/silme                                 |
+| 1.8      | ⏳              | Faz sonu güvenlik/yetki gözden geçirmesi (ayrı oturum), pilot hazırlığı                         |
 
-**1.2 Dosya yükleme ve sürümleme – plan**
+**1.2a ✅ (API) – yapılanlar:** ADR 0009'daki akış; 16 MiB'den başlayan dinamik parça
+boyutu, URL'ler 100'lük partilerle; sürüm numarası tamamlanırken (eşzamanlı yarışta tekrar
+deneme); tamamlarken yetki ve boyut kontrolü; yalnızca yükleyen kişi devam edebilir; Türkçe
+adlı indirme; indirme audit'i; `S3_PUBLIC_ENDPOINT`. Kuyruk şeması `packages/shared/src/queues.ts`.
+Testler: 13 entegrasyon testi (gerçek IFC, 17 MiB çok parçalı, sha256 ile indirme, boyut
+uyuşmazlığı, iptal, başkasının yüklemesi, eşzamanlı sürüm, yükleme sırasında yetkinin
+kaldırılması); 3 mutasyon kontrolü (boyut, yarış, yetki) yakalandı. Tek seferlik 2,1 GiB yük
+testi (commit edilmedi): 10,4 sn, 206 MiB/sn.
 
-- API: `POST /folders/:id/uploads` → yükleme oturumu (Document bul/oluştur, sonraki sürüm no,
-  S3 `CreateMultipartUpload`, parça başına presigned URL); `POST /uploads/:id/complete` →
-  `CompleteMultipartUpload`, `Version` + `Derivative(pending)` kaydı, `convert` işi kuyruğa;
-  iptal ucu (`AbortMultipartUpload`). Yetki: `document.upload` (editor+), klasör yetkisiyle.
-- S3 anahtarı: `projects/{projectId}/versions/{versionId}/{dosyaAdı}`; parça 8–16 MB;
-  `Version.storageKey` benzersiz. Yarım kalan yüklemeler için temizlik (lifecycle veya iş).
-- Web: sürükle-bırak + ilerleme çubuğu, parçalar paralel (3–4), yeniden deneme; klasör
-  listesinde dokümanlar (ad, sürüm, boyut, yükleyen, tarih, dönüştürme durumu).
-- Revizyon geçmişi, indirme (presigned GET, `Content-Disposition`), audit.
-- Kuyruk adları/iş şeması `packages/shared`'e taşınır (şu an `apps/worker/src/queues.ts`).
-- Testler: int (yetki, sürüm numarası yarışı, aynı ad = yeni sürüm), e2e (gerçek küçük IFC
-  ve PDF yükle, sürüm 2, indir). 2 GB üstü için en az bir yük testi (sentetik dosya).
+**1.2b (Web) – plan:**
+
+- Klasör listesinde dokümanlar: ad, son sürüm (v3), boyut (tr biçim), yükleyen, tarih,
+  dönüştürme durumu rozeti (bekliyor / işleniyor / hazır / hata; türev yoksa boş).
+- "Dosya yükle" düğmesi ve sürükle-bırak alanı (`can(role, 'document.upload')`).
+- Yükleme yöneticisi: dosya başına ilerleme çubuğu (XHR `upload.onprogress`, fetch'te yok),
+  parçalar 4 paralel, parça başına 3 deneme, iptal (DELETE), aynı ad uyarısı
+  ("yeni sürüm olarak yüklenecek" – `existingDocumentId`). Sekme kapanırsa yarım kalır.
+- Doküman satırına tıklayınca sürüm geçmişi (çekmece): sürümler, yükleyen, tarih, boyut, indir.
+- E2E: editor gerçek küçük IFC ve PDF yükler, aynı IFC'yi tekrar yükler → v2, geçmişte 2
+  sürüm, indirme (Playwright `download` olayı, ad doğru), viewer'da yükleme düğmesi yok.
 
 **1.3 IFC worker:** `IfcImporter` → `.frag` → `cde-derivatives/derivatives/{versionId}/model.frag`
 (üzerine yaz, ADR 0006), durum `processing → ready/failed`, deneme sayısı; eşzamanlılık 1,
@@ -213,6 +223,8 @@ ve 1 saatin altında tamamlandı.
 - PWA (vite-plugin-pwa): ana ekrana ekleme, çevrimdışı doldurma ve fotoğraf (IndexedDB),
   bağlantı gelince sırayla senkron; Playwright ile çevrimdışı senaryo testi.
 - Panolar: açık Issue/RFI, gecikenler, kişi bazlı yük.
+- Depolama işletimi: SeaweedFS silinen veriyi `volume.vacuum` çalışana kadar geri vermez
+  (bkz. 5.8); disk izleme, gerekirse zamanlanmış vacuum; yarım kalan yüklemeleri temizleyen iş.
 - Canlıya alma: sunucu kurulumu, **HTTPS (Caddy) ve Keycloak'ın da Caddy arkasına alınması**,
   `/health`'in yalnızca iç ağa açılması, günlük yedek (PostgreSQL dump + SeaweedFS yansıtma)
   ve geri yükleme testi, runbook (`docs/`).
@@ -371,3 +383,26 @@ requestChecksumCalculation: 'WHEN_REQUIRED' })` (`apps/api/src/infra/s3.ts`, ADR
 42. **"Bitti" demeden önce gerçek bileşenle doğrula:** gerçek Keycloak token'ı (realm rolü
     `realm_access.roles`'te geldi mi), gerçek S3 multipart, ekran görüntüsü (sıralama hatası
     görüntüde fark edildi).
+
+### 5.8 Dilim 1.2a'da eklenenler
+
+43. **`pnpm db:migrate --name x` takıldı.** Betik `prisma migrate dev && prisma generate`
+    olduğu için `--name` argümanı ikinci komuta (`generate`) gitti; isimsiz `migrate dev`
+    etkileşimli olarak isim sorup bekledi. → `apps/api/scripts/migrate.mjs`: argümanları
+    `migrate dev`'e iletir, sonra `generate` çalıştırır (Windows'ta da çalışır, `sh -c` değil).
+44. **Vitest 5 başarılı testlerin konsol çıktısını göstermiyor.** Tek seferlik ölçüm testinin
+    sonuçları görünmedi. → ölçümler dosyaya yazıldı (`appendFileSync`).
+45. **Mutasyon kontrolünde değişiklik uygulanmadan test "yeşil" kalabilir.** Prettier biçimi
+    yüzünden arama metni eşleşmedi; `assert` hatası gözden kaçsaydı "testler bozuk kodu
+    yakalamıyor" sanılırdı. → mutasyon uygulandıktan sonra satır yazdırılıp kontrol edilir
+    (`sed -n` / `grep`), sonra test çalıştırılır.
+46. **Eşzamanlı tamamlanmada sürüm numarası yarışı gerçek.** Tekrar deneme kaldırılınca
+    eşzamanlılık testi 3/3 kırıldı (`P2002`). → transaction 5 kereye kadar tekrar denenir
+    (`apps/api/src/routes/uploads.ts`).
+47. **SeaweedFS silinen veriyi hemen geri vermiyor.** 2,1 GiB dosya silindiği halde disk
+    kullanımı düşmedi; `weed shell` ile `lock` → `volume.vacuum -garbageThreshold 0.01` →
+    `unlock` sonrası 6,5 GB → 1,1 MB. (`lock` olmadan "need to run lock first" hatası.)
+    Otomatik vacuum eşiği vardır; üretimde disk izleme (Faz 4).
+48. **Klasör içeriği şemasına alan eklenince web birim testi kırıldı** (sahte yanıtta
+    `documents` yok). Transit ayarı (5.3/19) bunu doğru yakaladı. → paylaşılan şema değişince
+    `apps/web/src/test` ve `roles.test.tsx` sahteleri güncellenir.

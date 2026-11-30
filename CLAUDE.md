@@ -18,7 +18,7 @@ Tamamen yerel sunucuda çalışır; dış bulut servisine bağımlılık eklenme
 - `pnpm dev` – tüm uygulamalar
 - `pnpm test` – Vitest birim testleri (altyapı gerektirmez)
 - `pnpm test:int` – entegrasyon testleri (`*.int.test.ts`; `infra:up` + `db:deploy` gerekir)
-- `pnpm db:migrate` – şema değişikliğinden yeni migration; `pnpm db:deploy` – migration'ları uygula
+- `pnpm db:migrate --name <ad>` – şema değişikliğinden yeni migration (+ client üretimi); `pnpm db:deploy` – migration'ları uygula
 - `pnpm db:check` – şema ile migration'lar uyumlu mu (CI'da çalışır)
 - `pnpm e2e` – Playwright uçtan uca testleri (`apps/web/e2e`; altyapı + `db:deploy` gerekir,
   API ve web'i kendisi başlatır; `E2E_BASE_URL=http://localhost:8080` ile Caddy üzerinden)
@@ -54,7 +54,10 @@ birim testleri, build) ve `integration` (docker compose, `infra:smoke`, `db:depl
   (`apps/api/src/access`). Üye olmayana 404, üye ama yetkisize 403 (bkz. docs/adr/0008)
 - Veri değiştiren her işlem aynı transaction içinde `audit()` ile kaydedilir
 - Beklenen hatalar `HttpError` (`apps/api/src/http/errors.ts`) ile fırlatılır; mesajlar Türkçe
-- Dosyalar API üzerinden değil, S3 presigned URL ile yüklenir
+- Dosyalar API üzerinden değil, S3 presigned multipart ile yüklenir (bkz. docs/adr/0009); S3 işlemleri
+  `FileStorage`, kuyruk `JobQueue` arayüzüyle (`apps/api/src/infra`) — rotalar S3/BullMQ'yu doğrudan kullanmaz
+- Presigned URL'ler `S3_PUBLIC_ENDPOINT` ile imzalanır (tarayıcının gördüğü adres)
+- Kuyruk adları ve iş şemaları `packages/shared/src/queues.ts`'te; API ve worker oradan alır
 - S3Client her zaman `forcePathStyle: true, requestChecksumCalculation: 'WHEN_REQUIRED'` ile
   oluşturulur; yoksa presigned yüklemeler `400 BadDigest` verir
 - Dönüştürme işleri idempotent olmalı; aynı sürüm iki kez işlenebilir

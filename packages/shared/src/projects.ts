@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { documentSchema } from './files.js';
 import { projectRoleSchema } from './roles.js';
 
 const name = z.string().trim().min(1, 'Ad boş olamaz').max(200);
@@ -65,6 +66,7 @@ export const folderContentsSchema = z.object({
   /** Kökten bu klasöre kadar (kök dahil) – breadcrumb için */
   path: z.array(z.object({ id: z.uuid(), name: z.string() })),
   folders: z.array(folderSchema),
+  documents: z.array(documentSchema),
 });
 export type FolderContents = z.infer<typeof folderContentsSchema>;
 

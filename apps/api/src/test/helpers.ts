@@ -50,6 +50,20 @@ export class FakeUserStore implements UserStore {
   }
 }
 
+/** Birim testinde kullanılmaması gereken bağımlılık: erişilirse açık hata verir. */
+function unavailable<T>(what: string): T {
+  return new Proxy(
+    {},
+    {
+      get: () => {
+        throw new Error(
+          `Birim testinde ${what} kullanılamaz; davranış *.int.test.ts ile test edilir`,
+        );
+      },
+    },
+  ) as T;
+}
+
 export async function buildTestApp(overrides: Partial<AppDeps> = {}) {
   const keys = await createTestKeys();
   const users = new FakeUserStore();
@@ -58,14 +72,9 @@ export async function buildTestApp(overrides: Partial<AppDeps> = {}) {
     healthChecks: { database: async () => {} },
     users,
     // Birim testlerinde DB'ye dokunan rotalar çağrılmaz; DB davranışı *.int.test.ts'te
-    db: new Proxy(
-      {},
-      {
-        get: () => {
-          throw new Error('Birim testinde DB kullanılamaz');
-        },
-      },
-    ) as AppDeps['db'],
+    db: unavailable<AppDeps['db']>('DB'),
+    storage: unavailable<AppDeps['storage']>('S3'),
+    jobs: unavailable<AppDeps['jobs']>('kuyruk'),
     ...overrides,
   });
   return { app, users, ...keys };

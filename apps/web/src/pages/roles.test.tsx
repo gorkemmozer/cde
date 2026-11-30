@@ -30,6 +30,7 @@ const root = (myRole: string) => ({
   },
   path: [{ id: ROOT, name: 'Proje Dosyaları' }],
   folders: [],
+  documents: [],
 });
 const members = [
   { userId: ME.id, username: 'editor', name: 'Mehmet', email: 'e@x', role: 'viewer' },

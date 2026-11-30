@@ -24,6 +24,12 @@ enum DerivativeKind {
   thumbnail
 }
 
+enum UploadStatus {
+  pending
+  completed
+  aborted
+}
+
 enum DerivativeStatus {
   pending
   processing
@@ -47,6 +53,7 @@ model User {
   createdFolders   Folder[]
   createdDocuments Document[]
   uploadedVersions Version[]
+  uploads          Upload[]
   auditLogs        AuditLog[]
 
   @@index([email])
@@ -101,6 +108,7 @@ model Folder {
   createdBy User          @relation(fields: [createdById], references: [id])
   grants    FolderGrant[]
   documents Document[]
+  uploads   Upload[]
 
   /// Aynı klasörde aynı ad bir kez (kökün parentId'si null; kök tekliği uygulamada sağlanır)
   @@unique([parentId, name])
@@ -158,6 +166,7 @@ model Version {
   document    Document     @relation(fields: [documentId], references: [id], onDelete: Cascade)
   uploadedBy  User         @relation(fields: [uploadedById], references: [id])
   derivatives Derivative[]
+  upload      Upload?
 
   @@unique([documentId, number])
   @@map("versions")
@@ -199,4 +208,29 @@ model AuditLog {
 
   @@index([projectId, createdAt])
   @@map("audit_logs")
+}
+
+/// Süren bir S3 multipart yükleme. Tamamlanınca Version oluşur; yarım kalanlar temizlenir.
+model Upload {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  folderId    String       @map("folder_id") @db.Uuid
+  fileName    String       @map("file_name")
+  sizeBytes   BigInt       @map("size_bytes")
+  contentType String       @map("content_type")
+  partSize    Int          @map("part_size")
+  /// S3'ün verdiği multipart UploadId
+  s3UploadId  String       @map("s3_upload_id")
+  storageKey  String       @unique @map("storage_key")
+  status      UploadStatus @default(pending)
+  createdById String       @map("created_by_id") @db.Uuid
+  createdAt   DateTime     @default(now()) @map("created_at")
+  finishedAt  DateTime?    @map("finished_at")
+  versionId   String?      @unique @map("version_id") @db.Uuid
+
+  folder    Folder   @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  createdBy User     @relation(fields: [createdById], references: [id])
+  version   Version? @relation(fields: [versionId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@map("uploads")
 }

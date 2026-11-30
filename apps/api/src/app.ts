@@ -3,7 +3,11 @@ import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod
 import { registerAuth, type AuthOptions } from './auth/auth.js';
 import type { PrismaClient } from './generated/prisma/client.js';
 import { registerErrorHandler } from './http/errors.js';
+import type { JobQueue } from './infra/jobs.js';
+import type { FileStorage } from './infra/storage.js';
+import { documentRoutes } from './routes/documents.js';
 import { folderRoutes } from './routes/folders.js';
+import { uploadRoutes } from './routes/uploads.js';
 import { memberRoutes } from './routes/members.js';
 import { projectRoutes } from './routes/projects.js';
 import { healthRoutes, type HealthCheck } from './routes/health.js';
@@ -16,6 +20,8 @@ export interface AppDeps {
   healthChecks: Record<string, HealthCheck>;
   users: UserStore;
   db: PrismaClient;
+  storage: FileStorage;
+  jobs: JobQueue;
 }
 
 export function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
@@ -30,6 +36,8 @@ export function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
   app.register(projectRoutes(deps.db, deps.users));
   app.register(memberRoutes(deps.db, deps.users));
   app.register(folderRoutes(deps.db, deps.users));
+  app.register(uploadRoutes(deps));
+  app.register(documentRoutes(deps.db, deps.users, deps.storage));
 
   return app;
 }
