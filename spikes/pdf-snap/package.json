@@ -1,0 +1,1 @@
+{"name":"spike-pdf-snap","private":true,"type":"module","dependencies":{"flatbush":"4.9.0","pdfjs-dist":"6.5.438"},"devDependencies":{"vite":"8.4.0"}}

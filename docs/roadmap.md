@@ -19,10 +19,10 @@ Faz başında, kodlamadan önce iki deneme (spike) yapılır; sonuçları ADR ol
   - [ ] 100 MB+ gerçek IFC ile dönüştürme süresi/bellek (hedef: 200 MB < 5 dk)
   - [ ] Geliştirme makinesinde (gerçek GPU) FPS ölçümü – `spikes/thatopen`
   - [ ] Aykırı elemanları dışlayan kamera sığdırma; ölçü etiketi görünürlüğü
-- [ ] **Spike: PDF vektör snap (2–3 gün).** PDF.js çizgileri doğrudan vermez; `getOperatorList`
-      ile yol operatörlerini ve dönüşüm matrislerini çözüp snap noktası üretmeyi büyük bir paftada
-      dene. Ölç: çıkarma süresi, bellek, snap doğruluğu. Yetersizse alternatif (sunucuda ön işleme)
-      → ADR.
+- [x] **Spike: PDF vektör snap** → ADR 0007 (pdf.js 6.5 + Flatbush, tarayıcıda). Kalibrasyonla
+      461/461 ölçü ±%0,5 içinde. Takip:
+  - [ ] Kesişim snap'i, eş doğrusal birleştirme ve snap önceliği (viewer2d)
+  - [ ] Farklı kaynaklardan PDF örnekleri (Revit, AutoCAD plot, taranmış) ile aynı testler
 
 ## Faz 2 – DWG ve SKP dönüştürme, markup, Issues (Hafta 11–18)
 
