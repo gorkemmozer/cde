@@ -5,6 +5,18 @@ export default defineConfig({
   plugins: [react()],
   // VITE_* değişkenleri kökteki .env'den okunur.
   envDir: '../../',
+  // Ağır bağımlılıklar sunucu açılırken önceden işlenir; çalışma anında keşfedilip sayfayı
+  // yeniden yüklemesinler (soğuk CI'da e2e'yi bozuyordu)
+  optimizeDeps: {
+    include: [
+      '@cde/viewer3d > three',
+      '@cde/viewer3d > @thatopen/components',
+      '@cde/viewer3d > @thatopen/components-front',
+      '@thatopen/fragments',
+      '@cde/viewer3d > camera-controls',
+      '@cde/viewer3d > web-ifc',
+    ],
+  },
   server: {
     // Docker'daki Caddy'nin erişebilmesi için tüm arayüzlerde dinle.
     host: '0.0.0.0',

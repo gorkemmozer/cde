@@ -5,7 +5,13 @@ import { FolderBrowser } from './pages/project/FolderBrowser.js';
 import { MembersPage } from './pages/project/MembersPage.js';
 import { ProjectLayout } from './pages/project/ProjectLayout.js';
 import { ProjectsPage } from './pages/ProjectsPage.js';
-import { ViewerPage } from './pages/viewer/ViewerPage.js';
+import { lazy, Suspense } from 'react';
+import { Center, Loader } from '@mantine/core';
+
+// Görüntüleyici three.js ve That Open'ı getirir (birkaç MB); ana pakete girmesin
+const ViewerPage = lazy(() =>
+  import('./pages/viewer/ViewerPage.js').then((m) => ({ default: m.ViewerPage })),
+);
 
 export function AppRoutes() {
   return (
@@ -17,7 +23,20 @@ export function AppRoutes() {
           <Route path="folders/:folderId" element={<FolderBrowser />} />
           <Route path="members" element={<MembersPage />} />
         </Route>
-        <Route path="projects/:projectId/view/:versionId" element={<ViewerPage />} />
+        <Route
+          path="projects/:projectId/view/:versionId"
+          element={
+            <Suspense
+              fallback={
+                <Center h={300}>
+                  <Loader aria-label="Görüntüleyici yükleniyor" />
+                </Center>
+              }
+            >
+              <ViewerPage />
+            </Suspense>
+          }
+        />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
