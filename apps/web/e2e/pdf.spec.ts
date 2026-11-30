@@ -9,7 +9,7 @@ let project: { id: string };
 let page: Page;
 
 /** Canvas'ta sayfa çizilmiş mi: beyaz olmayan, koyu (çizgi) piksel oranı */
-const inkRatio = (p: Page) =>
+const inkRatio = (p: Page): Promise<number> =>
   p.evaluate(() => {
     const c = document.querySelector(
       '[data-testid="pdf-canvas"] canvas',
@@ -18,8 +18,13 @@ const inkRatio = (p: Page) =>
     if (!c || !ctx) return 0;
     const d = ctx.getImageData(0, 0, c.width, c.height).data;
     let dark = 0;
-    for (let i = 0; i < d.length; i += 16)
-      if ((d[i] ?? 255) < 100 && (d[i + 1] ?? 255) < 100) dark++;
+    // Mürekkep: arka plan grisi (#868e96) ve boş kâğıt dışındaki her piksel. Küçük ölçekte ince
+    // çizgiler yumuşatılıp açık griye döner; "koyu piksel" ölçütü CI'da tutmadı (roadmap §5.13)
+    for (let i = 0; i < d.length; i += 16) {
+      const [r = 0, g = 0, b = 0] = [d[i], d[i + 1], d[i + 2]];
+      const background = Math.abs(r - 134) < 3 && Math.abs(g - 142) < 3 && Math.abs(b - 150) < 3;
+      if (!background && r < 245) dark++;
+    }
     return dark / (d.length / 16);
   });
 

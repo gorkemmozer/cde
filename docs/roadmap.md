@@ -575,6 +575,8 @@ requestChecksumCalculation: 'WHEN_REQUIRED' })` (`apps/api/src/infra/s3.ts`, ADR
     commit + push (madde 62 ile aynı alışkanlık).
 77. **Betik hatası komut zincirini durdurmadı:** `python … ; pnpm format; git commit && push`
     yarım dokümanla commit attı. → doküman betiği ile commit aynı `&&` zincirinde olur.
-78. **PDF e2e'de "sayfa çizildi" eşiği CI'da tutmadı** (koyu piksel oranı döndürülmüş sayfada
-    yerelde 0,0062, CI'da < 0,005). → eşik 0,001 (çizilmemiş sayfa = 0); eşikler ölçülen
-    değerin çok altına konur.
+78. **PDF e2e'de "sayfa çizildi" kontrolü CI'da tutmadı.** Döndürülmüş dikey pafta ~0,14 ölçekte
+    sığınca ince çizgiler yumuşatılıp açık griye döndü; "koyu piksel" (r,g < 100) sayısı CI'da ~0
+    kaldı (eşik 0,001'e indirildiğinde de). → arka plan ve boş kâğıt dışındaki her piksel sayılır
+    (yerelde döndürülmüşte 0,0062 → 0,0125). Ayrıca CI'da e2e tek işçi + 10 sn expect: API, worker,
+    web ve yazılım WebGL aynı makinede; 2 işçiyle ilgisiz bir yükleme testi de zaman aşımına düştü.
