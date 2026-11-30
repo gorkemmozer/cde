@@ -58,8 +58,13 @@ test('editor IFC ve PDF yükler; IFC worker ile görüntülemeye hazır olur, PD
 
   const ifcRow = page.getByTestId('doc-BULGARYBAR_2026-07-10.ifc');
   await expect(ifcRow).toContainText('v1');
-  // Worker dönüştürür; liste dönüştürme sürerken kendini yeniler
-  await expect(ifcRow).toContainText('Görüntülemeye hazır', { timeout: 60_000 });
+  // Worker dönüştürür; liste dönüştürme sürerken kendini yeniler, hazır olunca "Görüntüle" çıkar
+  test.setTimeout(90_000);
+  await expect(
+    ifcRow.getByRole('link', { name: 'BULGARYBAR_2026-07-10.ifc görüntüle' }),
+  ).toBeVisible({
+    timeout: 60_000,
+  });
   await expect(ifcRow).toContainText('Mehmet Düzenleyici');
   const pdfRow = page.getByTestId(`doc-${PDF_NAME}`);
   await expect(pdfRow).toContainText('841 KB');

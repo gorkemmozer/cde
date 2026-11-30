@@ -5,6 +5,7 @@ import { FolderBrowser } from './pages/project/FolderBrowser.js';
 import { MembersPage } from './pages/project/MembersPage.js';
 import { ProjectLayout } from './pages/project/ProjectLayout.js';
 import { ProjectsPage } from './pages/ProjectsPage.js';
+import { ViewerPage } from './pages/viewer/ViewerPage.js';
 
 export function AppRoutes() {
   return (
@@ -16,6 +17,7 @@ export function AppRoutes() {
           <Route path="folders/:folderId" element={<FolderBrowser />} />
           <Route path="members" element={<MembersPage />} />
         </Route>
+        <Route path="projects/:projectId/view/:versionId" element={<ViewerPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

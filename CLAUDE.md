@@ -12,6 +12,7 @@ Tamamen yerel sunucuda çalışır; dış bulut servisine bağımlılık eklenme
 - veritabanı (`packages/db`): Prisma şeması, migration'lar ve client (API ve worker paylaşır)
 - dosya deposu: SeaweedFS, yalnızca S3 API ile (MinIO değil, bkz. docs/adr/0003)
 - ortak (`packages/shared`): Zod şemaları, roller, yetki fonksiyonları
+- 3B görüntüleyici (`packages/viewer3d`): That Open sarmalayıcısı, framework'ten bağımsız `createViewer3d`
 - kimlik: Keycloak OIDC
 
 ## Komutlar
@@ -74,6 +75,9 @@ birim testleri, build) ve `integration` (docker compose, `infra:smoke`, `db:depl
   fonksiyonun içinde okunmaz (olaydan sonra `null` olur)
 - Playwright tarayıcısı `LANG=C.UTF-8` ile başlatılır (`playwright.config.ts`); aksi halde Chromium
   Türkçe `filename*` indirme adlarını çözemez ve "download" yapar
+- 3B görüntüleyicide `OBF.RendererWith2D` kullanılır (ölçü etiketleri CSS2D); Playwright WebGL için
+  SwiftShader bayraklarıyla başlar. Geliştirmede görüntüleyici `window.__cdeViewer` ile e2e'ye açıktır
+- Asenkron işlem tetikleyen kontrollü onay kutuları/anahtarlar iyimser güncellenir (önce state)
 - Mantine `Badge` metni büyük harfe çevirir; sürüm (`v2`) gibi değerlerde `tt="none"`
 - Rol bazlı arayüz öğeleri (`Yeni klasör`, `Üye ekle` …) `can(myRole, action)` ile gösterilir;
   API yine de her isteği kendisi doğrular

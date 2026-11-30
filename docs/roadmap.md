@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                                                            |
-| ------------------ | ---------------------------------------------------------------------------------------------------------- |
-| Son güncelleme     | 2026-11-30                                                                                                 |
-| Faz                | **Faz 1** (Files + PDF/IFC görüntüleme ve ölçü)                                                            |
-| Tamamlanan         | Faz 0 (0.1–0.5), Faz 1 spike'ları (That Open, PDF snap), 1.1a, 1.1b, 1.2a, 1.2b, 1.3                       |
-| **Sıradaki dilim** | **1.4 `packages/viewer3d`** (That Open görüntüleyici: gezinme, model ağacı, seçim+özellikler, kesit, ölçü) |
-| `main`             | CI yeşil; birim 70, entegrasyon 42, e2e 18 test                                                            |
+|                    |                                                                                                         |
+| ------------------ | ------------------------------------------------------------------------------------------------------- |
+| Son güncelleme     | 2026-11-30                                                                                              |
+| Faz                | **Faz 1** (Files + PDF/IFC görüntüleme ve ölçü)                                                         |
+| Tamamlanan         | Faz 0 (0.1–0.5), Faz 1 spike'ları (That Open, PDF snap), 1.1a, 1.1b, 1.2a, 1.2b, 1.3                    |
+| **Sıradaki dilim** | **1.5 `packages/viewer2d`** (PDF görüntüleme, tile çizim, kalibrasyon, mesafe/alan ölçüsü, vektör snap) |
+| `main`             | CI yeşil; birim 74, entegrasyon 42, e2e 22 test                                                         |
 
 ### Şu an çalışan özellikler
 
@@ -39,6 +39,9 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
   ("yeni sürüm" uyarısı); klasörde sürüm/boyut/yükleyen/dönüştürme durumu; sürüm geçmişi
   çekmecesi ve indirme (Türkçe ad). IFC için dönüştürme işi kuyruğa gider; worker işi alıyor
   ve dönüştürüyor (1.3)
+- **3B görüntüleyici:** "Görüntüle" ile tarayıcıda IFC; kategori listesi ve görünürlük, tıklanan
+  elemanın öznitelik ve özellik setleri, mesafe/alan/açı ölçüsü (snap, sahnede Türkçe etiket),
+  kesit düzlemi, aykırı elemanları dışlayan sığdırma
 - **IFC dönüştürme (worker):** IFC → Fragments, durum rozetleri (bekliyor/işleniyor/hazır/hata)
   canlı güncellenir; takılan işler yeniden kuyruklanır; hazır türev için indirme adresi (görüntüleyici 1.4'te)
 - İşlem kaydı (audit log) her değişiklikte, indirmeler dahil
@@ -134,8 +137,8 @@ açıp ölçü alır. Faz sonunda ilk pilot.
 | 1.2a    | ✅              | Yükleme/sürümleme/indirme API'si, S3 multipart, kuyruk, `uploads` tablosu (ADR 0009)                                                           |
 | 1.2b    | ✅              | Web: sürükle-bırak yükleme, ilerleme, iptal, sürüm geçmişi, indirme + e2e                                                                      |
 | 1.3     | ✅              | IFC worker: Fragments dönüştürme, türev durumu, tarama, türev URL'si; Prisma `packages/db`'ye taşındı                                          |
-| **1.4** | ⏳ **sıradaki** | `packages/viewer3d`                                                                                                                            |
-| 1.5     | ⏳              | `packages/viewer2d` + kalibrasyon                                                                                                              |
+| 1.4     | ✅              | `packages/viewer3d` + görüntüleyici sayfası (ADR 0006 ek)                                                                                      |
+| **1.5** | ⏳ **sıradaki** | `packages/viewer2d` + kalibrasyon                                                                                                              |
 | 1.6     | ⏳              | Arama (dosya adı, metadata)                                                                                                                    |
 | 1.7     | ⏳              | **Yetki modeli ADR'si** (araç bazlı erişim, 5 klasör seviyesi, üye/rol/şirkete yetki – kapsam §1.2, §2) + klasör yetkisi UI/API + yetki raporu |
 | 1.7b    | ⏳              | Dosya işlemleri: yeniden adlandır, taşı, kopyala, sil/geri yükle (çöp kutusu), önceki sürümü güncel yap, kilitleme, klasör yükleme             |
@@ -516,3 +519,19 @@ requestChecksumCalculation: 'WHEN_REQUIRED' })` (`apps/api/src/infra/s3.ts`, ADR
 63. **Worker'ın HTTP'si yok; Playwright webServer'ı nasıl bekler?** → `wait: { stdout: /kuyruğu dinleniyor/ }`.
 64. **E2E'de worker çalışınca "Dönüştürme bekliyor" yazısı anlık;** test nihai duruma
     ("Görüntülemeye hazır") bakar. Ara durumları test etmek kararsızlık getirir.
+
+### 5.12 Dilim 1.4'te eklenenler
+
+65. **Ölçü etiketi sahnede görünmüyordu** (spike'tan beri). Etiketler CSS2D nesneleri;
+    `OBC.SimpleRenderer` yalnızca 3B çizer. → `OBF.RendererWith2D`. Ondalık ayırıcı için
+    `OBF.Measurement.valueFormatter` (Türkçe).
+66. **Kategori listesinde IFCPROPERTYSET, IFCSIUNIT, IFCMATERIAL…** (geometrisiz varlıklar).
+    → `getItemsWithGeometryCategories()` ile süzülür.
+67. **Kontrollü onay kutusu tıklamada değişmiyor gibi göründü** (durum asenkron işlem bitince
+    güncelleniyordu; Playwright "did not change its state"). → iyimser güncelleme.
+68. **Arayüz değişikliği başka bir e2e'yi kırdı** ("Görüntülemeye hazır" rozeti yerine
+    "Görüntüle" düğmesi). Tek dosyalık e2e çalıştırması yetmez; dilim sonunda tüm e2e çalıştırılır.
+69. **`castRay` sonucu three.js `Intersection` tipinde;** Fragments alanları (`localId`,
+    `fragments`) tipte yok → tip genişletilerek okunur.
+70. **Docker bu oturumda iki kez daha kapandı** (süreç yeniden başlaması); ikinci seferde
+    containerd sorunu olmadan `dockerd &` yetti. Her dilim başında `docker info` kontrolü.

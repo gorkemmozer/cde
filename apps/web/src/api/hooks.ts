@@ -214,3 +214,17 @@ export function useUploaderPorts(): Omit<UploaderPorts, 'putPart'> {
     abort: (uploadId) => apiFetch(`/uploads/${uploadId}`, getToken, none, { method: 'DELETE' }),
   };
 }
+
+/** Görüntüleme çıktısının (ör. .frag) kısa ömürlü indirme adresi */
+export function useDerivativeUrl(versionId: string, kind: 'fragments') {
+  const { getToken, enabled } = useToken();
+  return useQuery({
+    queryKey: ['versions', versionId, 'derivatives', kind],
+    queryFn: () =>
+      apiFetch(`/versions/${versionId}/derivatives/${kind}`, getToken, (d) =>
+        downloadUrlSchema.parse(d),
+      ),
+    enabled,
+    staleTime: 5 * 60_000,
+  });
+}

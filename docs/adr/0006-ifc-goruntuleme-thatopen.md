@@ -75,3 +75,13 @@ Doğrulananlar:
 - Gerçek akış: BULGARYBAR 168 KB → 28 KB, 0,4 sn; AUM-Steel 15,4 MB → 3,2 MB, 31 sn.
 - API: `GET /versions/:id/derivatives/:kind` → hazırsa presigned URL, değilse 409
   (`derivative_pending|processing|failed`), yoksa 404. Web listesi dönüştürme sürerken 4 sn'de bir yenilenir.
+
+## Görüntüleyici (dilim 1.4)
+
+- `packages/viewer3d`: `createViewer3d(container, { workerUrl })` → yükle, sığdır, kategoriler
+  (yalnızca geometrisi olanlar), kategori görünürlüğü, seç + özellikler (Pset/Qto grupları),
+  araçlar: seç / mesafe / alan / açı (köşe-kenar snap) / kesit, temizle.
+- Sığdırma `robustBounds`: eleman merkezlerinin %2–98 yüzdelik aralığı dışındaki aykırılar
+  dışlanır (AUM-Steel'deki uzak elemanlar artık görünümü küçültmüyor).
+- Ölçü etiketleri için `OBF.RendererWith2D` (CSS2D); `Measurement.valueFormatter` Türkçe sayı.
+- Fragments worker: web'de `import url from '@thatopen/fragments/worker?url'`.

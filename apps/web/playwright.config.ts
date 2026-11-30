@@ -16,7 +16,11 @@ export default defineConfig({
     trace: isCI ? 'retain-on-failure' : 'off',
     // Chromium, UTF-8 yerel ayarı olmadan Content-Disposition filename* (Türkçe dosya adı)
     // çözemez ve adı "download" yapar; LANG boş ortamlarda (bulut konteyneri) gerekli.
-    launchOptions: { env: { ...process.env, LANG: 'C.UTF-8' } },
+    launchOptions: {
+      env: { ...process.env, LANG: 'C.UTF-8' },
+      // GPU olmayan ortamda (CI, bulut) WebGL için yazılım çizimi
+      args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+    },
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [

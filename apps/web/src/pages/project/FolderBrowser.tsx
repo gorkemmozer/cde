@@ -179,16 +179,29 @@ export function FolderBrowser() {
                       </Text>
                     </Table.Td>
                     <Table.Td>
-                      {v.derivatives.map((x) => (
-                        <Badge
-                          key={x.kind}
-                          size="sm"
-                          variant="dot"
-                          color={DERIVATIVE_STATUS[x.status].color}
-                        >
-                          {DERIVATIVE_STATUS[x.status].label}
-                        </Badge>
-                      ))}
+                      {v.derivatives.map((x) =>
+                        x.kind === 'fragments' && x.status === 'ready' ? (
+                          <Button
+                            key={x.kind}
+                            size="compact-xs"
+                            variant="light"
+                            component={Link}
+                            to={`/projects/${project.id}/view/${v.id}`}
+                            aria-label={`${d.name} görüntüle`}
+                          >
+                            Görüntüle
+                          </Button>
+                        ) : (
+                          <Badge
+                            key={x.kind}
+                            size="sm"
+                            variant="dot"
+                            color={DERIVATIVE_STATUS[x.status].color}
+                          >
+                            {DERIVATIVE_STATUS[x.status].label}
+                          </Badge>
+                        ),
+                      )}
                     </Table.Td>
                   </Table.Tr>
                 );
