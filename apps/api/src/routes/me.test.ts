@@ -28,7 +28,7 @@ describe('GET /me', () => {
       email: 'ayse@cde.local',
     });
     expect(t.users.calls).toEqual([
-      { sub: 'kc-123', username: 'ayse', email: 'ayse@cde.local', name: 'Ayşe' },
+      { sub: 'kc-123', username: 'ayse', email: 'ayse@cde.local', name: 'Ayşe', roles: [] },
     ]);
   });
 
@@ -40,5 +40,17 @@ describe('GET /me', () => {
       headers: { authorization: `Bearer ${token}` },
     });
     expect(res.json()).toMatchObject({ email: null, name: null });
+  });
+
+  it('project-creator realm rolü olan proje açabilir', async () => {
+    const token = await t.sign({
+      realm_access: { roles: ['default-roles-cde', 'project-creator'] },
+    });
+    const res = await t.app.inject({
+      method: 'GET',
+      url: '/me',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(res.json()).toMatchObject({ canCreateProjects: true });
   });
 });

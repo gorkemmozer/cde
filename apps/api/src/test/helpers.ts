@@ -39,7 +39,7 @@ export async function createTestKeys() {
 
 export class FakeUserStore implements UserStore {
   calls: AuthUser[] = [];
-  async upsertFromAuth(user: AuthUser): Promise<MeResponse> {
+  async upsertFromAuth(user: AuthUser): Promise<Omit<MeResponse, 'canCreateProjects'>> {
     this.calls.push(user);
     return {
       id: '0193a5b0-0000-7000-8000-000000000001',
@@ -57,6 +57,15 @@ export async function buildTestApp(overrides: Partial<AppDeps> = {}) {
     auth: { issuer: ISSUER, audience: AUDIENCE, getKey: keys.getKey },
     healthChecks: { database: async () => {} },
     users,
+    // Birim testlerinde DB'ye dokunan rotalar çağrılmaz; DB davranışı *.int.test.ts'te
+    db: new Proxy(
+      {},
+      {
+        get: () => {
+          throw new Error('Birim testinde DB kullanılamaz');
+        },
+      },
+    ) as AppDeps['db'],
     ...overrides,
   });
   return { app, users, ...keys };

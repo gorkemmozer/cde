@@ -1,3 +1,5 @@
 export * from './health.js';
 export * from './me.js';
+export * from './permissions.js';
+export * from './projects.js';
 export * from './roles.js';

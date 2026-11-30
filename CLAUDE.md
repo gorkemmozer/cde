@@ -42,12 +42,18 @@ birim testleri, build) ve `integration` (docker compose, `infra:smoke`, `db:depl
   ile (yerel JWKS, sahte depolar), DB'ye dokunan davranış `*.int.test.ts` ile test edilir
 - Web'de API çağrıları `apiFetch` + `packages/shared` şemasıyla doğrulanır; TanStack Query
   hook'ları `apps/web/src/api/hooks.ts`'te. Tüm sayfalar `RequireAuth` arkasındadır
+- Turborepo `transit` görevi: workspace paketi değişince bağımlıların lint/typecheck/test
+  önbelleği geçersiz olur; yeni bir kontrol görevi eklenirse `dependsOn: ["transit"]` alır
 - Turborepo strict env modundadır: görevlerin okuduğu yeni ortam değişkeni `turbo.json`'a
   (`globalPassThroughEnv` veya build için `env`) eklenmelidir
 - Prisma client `apps/api/src/generated/prisma` altında üretilir (git'e girmez); import
   `../generated/prisma/client.js`
 - Şemalar API ve web arasında paylaşılıyorsa `packages/shared` içinde tanımlanır
-- Yetki kontrolü her zaman proje üyeliği üzerinden (`packages/shared/permissions`)
+- Yetki kontrolü her zaman proje üyeliği üzerinden: kurallar `packages/shared/src/permissions.ts`
+  (`can`, `effectiveFolderRole`), API'de `requireProjectAccess` / `requireFolderAccess`
+  (`apps/api/src/access`). Üye olmayana 404, üye ama yetkisize 403 (bkz. docs/adr/0008)
+- Veri değiştiren her işlem aynı transaction içinde `audit()` ile kaydedilir
+- Beklenen hatalar `HttpError` (`apps/api/src/http/errors.ts`) ile fırlatılır; mesajlar Türkçe
 - Dosyalar API üzerinden değil, S3 presigned URL ile yüklenir
 - S3Client her zaman `forcePathStyle: true, requestChecksumCalculation: 'WHEN_REQUIRED'` ile
   oluşturulur; yoksa presigned yüklemeler `400 BadDigest` verir
@@ -72,7 +78,8 @@ birim testleri, build) ve `integration` (docker compose, `infra:smoke`, `db:depl
 | S3 (SeaweedFS)                             | http://localhost:8333                         |
 | PostgreSQL / Redis                         | localhost:5432 / localhost:6379               |
 
-Test kullanıcıları: `admin`, `editor`, `viewer` — parola `Test1234!` (yalnızca geliştirme).
+Test kullanıcıları: `admin` (proje açabilir: realm rolü `project-creator`), `editor`, `viewer` —
+parola `Test1234!` (yalnızca geliştirme). Realm dosyası değişince `pnpm infra:reset` gerekir.
 
 ## Alan sözlüğü
 

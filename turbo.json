@@ -21,9 +21,14 @@
       "cache": false,
       "persistent": true
     },
-    "lint": {},
-    "typecheck": {},
+    "lint": {
+      "dependsOn": ["transit"]
+    },
+    "typecheck": {
+      "dependsOn": ["transit"]
+    },
     "test": {
+      "dependsOn": ["transit"],
       "outputs": []
     },
     "test:int": {
@@ -31,6 +36,9 @@
     },
     "e2e": {
       "cache": false
+    },
+    "transit": {
+      "dependsOn": ["^transit"]
     }
   }
 }

@@ -1,0 +1,40 @@
+import type { FastifyInstance } from 'fastify';
+import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
+import { Prisma } from '../generated/prisma/client.js';
+
+/** Beklenen, kullanıcıya gösterilebilir hata. */
+export class HttpError extends Error {
+  constructor(
+    readonly statusCode: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export const notFound = (what = 'Kayıt') => new HttpError(404, 'not_found', `${what} bulunamadı`);
+export const forbidden = () => new HttpError(403, 'forbidden', 'Bu işlem için yetkiniz yok');
+export const conflict = (message: string) => new HttpError(409, 'conflict', message);
+
+export function registerErrorHandler(app: FastifyInstance) {
+  app.setErrorHandler((err, request, reply) => {
+    if (err instanceof HttpError) {
+      return reply.code(err.statusCode).send({ error: err.code, message: err.message });
+    }
+    if (hasZodFastifySchemaValidationErrors(err)) {
+      const message = err.validation.map((v) => v.message).join('; ');
+      return reply.code(400).send({ error: 'validation', message });
+    }
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+      return reply.code(409).send({ error: 'conflict', message: 'Aynı adla bir kayıt zaten var' });
+    }
+    const e = err as { statusCode?: number; message?: string };
+    const status = e.statusCode ?? 500;
+    if (status >= 500) request.log.error(err);
+    return reply.code(status).send({
+      error: status >= 500 ? 'internal' : 'bad_request',
+      message: status >= 500 ? 'Beklenmeyen hata' : (e.message ?? 'Geçersiz istek'),
+    });
+  });
+}

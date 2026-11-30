@@ -26,6 +26,7 @@ describe('AppLayout', () => {
       username: 'editor',
       email: 'editor@cde.local',
       name: 'Mehmet Düzenleyici',
+      canCreateProjects: false,
     });
     renderWithProviders(<AppRoutes />);
 
@@ -50,6 +51,7 @@ describe('AppLayout', () => {
       username: 'u',
       email: null,
       name: null,
+      canCreateProjects: false,
     });
     renderWithProviders(<AppRoutes />);
     await userEvent.click(screen.getByRole('button', { name: 'Çıkış yap' }));
@@ -63,6 +65,7 @@ describe('AppLayout', () => {
       username: 'u',
       email: null,
       name: null,
+      canCreateProjects: false,
     });
     renderWithProviders(<AppRoutes />, { route: '/yok-boyle-bir-sayfa' });
     expect(screen.getByRole('heading', { name: 'Sayfa bulunamadı' })).toBeInTheDocument();

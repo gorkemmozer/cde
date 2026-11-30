@@ -8,6 +8,8 @@ export interface AuthUser {
   username: string;
   email: string | null;
   name: string | null;
+  /** Keycloak realm rolleri (ör. project-creator) */
+  roles: string[];
 }
 
 declare module 'fastify' {
@@ -31,6 +33,7 @@ const claimsSchema = z.object({
   preferred_username: z.string().min(1),
   email: z.string().optional(),
   name: z.string().optional(),
+  realm_access: z.object({ roles: z.array(z.string()) }).optional(),
 });
 
 function unauthorized(reply: FastifyReply, description: string) {
@@ -67,6 +70,7 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions) {
         username: claims.preferred_username,
         email: claims.email ?? null,
         name: claims.name ?? null,
+        roles: claims.realm_access?.roles ?? [],
       };
     } catch (err) {
       if (err instanceof errors.JOSEError || err instanceof z.ZodError) {

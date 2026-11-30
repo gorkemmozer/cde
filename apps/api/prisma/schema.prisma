@@ -11,6 +11,26 @@ datasource db {
   provider = "postgresql"
 }
 
+enum ProjectRole {
+  admin
+  editor
+  viewer
+}
+
+enum DerivativeKind {
+  fragments // IFC/RVT → .frag
+  gltf // SKP → glTF
+  vectors // DWG → vektör JSON
+  thumbnail
+}
+
+enum DerivativeStatus {
+  pending
+  processing
+  ready
+  failed
+}
+
 /// Keycloak kullanıcısının uygulamadaki karşılığı; ilk istekte `sub` ile oluşturulur.
 model User {
   id          String   @id @default(uuid(7)) @db.Uuid
@@ -21,5 +41,162 @@ model User {
   createdAt   DateTime @default(now()) @map("created_at")
   lastSeenAt  DateTime @default(now()) @map("last_seen_at")
 
+  memberships      ProjectMember[]
+  folderGrants     FolderGrant[]
+  createdProjects  Project[]
+  createdFolders   Folder[]
+  createdDocuments Document[]
+  uploadedVersions Version[]
+  auditLogs        AuditLog[]
+
+  @@index([email])
   @@map("users")
+}
+
+model Project {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  name        String
+  /// Kısa, benzersiz kod (ör. BLG-01); her zaman büyük harf
+  code        String    @unique
+  description String?
+  createdAt   DateTime  @default(now()) @map("created_at")
+  createdById String    @map("created_by_id") @db.Uuid
+  archivedAt  DateTime? @map("archived_at")
+
+  createdBy User            @relation(fields: [createdById], references: [id])
+  members   ProjectMember[]
+  folders   Folder[]
+  documents Document[]
+  auditLogs AuditLog[]
+
+  @@map("projects")
+}
+
+model ProjectMember {
+  projectId String      @map("project_id") @db.Uuid
+  userId    String      @map("user_id") @db.Uuid
+  role      ProjectRole
+  createdAt DateTime    @default(now()) @map("created_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, userId])
+  @@index([userId])
+  @@map("project_members")
+}
+
+/// Klasör ağacı. Her projenin tek bir kök klasörü vardır (parentId = null).
+model Folder {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  projectId   String   @map("project_id") @db.Uuid
+  parentId    String?  @map("parent_id") @db.Uuid
+  name        String
+  createdAt   DateTime @default(now()) @map("created_at")
+  createdById String   @map("created_by_id") @db.Uuid
+
+  project   Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  parent    Folder?       @relation("FolderTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children  Folder[]      @relation("FolderTree")
+  createdBy User          @relation(fields: [createdById], references: [id])
+  grants    FolderGrant[]
+  documents Document[]
+
+  /// Aynı klasörde aynı ad bir kez (kökün parentId'si null; kök tekliği uygulamada sağlanır)
+  @@unique([parentId, name])
+  @@index([projectId])
+  @@map("folders")
+}
+
+/// Klasör (ve alt klasörleri) için kullanıcıya verilen ek rol; proje rolünü yalnızca yükseltir.
+model FolderGrant {
+  folderId  String      @map("folder_id") @db.Uuid
+  userId    String      @map("user_id") @db.Uuid
+  role      ProjectRole
+  createdAt DateTime    @default(now()) @map("created_at")
+
+  folder Folder @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([folderId, userId])
+  @@index([userId])
+  @@map("folder_grants")
+}
+
+/// Klasördeki bir dosya. Aynı adla yükleme yeni Version oluşturur.
+model Document {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  projectId   String    @map("project_id") @db.Uuid
+  folderId    String    @map("folder_id") @db.Uuid
+  name        String
+  createdAt   DateTime  @default(now()) @map("created_at")
+  createdById String    @map("created_by_id") @db.Uuid
+  deletedAt   DateTime? @map("deleted_at")
+
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  folder    Folder    @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  createdBy User      @relation(fields: [createdById], references: [id])
+  versions  Version[]
+
+  @@unique([folderId, name])
+  @@index([projectId])
+  @@map("documents")
+}
+
+model Version {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  documentId   String   @map("document_id") @db.Uuid
+  /// 1'den başlayan revizyon numarası
+  number       Int
+  /// S3 anahtarı (cde-files bucket'ı)
+  storageKey   String   @unique @map("storage_key")
+  sizeBytes    BigInt   @map("size_bytes")
+  contentType  String   @map("content_type")
+  uploadedById String   @map("uploaded_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  document    Document     @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  uploadedBy  User         @relation(fields: [uploadedById], references: [id])
+  derivatives Derivative[]
+
+  @@unique([documentId, number])
+  @@map("versions")
+}
+
+/// Bir Version'ın dönüştürülmüş web çıktısı. Anahtar sürüme bağlıdır; yeniden işleme üzerine yazar.
+model Derivative {
+  id         String           @id @default(uuid(7)) @db.Uuid
+  versionId  String           @map("version_id") @db.Uuid
+  kind       DerivativeKind
+  status     DerivativeStatus @default(pending)
+  /// S3 anahtarı (cde-derivatives bucket'ı), hazır olunca dolar
+  storageKey String?          @map("storage_key")
+  error      String?
+  attempts   Int              @default(0)
+  createdAt  DateTime         @default(now()) @map("created_at")
+  updatedAt  DateTime         @updatedAt @map("updated_at")
+
+  version Version @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@unique([versionId, kind])
+  @@map("derivatives")
+}
+
+/// Değiştirilemez işlem kaydı. Proje silinse bile kayıt kalır (projectId null olur).
+model AuditLog {
+  id         BigInt   @id @default(autoincrement())
+  projectId  String?  @map("project_id") @db.Uuid
+  actorId    String   @map("actor_id") @db.Uuid
+  /// ör. project.create, member.add, folder.create
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String   @map("entity_id")
+  data       Json?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  actor   User     @relation(fields: [actorId], references: [id])
+
+  @@index([projectId, createdAt])
+  @@map("audit_logs")
 }

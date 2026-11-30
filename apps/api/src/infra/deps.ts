@@ -33,6 +33,7 @@ export function createInfraDeps(config: Config) {
       ...bucketChecks,
     },
     users: new PrismaUserStore(prisma),
+    db: prisma,
   };
 
   async function close() {

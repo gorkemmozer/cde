@@ -56,7 +56,8 @@
           "value": "Test1234!",
           "temporary": false
         }
-      ]
+      ],
+      "realmRoles": ["default-roles-cde", "project-creator"]
     },
     {
       "username": "editor",
@@ -88,5 +89,13 @@
         }
       ]
     }
-  ]
+  ],
+  "roles": {
+    "realm": [
+      {
+        "name": "project-creator",
+        "description": "Yeni proje oluşturabilir"
+      }
+    ]
+  }
 }

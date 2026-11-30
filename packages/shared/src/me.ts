@@ -6,6 +6,8 @@ export const meResponseSchema = z.object({
   username: z.string(),
   email: z.email().nullable(),
   name: z.string().nullable(),
+  /** Keycloak `project-creator` rolü varsa yeni proje açabilir. */
+  canCreateProjects: z.boolean(),
 });
 
 export type MeResponse = z.infer<typeof meResponseSchema>;
