@@ -45,23 +45,23 @@ Durum: ✅ var · 🟡 kısmen · ⏳ yok. Faz: hangi fazda yapılacağı (`docs
 
 ## 2. Files (Dosyalar)
 
-| Özellik                                                                                                                    | Durum | Faz | Not                                                                 |
-| -------------------------------------------------------------------------------------------------------------------------- | ----- | --- | ------------------------------------------------------------------- |
-| Klasörler, yükleme (büyük dosya, sürükle-bırak), sürümler, indirme                                                         | ✅    | 1   | 1.2                                                                 |
-| **Klasör yetki seviyeleri:** Yalnızca görüntüle / Görüntüle+İndir / Oluştur+Yükle / Düzenle / Yönet; üye, rol veya şirkete | 🟡    | 1   | Şimdi rol yükseltme (FolderGrant). Forma modeline geçiş → ADR (1.7) |
-| Klasör yetki raporu                                                                                                        | ⏳    | 1   |                                                                     |
-| Kopyala, taşı, yeniden adlandır, sil/geri yükle (çöp kutusu), klasör yükleme                                               | ⏳    | 1   | 1.7                                                                 |
-| Önceki sürümü güncel yap, sürüm geçmişi                                                                                    | 🟡    | 1   | Geçmiş var, "güncel yap" yok                                        |
-| Dosya kilitleme                                                                                                            | ⏳    | 1   |                                                                     |
-| Dosya öznitelikleri (özel alanlar: liste/metin/tarih), sürüm/durum alanları                                                | ⏳    | 2   | Reviews'ta öznitelik güncelleme kullanır                            |
-| Klasöre abone olma, dosya etkinlikleri, ayrıntılar paneli                                                                  | ⏳    | 2   |                                                                     |
-| Arama/filtre (ad, öznitelik, silinmişler)                                                                                  | ⏳    | 1   | 1.6                                                                 |
-| Paylaşım: proje üyelerine, **bağlantı ile herkese** (süreli), başka projeye                                                | ⏳    | 3   | Transmittals ile birlikte                                           |
-| Dışa aktarma (toplu indirme ZIP, PDF'leri işaretlemelerle)                                                                 | ⏳    | 2   |                                                                     |
-| Görüntüleyici: 2D/3D, kesit, bakış noktaları, model ağacı, ölçü, metin arama, karşılaştırma                                | 🟡    | 1–2 | 1.4/1.5 viewer'lar; karşılaştırma Faz 2                             |
-| İşaretlemeler (markup), damgalar (stamps), işaretlemeden Issue                                                             | ⏳    | 2   |                                                                     |
-| Desteklenen türler: PDF, IFC, DWG, RVT, SKP, Office, görsel                                                                | 🟡    | 1–3 |                                                                     |
-| Zararlı dosya taraması                                                                                                     | ⏳    | 4   | ClamAV vb.                                                          |
+| Özellik                                                                                                                                                                 | Durum | Faz | Not                                                                 |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | --- | ------------------------------------------------------------------- |
+| Klasörler, yükleme (büyük dosya, sürükle-bırak), sürümler, indirme                                                                                                      | ✅    | 1   | 1.2                                                                 |
+| **Klasör yetki seviyeleri:** Yalnızca görüntüle / Görüntüle+İndir / Oluştur+Yükle / Düzenle / Yönet; üye, rol veya şirkete                                              | 🟡    | 1   | Şimdi rol yükseltme (FolderGrant). Forma modeline geçiş → ADR (1.7) |
+| Klasör yetki raporu                                                                                                                                                     | ⏳    | 1   |                                                                     |
+| Kopyala, taşı, yeniden adlandır, sil/geri yükle (çöp kutusu), klasör yükleme                                                                                            | ⏳    | 1   | 1.7                                                                 |
+| Önceki sürümü güncel yap, sürüm geçmişi                                                                                                                                 | 🟡    | 1   | Geçmiş var, "güncel yap" yok                                        |
+| Dosya kilitleme                                                                                                                                                         | ⏳    | 1   |                                                                     |
+| Dosya öznitelikleri (özel alanlar: liste/metin/tarih), sürüm/durum alanları                                                                                             | ⏳    | 2   | Reviews'ta öznitelik güncelleme kullanır                            |
+| Klasöre abone olma, dosya etkinlikleri, ayrıntılar paneli                                                                                                               | ⏳    | 2   |                                                                     |
+| Arama/filtre (ad, öznitelik, silinmişler)                                                                                                                               | ⏳    | 1   | 1.6                                                                 |
+| Paylaşım: proje üyelerine, **bağlantı ile herkese** (süreli), başka projeye                                                                                             | ⏳    | 3   | Transmittals ile birlikte                                           |
+| Dışa aktarma (toplu indirme ZIP, PDF'leri işaretlemelerle)                                                                                                              | ⏳    | 2   |                                                                     |
+| Görüntüleyici: 3D (gezinme, kategoriler, seçim, kesit, ölçü ✅ 1.4), 2D PDF (sayfa, zoom, metin arama – **ölçü yok**), DWG (ölçü hedef), bakış noktaları, karşılaştırma | 🟡    | 1–2 | Kullanıcı kararı: ölçü yalnızca DWG ve 3B modellerde                |
+| İşaretlemeler (markup), damgalar (stamps), işaretlemeden Issue                                                                                                          | ⏳    | 2   |                                                                     |
+| Desteklenen türler: PDF, IFC, DWG, RVT, SKP, Office, görsel                                                                                                             | 🟡    | 1–3 |                                                                     |
+| Zararlı dosya taraması                                                                                                                                                  | ⏳    | 4   | ClamAV vb.                                                          |
 
 ## 3. Reviews (İnceleme ve onay iş akışları)
 

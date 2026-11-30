@@ -1,6 +1,8 @@
 # ADR 0007 – PDF görüntüleme, vektör snap ve ölçek kalibrasyonu
 
-- Durum: Kabul edildi (Spike 2 sonucu)
+- Durum: **Kısmen geçersiz** (2026-11-30) – kullanıcı kararıyla PDF'te ölçü alınmayacak. PDF
+  görüntüleme (pdf.js, tile çizim, `/Rotate`) kararı geçerli; kalibrasyon, vektör snap ve ölçü
+  kısımları **DWG ölçüsü (Faz 2) için referans** olarak saklanır.
 - Tarih: 2026-11-30
 - Spike kodu: `spikes/pdf-snap/`
 

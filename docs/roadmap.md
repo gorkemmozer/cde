@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                                                         |
-| ------------------ | ------------------------------------------------------------------------------------------------------- |
-| Son güncelleme     | 2026-11-30                                                                                              |
-| Faz                | **Faz 1** (Files + PDF/IFC görüntüleme ve ölçü)                                                         |
-| Tamamlanan         | Faz 0 (0.1–0.5), Faz 1 spike'ları (That Open, PDF snap), 1.1a, 1.1b, 1.2a, 1.2b, 1.3                    |
-| **Sıradaki dilim** | **1.5 `packages/viewer2d`** (PDF görüntüleme, tile çizim, kalibrasyon, mesafe/alan ölçüsü, vektör snap) |
-| `main`             | CI yeşil; birim 74, entegrasyon 42, e2e 22 test                                                         |
+|                    |                                                                                                                      |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| Son güncelleme     | 2026-11-30                                                                                                           |
+| Faz                | **Faz 1** (Files + PDF/IFC görüntüleme ve ölçü)                                                                      |
+| Tamamlanan         | Faz 0 (0.1–0.5), Faz 1 spike'ları (That Open, PDF snap), 1.1a, 1.1b, 1.2a, 1.2b, 1.3                                 |
+| **Sıradaki dilim** | **1.5 `packages/viewer2d`** (PDF görüntüleme: sayfalar, zoom/kaydırma, tile çizim, metin arama, döndürme) – ölçü yok |
+| `main`             | CI yeşil; birim 74, entegrasyon 42, e2e 22 test                                                                      |
 
 ### Şu an çalışan özellikler
 
@@ -118,15 +118,20 @@ CI yeşil. → Sağlandı (CI her push'ta sıfırdan doğruluyor).
 **Hedef:** Ekip gerçek bir projede PDF ve IFC yükleyip revizyonlarıyla yönetir, tarayıcıda
 açıp ölçü alır. Faz sonunda ilk pilot.
 
-**Bitti tanımı:** 200 MB IFC 5 dk içinde görüntülenebilir; PDF'te kalibrasyondan sonra bilinen
-ölçü ±%0,5; Görüntüleyici rolü dosya yükleyemez.
+**Bitti tanımı:** 200 MB IFC 5 dk içinde görüntülenebilir; IFC'de ölçü alınabilir; PDF'ler
+tarayıcıda açılır (ölçü gerekmez); Görüntüleyici rolü dosya yükleyemez.
+
+> **Karar (2026-11-30, kullanıcı):** PDF'te ölçü alma zorunluluğu yok. Ölçü yalnızca **DWG ve 3B
+> modellerde** (IFC, RVT, SKP) gerekir. PDF kalibrasyonu ve vektör snap kapsamdan çıktı; spike
+> bulguları (ADR 0007) DWG ölçüsünde yeniden kullanılabilir.
 
 #### Spike'lar ✅
 
 - **That Open Engine** → ADR 0006. 3.6.x sabit. 15 MB Tekla IFC: dönüştürme 28 sn / 0,5 GB,
   tarayıcıda 1,6 sn; seçim, özellikler, snap, ölçü, kesit çalışıyor; geometri mm doğru.
 - **PDF vektör snap** → ADR 0007. pdf.js 6.5 + Flatbush, tarayıcıda ~1 sn. Pafta sistematik
-  %1 küçük → **kalibrasyon zorunlu**; tek ölçüyle kalibrasyon sonrası 461/461 ölçü ±%0,5.
+  %1 küçük; tek ölçüyle kalibrasyon sonrası 461/461 ölçü ±%0,5. (PDF ölçüsü sonradan kapsam
+  dışı bırakıldı; bulgular DWG ölçüsü için referans.)
 
 #### Kod dilimleri
 
@@ -138,7 +143,7 @@ açıp ölçü alır. Faz sonunda ilk pilot.
 | 1.2b    | ✅              | Web: sürükle-bırak yükleme, ilerleme, iptal, sürüm geçmişi, indirme + e2e                                                                      |
 | 1.3     | ✅              | IFC worker: Fragments dönüştürme, türev durumu, tarama, türev URL'si; Prisma `packages/db`'ye taşındı                                          |
 | 1.4     | ✅              | `packages/viewer3d` + görüntüleyici sayfası (ADR 0006 ek)                                                                                      |
-| **1.5** | ⏳ **sıradaki** | `packages/viewer2d` + kalibrasyon                                                                                                              |
+| **1.5** | ⏳ **sıradaki** | `packages/viewer2d`: PDF görüntüleme (ölçü yok)                                                                                                |
 | 1.6     | ⏳              | Arama (dosya adı, metadata)                                                                                                                    |
 | 1.7     | ⏳              | **Yetki modeli ADR'si** (araç bazlı erişim, 5 klasör seviyesi, üye/rol/şirkete yetki – kapsam §1.2, §2) + klasör yetkisi UI/API + yetki raporu |
 | 1.7b    | ⏳              | Dosya işlemleri: yeniden adlandır, taşı, kopyala, sil/geri yükle (çöp kutusu), önceki sürümü güncel yap, kilitleme, klasör yükleme             |
@@ -181,17 +186,18 @@ bellek sınırı; `BULGARYBAR` ile int testi; küçük resim (thumbnail).
 (mesafe/alan/açı, köşe/kenar snap), `showLogo=false`, aykırı elemanları dışlayan sığdırma,
 ölçü etiketi görünürlüğü. Fragments worker dosyası web build'ine kopyalanır.
 
-**1.5 viewer2d:** pdf.js ile sayfa gezinme, zoom (yakında tile çizim), metin arama, çok
-sayfalı paftalar; kalibrasyon `(versionId, sayfa)` için birim + oran olarak kaydedilir
-(yeni tablo); mesafe, çoklu çizgi, alan; snap: eş doğrusal birleştirme, kesişim, öncelik.
-Kalibre edilmemiş sayfada uyarı.
+**1.5 viewer2d (sadeleşti – ölçü yok):** pdf.js 6.5 ile PDF görüntüleme: sayfa gezinme ve küçük
+resimler, zoom/kaydırma (fare tekerleği, sürükleme), ekrana sığdır, yakın zoom'da görünen bölgeyi
+(tile) çizme, `/Rotate` ve elle döndürme, metin arama (vurgulama), çok sayfalı paftalar.
+`packages/viewer2d` ileride DWG vektör görüntülemenin (Faz 2) de temeli olacak şekilde
+tasarlanır (ölçü/snap orada eklenecek).
 
 **Spike takipleri:**
 
 - [ ] 100 MB+ gerçek IFC ile dönüştürme süresi/bellek (hedef 200 MB < 5 dk) – büyük dosya
       GitHub web arayüzüyle yüklenemez; aktarım yolu kullanıcıyla konuşulacak
 - [ ] Gerçek GPU'da FPS (`spikes/thatopen`, kullanıcının makinesinde)
-- [ ] Farklı kaynaklı PDF'ler (Revit, AutoCAD plot, taranmış) ile ADR 0007 testleri
+- [x] ~~Farklı kaynaklı PDF'ler ile ADR 0007 testleri~~ → gereksiz (PDF'te ölçü yok)
 - [ ] AUM-Steel modelinde ana yapıdan uzak elemanlar – Tekla'da kalmış nesneler mi?
       (kullanıcıya soruldu)
 
@@ -217,6 +223,8 @@ Kalibre edilmemiş sayfada uyarı.
   fontlar, layout/paper space, katmanlar test edilir. %90 altıysa ODA Drawings SDK fiyatı → ADR.
   (LibreDWG: GPL ve kalite düşük, değerlendirme dışı.)
 - DWG görüntüleme: katman aç/kapa, layout seçimi, DWG birimleriyle doğrudan ölçü (kalibrasyon yok).
+  Ölçü ve snap için Spike 2 (ADR 0007) bulguları kullanılır: Flatbush snap indeksi, eş doğrusal
+  birleştirme, kesişim ve snap önceliği; `packages/viewer2d` üzerine.
 - SKP dönüştürücü: SketchUp C SDK ile C++ CLI (CMake), SKP → glTF; gruplar ve bileşen
   örnekleri düğüm hiyerarşisi olarak, malzemeler.
 - Markup: 2D ve 3D'de bulut, ok, metin, dikdörtgen, serbest çizim; revizyona bağlı kayıt.
@@ -294,7 +302,7 @@ Kalibre edilmemiş sayfada uyarı.
 | -------------------- | ----------------------------------------------------------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Büyük IFC            | 200 MB IFC < 5 dk hedefi; 15 MB → 28 sn, 0,5 GB bellek (doğrusal tahmin ~6 dk, birkaç GB) | Faz 1           | ⚠️ 100 MB+ gerçek dosyayla ölçülmeli; worker eşzamanlılık 1, bellek sınırı                                       |
 | Tarayıcı belleği     | 500 MB+ IFC'lerde                                                                         | Faz 1           | Fragments + kademeli yükleme; gerçek en büyük modelle test                                                       |
-| PDF ölçek            | Paftalar yazdırırken ölçeklenmiş olabilir (%1 bulundu)                                    | Faz 1           | ✅ Karar: kalibrasyon zorunlu (ADR 0007)                                                                         |
+| PDF ölçek            | Paftalar yazdırırken ölçeklenmiş olabilir (%1 bulundu)                                    | Faz 1           | ✅ Kapsam dışı: PDF'te ölçü alınmaz (kullanıcı kararı); DWG'de birimler dosyadan gelir                           |
 | DWG kalitesi         | Ücretsiz yolda xref, SHX, dinamik blok, hatch bozuk olabilir                              | Faz 2, 1. hafta | Spike ile ölç; %90 altıysa ODA Drawings SDK fiyatı                                                               |
 | SketchUp SDK lisansı | Ticari kullanım şartları                                                                  | Faz 2 öncesi    | Trimble geliştirici sözleşmesi okunacak                                                                          |
 | ODA üyeliği          | Yıllık ücret ve şartlar                                                                   | Faz 2–3         | DWG ve RVT ihtiyacı birlikte değerlendirilsin                                                                    |
