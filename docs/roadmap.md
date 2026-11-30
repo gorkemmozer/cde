@@ -5,6 +5,10 @@ karşılaşılıp nasıl çözüldü. Yeni bir oturum (veya bağlamı sıfırlan
 dosyayı okur. Her dilim bittiğinde güncellenir.
 
 - Orijinal plan: "Yerel CDE Projesi – Claude Code Yol Haritası" (PDF, 4 faz, ~8 ay)
+- **Hedef kapsam (2026-11-30'da genişletildi):** Autodesk Forma'nın Files, Reviews,
+  Transmittals, RFIs, Meetings, Forms, Issues ve hub/proje yönetimi özelliklerinin tamamı →
+  `docs/kapsam-forma.md` (modül modül özellik, durum, faz). Özellik envanteri:
+  `docs/reference/forma-toc.md`. **Her dilim planlanırken bu dosya ile karşılaştırılır.**
 - Mimari kararlar: `docs/adr/` (0001–0008)
 - Kurallar ve komutlar: `CLAUDE.md`
 - Depo: https://github.com/gorkemmozer/cde (özel), ana dal `main`
@@ -12,6 +16,8 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 ---
 
 ## 1. Güncel durum
+
+> Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
 |                    |                                                                                 |
 | ------------------ | ------------------------------------------------------------------------------- |
@@ -119,18 +125,19 @@ açıp ölçü alır. Faz sonunda ilk pilot.
 
 #### Kod dilimleri
 
-| Dilim   | Durum           | İçerik                                                                                          |
-| ------- | --------------- | ----------------------------------------------------------------------------------------------- |
-| 1.1a    | ✅              | Veri modeli (8 tablo), `can`/`effectiveFolderRole`, proje/üye/klasör API'leri, audit (ADR 0008) |
-| 1.1b    | ✅              | Web: proje listesi/oluşturma, klasör gezgini, üyeler, proje arşivleme; Türkçe sıralama          |
-| 1.2a    | ✅              | Yükleme/sürümleme/indirme API'si, S3 multipart, kuyruk, `uploads` tablosu (ADR 0009)            |
-| 1.2b    | ✅              | Web: sürükle-bırak yükleme, ilerleme, iptal, sürüm geçmişi, indirme + e2e                       |
-| **1.3** | ⏳ **sıradaki** | IFC worker                                                                                      |
-| 1.4     | ⏳              | `packages/viewer3d`                                                                             |
-| 1.5     | ⏳              | `packages/viewer2d` + kalibrasyon                                                               |
-| 1.6     | ⏳              | Arama (dosya adı, metadata)                                                                     |
-| 1.7     | ⏳              | Klasör yetkisi yönetimi UI/API; klasör yeniden adlandırma/silme                                 |
-| 1.8     | ⏳              | Faz sonu güvenlik/yetki gözden geçirmesi (ayrı oturum), pilot hazırlığı                         |
+| Dilim   | Durum           | İçerik                                                                                                                                         |
+| ------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.1a    | ✅              | Veri modeli (8 tablo), `can`/`effectiveFolderRole`, proje/üye/klasör API'leri, audit (ADR 0008)                                                |
+| 1.1b    | ✅              | Web: proje listesi/oluşturma, klasör gezgini, üyeler, proje arşivleme; Türkçe sıralama                                                         |
+| 1.2a    | ✅              | Yükleme/sürümleme/indirme API'si, S3 multipart, kuyruk, `uploads` tablosu (ADR 0009)                                                           |
+| 1.2b    | ✅              | Web: sürükle-bırak yükleme, ilerleme, iptal, sürüm geçmişi, indirme + e2e                                                                      |
+| **1.3** | ⏳ **sıradaki** | IFC worker                                                                                                                                     |
+| 1.4     | ⏳              | `packages/viewer3d`                                                                                                                            |
+| 1.5     | ⏳              | `packages/viewer2d` + kalibrasyon                                                                                                              |
+| 1.6     | ⏳              | Arama (dosya adı, metadata)                                                                                                                    |
+| 1.7     | ⏳              | **Yetki modeli ADR'si** (araç bazlı erişim, 5 klasör seviyesi, üye/rol/şirkete yetki – kapsam §1.2, §2) + klasör yetkisi UI/API + yetki raporu |
+| 1.7b    | ⏳              | Dosya işlemleri: yeniden adlandır, taşı, kopyala, sil/geri yükle (çöp kutusu), önceki sürümü güncel yap, kilitleme, klasör yükleme             |
+| 1.8     | ⏳              | Faz sonu güvenlik/yetki gözden geçirmesi (ayrı oturum), pilot hazırlığı                                                                        |
 
 **1.2a ✅ (API) – yapılanlar:** ADR 0009'daki akış; 16 MiB'den başlayan dinamik parça
 boyutu, URL'ler 100'lük partilerle; sürüm numarası tamamlanırken (eşzamanlı yarışta tekrar
@@ -186,8 +193,18 @@ Kalibre edilmemiş sayfada uyarı.
 ### Faz 2 – DWG ve SKP dönüştürme, markup, Issues ⏳
 
 **Hedef:** DWG ve SKP açılıp ölçülebiliyor; model ve paftalarda işaretleme, konuma bağlı Issue.
-**Bitti tanımı:** Örnek DWG'lerin en az %90'ı AutoCAD görünümüyle uyumlu; bir Issue BCF ile
-Revit'e aktarılıp geri alınabiliyor.
+
+**Kapsam genişlemesiyle eklenenler (bkz. `docs/kapsam-forma.md`):**
+
+- Faz başında ortak altyapı: **şirketler, roller (iş unvanı), proje ayarları, konumlar**,
+  bildirim altyapısı (uygulama içi + e-posta, üye tercihleri), işlem kaydı ekranı ve dışa aktarım,
+  dosya öznitelikleri. Issues/RFI/Reviews/Forms/Meetings için ortak "kayıt" yapı taşları
+  (durum makinesi, atanan üye/rol/şirket, yorum, ek, referans, etkinlik) `packages/shared`'de.
+- Issues tam kapsam: kategori/tip, tip bazlı alan ve görünürlük, özel alanlar, kök neden,
+  yöneticinin seçtiği durumlar, izleyiciler, şablonlar, kayıtlı filtreler, içe/dışa aktarma.
+- Files: dışa aktarma (ZIP, işaretlemeli PDF), klasöre abone olma, ayrıntılar paneli, damgalar.
+  **Bitti tanımı:** Örnek DWG'lerin en az %90'ı AutoCAD görünümüyle uyumlu; bir Issue BCF ile
+  Revit'e aktarılıp geri alınabiliyor.
 
 - **Faz öncesi:** ODA File Converter ve SketchUp SDK lisans/kullanım şartları okunur.
 - Windows worker makinesi: BullMQ'dan `dwg` ve `skp` kuyruklarını dinleyen Node servisi (ayrı VM).
@@ -203,11 +220,22 @@ Revit'e aktarılıp geri alınabiliyor.
   paftada pin ve kamera konumu. Liste: filtreler, Excel dışa aktarım. BCF 3.0 içe/dışa aktarım.
 - Bildirimler: uygulama içi + e-posta (yerel SMTP).
 
-### Faz 3 – Revit ve RFI ⏳
+### Faz 3 – Revit, RFI, Reviews, Transmittals ⏳
 
 **Hedef:** Tasarımcılar Revit'ten tek tıkla yayınlıyor; RFI süreci sistem üzerinden.
-**Bitti tanımı:** Gerçek bir Revit projesi eklentiyle 10 dk içinde görüntülenebilir; bir RFI
-baştan sona sistemden yürütülebilir.
+
+**Kapsam genişlemesiyle eklenenler (bkz. `docs/kapsam-forma.md` §3–5):**
+
+- **Reviews:** yönetici tanımlı onay iş akışları (1–6 adım, grup onayı), adım atananları ve
+  süreleri, özelleştirilebilir onay durumları, geri gönderme/atlama/iptal/arşiv, bitişte
+  klasöre kopyalama ve öznitelik güncelleme, kapanan incelemeden transmittal.
+- **Transmittals:** dosya sürümlerini üyelere ve üye olmayanlara (e-posta + süreli bağlantı)
+  resmi gönderme, otomatik numara, alıcı ayarları, görüntüleme/indirme takibi.
+- **RFI (genişletilmiş):** Yönetici/Koordinatör/İnceleyen (≤10)/İzleyici rolleri, "ball in
+  court", RFI tipleri ve tip başına iş akışı, özel alanlar, resmi cevap, e-postayla cevap.
+- Paylaşım: proje üyelerine, bağlantı ile herkese, başka projeye.
+  **Bitti tanımı:** Gerçek bir Revit projesi eklentiyle 10 dk içinde görüntülenebilir; bir RFI
+  baştan sona sistemden yürütülebilir.
 
 - Revit eklentisi (C#, `plugins/revit-publisher`): ribbon'da "CDE'ye yayınla", WPF'te
   proje/klasör seçimi, API token ile giriş; seçili 3D görünümleri sabit IFC exporter profiliyle
@@ -221,11 +249,21 @@ baştan sona sistemden yürütülebilir.
   her adımda bildirim. Durum makinesi `packages/shared`'de testleriyle. RFI PDF (firma
   şablonu) ve gecikme raporu.
 
-### Faz 4 – Forms, mobil, raporlar, canlıya alma ⏳
+### Faz 4 – Forms, Meetings, hub yönetimi, mobil, canlıya alma ⏳
 
 **Hedef:** Saha formları telefondan, internet olmadan da; sistem yedekli ve izlenen şekilde üretimde.
-**Bitti tanımı:** Pilot proje ACC olmadan 2 hafta yürütüldü; yedekten geri yükleme test edildi
-ve 1 saatin altında tamamlandı.
+
+**Kapsam genişlemesiyle eklenenler (bkz. `docs/kapsam-forma.md` §1.1, §6, §7):**
+
+- **Meetings:** şablon ve seri toplantılar, gündem konu/maddeleri (açık maddeler sonraki
+  toplantıya taşınır), katılım, kararlar, aksiyon maddeleri, tutanak yayınlama/PDF, referanslar.
+- **Forms (genişletilmiş):** tablo bölümleri ve hesaplamalar, bölüm atananları, akıllı PDF'ten
+  şablon, şablon klasörleri/arşivi, durumlar (Devam ediyor → İncelemede → Kapalı, Arşiv),
+  takvim görünümü, hava durumu, QR koddan form.
+- **Hub yönetimi:** hesap üyeleri (davet, durum), hub yöneticisi, proje şablonları, hub
+  ayarları, iki adımlı doğrulama (Keycloak OTP), araç görünürlüğü, zararlı dosya taraması.
+  **Bitti tanımı:** Pilot proje ACC olmadan 2 hafta yürütüldü; yedekten geri yükleme test edildi
+  ve 1 saatin altında tamamlandı.
 
 - Form şablonu oluşturucu (Zod JSON şeması, `packages/shared`): metin, sayı, tarih, seçim,
   evet/hayır/uygulanamaz, fotoğraf, imza, tablo; bölümler. Yanıtlar JSONB.
@@ -437,3 +475,20 @@ requestChecksumCalculation: 'WHEN_REQUIRED' })` (`apps/api/src/infra/s3.ts`, ADR
 53. **Güvenlik denetleyicisi iç içe parantezli kabuk komutunu reddetti** (`(cmd || ((x &); ...))`
     biçimi silme içeriyor olabilir diye). Komut hiçbir şey silmiyordu. → komutlar sade,
     ayrı adımlar halinde yazılır.
+
+### 5.10 Kapsam araştırması (Autodesk Forma yardımı)
+
+54. **`help.autodesk.com` bulut ortamında engelliydi** (DNS/proxy reddi). → kişisel ortam `cde`
+    oluşturuldu (yalnızca bu host izinli, depo `gorkemmozer/cde`'ye bağlı). Yeni oturumlar bu
+    ortamda başlamalı.
+55. **Yardım sitesi JavaScript ile yükleniyor;** düz HTML boş. Tarayıcıda ağ istekleri
+    izlenerek içerik tablosu bulundu: `https://help.autodesk.com/view/{ÜRÜN}/ENU/data/toctree.json`
+    (`books[].children[].{ttl, ln}`); sayfalar `https://help.autodesk.com{ln}`. Ürün kodları:
+    `BUILD`, `DOCS`, `BESS` (Build Essentials – RFI/Meetings/Reviews/Transmittals içermez),
+    `BIM360`. Python `urllib` + `HTTPS_PROXY` + `/root/.ccr/ca-bundle.crt` ile okunur.
+56. **Sertifika doğrulamasını kapatan tarayıcı bayrağı (`--ignore-certificate-errors`) otomatik
+    izin denetimince reddedildi;** gerek de yoktu: Playwright `proxy: { server: HTTPS_PROXY }`
+    ile doğrulama açıkken çalıştı. Doğrulamayı kapatma yolu denenmez.
+57. **Bağlam sınırı:** uzun yardım sayfaları bağlama alınmadan dosyaya yazıldı, yalnızca
+    gerekli satırlar `grep` ile okundu; sonuçlar `docs/kapsam-forma.md` ve
+    `docs/reference/forma-toc.md`'de kalıcı.

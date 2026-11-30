@@ -99,6 +99,15 @@ parola `Test1234!` (yalnızca geliştirme). Realm dosyası değişince `pnpm inf
 - Derivative: bir Version'ın dönüştürülmüş web çıktısı
 - Issue / RFI: bir Version'a ve isteğe bağlı konuma (pin) bağlı kayıt
 
+## Hedef kapsam
+
+Ürün, Autodesk Forma'nın **Files, Reviews, Transmittals, RFIs, Meetings, Forms, Issues** ve
+**hub/proje yönetimi** özelliklerinin yerel eşdeğeridir. Modül modül özellikler, bugünkü durum ve
+fazlar: `docs/kapsam-forma.md`; Autodesk yardım başlıkları: `docs/reference/forma-toc.md`.
+Bir modül üzerinde çalışmadan önce bu iki dosya okunur; ayrıntı gerekirse yardım sayfası
+okunur (yöntem: `docs/roadmap.md` §5.10). Bulut oturumu `cde` ortamında çalışmalı
+(`help.autodesk.com` izinli).
+
 ## Yol haritası ve proje günlüğü
 
 `docs/roadmap.md` projenin tek durum kaynağıdır: güncel durum, sıradaki dilim, ortamı ayağa
