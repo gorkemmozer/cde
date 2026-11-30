@@ -1,3 +1,5 @@
+import { Redis } from 'ioredis';
+
 /** Kuyruk adları API ve worker arasında ortak; ileride packages/shared'e taşınabilir. */
 export const QUEUES = {
   convert: 'convert',
@@ -5,17 +7,14 @@ export const QUEUES = {
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 
-export function redisConnectionFromUrl(url: string) {
-  const u = new URL(url);
-  if (u.protocol !== 'redis:' && u.protocol !== 'rediss:') {
-    throw new Error(`Geçersiz Redis URL protokolü: ${u.protocol}`);
+/**
+ * BullMQ 6, ESM ortamında bağlantı ayarı yerine hazır bir istemci ister.
+ * `maxRetriesPerRequest: null` BullMQ worker'ları için zorunludur.
+ */
+export function createRedis(url: string): Redis {
+  const protocol = new URL(url).protocol;
+  if (protocol !== 'redis:' && protocol !== 'rediss:') {
+    throw new Error(`Geçersiz Redis URL protokolü: ${protocol}`);
   }
-  return {
-    host: u.hostname,
-    port: u.port ? Number(u.port) : 6379,
-    ...(u.password ? { password: decodeURIComponent(u.password) } : {}),
-    ...(u.protocol === 'rediss:' ? { tls: {} } : {}),
-    // BullMQ worker'ları için zorunlu
-    maxRetriesPerRequest: null,
-  };
+  return new Redis(url, { maxRetriesPerRequest: null, lazyConnect: true });
 }

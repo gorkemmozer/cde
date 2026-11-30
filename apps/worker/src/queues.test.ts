@@ -1,21 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { redisConnectionFromUrl } from './queues.js';
+import { createRedis } from './queues.js';
 
-describe('redisConnectionFromUrl', () => {
-  it('host, port ve parolayı ayrıştırır', () => {
-    expect(redisConnectionFromUrl('redis://:s%40fe@redis:6380')).toEqual({
+describe('createRedis', () => {
+  it("URL'deki host, port ve parolayı kullanır", () => {
+    const redis = createRedis('redis://:s%40fe@redis:6380');
+    expect(redis.options).toMatchObject({
       host: 'redis',
       port: 6380,
       password: 's@fe',
       maxRetriesPerRequest: null,
     });
-  });
-
-  it('varsayılan portu kullanır', () => {
-    expect(redisConnectionFromUrl('redis://localhost').port).toBe(6379);
+    redis.disconnect();
   });
 
   it('redis olmayan protokolü reddeder', () => {
-    expect(() => redisConnectionFromUrl('http://localhost')).toThrow();
+    expect(() => createRedis('http://localhost')).toThrow();
   });
 });

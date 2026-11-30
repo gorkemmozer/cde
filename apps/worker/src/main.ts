@@ -1,7 +1,7 @@
 import { Worker } from 'bullmq';
-import { QUEUES, redisConnectionFromUrl } from './queues.js';
+import { QUEUES, createRedis } from './queues.js';
 
-const connection = redisConnectionFromUrl(process.env.REDIS_URL ?? 'redis://localhost:6379');
+const connection = createRedis(process.env.REDIS_URL ?? 'redis://localhost:6379');
 
 // Faz 1'de gerçek dönüştürücülerle doldurulacak; şimdilik iskelet.
 const worker = new Worker(
@@ -16,6 +16,7 @@ worker.on('failed', (job, err) => console.error(`[convert] iş başarısız: ${j
 
 const shutdown = async () => {
   await worker.close();
+  await connection.quit();
   process.exit(0);
 };
 process.on('SIGINT', shutdown);
