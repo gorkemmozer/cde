@@ -39,9 +39,9 @@ export function searchRoutes(db: PrismaClient, users: UserStore) {
         if (!key && !docFilters) return { folders: [], documents: [], truncated: false };
 
         // Yalnızca görüntüleme yetkisi olan klasörler aranır (ADR 0010: yetkisiz klasör görünmez)
-        const { levels } = await projectFolderLevels(db, projectId, subject);
+        const { levels, hidden } = await projectFolderLevels(db, projectId, subject);
         const readable = [...levels]
-          .filter(([, level]) => canFolder(level, 'document.read'))
+          .filter(([id, level]) => canFolder(level, 'document.read') && !hidden.has(id))
           .map(([id]) => id);
         const where: Prisma.DocumentWhereInput = {
           projectId,

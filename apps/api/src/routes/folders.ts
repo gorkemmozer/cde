@@ -15,7 +15,7 @@ import { getActor, requireFolderAccess } from '../access/access.js';
 import { audit } from '../access/audit.js';
 import type { PrismaClient } from '@cde/db';
 import { documentInclude, toDocument } from '../files/mapping.js';
-import { conflict } from '../http/errors.js';
+import { nameTaken } from '../files/guard.js';
 import type { UserStore } from './me.js';
 
 function toFolder(
@@ -75,14 +75,11 @@ export function folderRoutes(db: PrismaClient, users: UserStore) {
         const actor = await getActor(request, users);
         const { parentId, name } = request.body;
         const parent = await requireFolderAccess(db, actor, parentId, 'folder.create');
-        if (
-          await db.folder.findUnique({
-            where: { parentId_name: { parentId, name } },
-            select: { id: true },
-          })
-        ) {
-          throw conflict(`"${name}" adlı bir klasör zaten var`);
-        }
+        const sameName = await db.folder.findUnique({
+          where: { parentId_name: { parentId, name } },
+          select: { deletedAt: true },
+        });
+        if (sameName) throw nameTaken(name, Boolean(sameName.deletedAt));
         const folder = await db.$transaction(async (tx) => {
           const f = await tx.folder.create({
             data: {

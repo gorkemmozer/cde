@@ -16,6 +16,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { getActor, requireFolderAccess, type Actor } from '../access/access.js';
 import { audit } from '../access/audit.js';
+import { assertDocumentAction } from '../files/guard.js';
 import { documentInclude, toDocument } from '../files/mapping.js';
 import { Prisma, type PrismaClient } from '@cde/db';
 import { conflict, HttpError, notFound } from '../http/errors.js';
@@ -58,7 +59,7 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
       },
       async (request, reply) => {
         const actor = await getActor(request, users);
-        const { folder } = await requireFolderAccess(
+        const { folder, level } = await requireFolderAccess(
           db,
           actor,
           request.params.folderId,
@@ -68,8 +69,10 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
 
         const existing = await db.document.findUnique({
           where: { folderId_name: { folderId: folder.id, name: fileName } },
-          select: { id: true },
+          select: { id: true, createdById: true, lockedById: true },
         });
+        // Kilitli dosyaya yeni sürüm yalnızca kilitleyenden (ADR 0011); yükleme baştan reddedilir
+        if (existing) assertDocumentAction(level, existing, actor.id, 'newVersion');
         const storageKey = `projects/${folder.projectId}/uploads/${randomUUID()}/${fileName}`;
         const s3UploadId = await storage.createMultipart(storageKey, contentType);
         const partSize = partSizeFor(sizeBytes);
@@ -133,7 +136,7 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
         const actor = await getActor(request, users);
         const upload = await pendingUpload(db, actor, request.params.uploadId);
         // Yükleme sürerken yetki geri alınmış olabilir
-        await requireFolderAccess(db, actor, upload.folderId, 'document.upload');
+        const { level } = await requireFolderAccess(db, actor, upload.folderId, 'document.upload');
 
         await storage.completeMultipart(upload.storageKey, upload.s3UploadId, request.body.parts);
         const actual = await storage.size(upload.storageKey);
@@ -156,10 +159,21 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
         for (let attempt = 1; !created; attempt++) {
           try {
             created = await db.$transaction(async (tx) => {
+              const found = await tx.document.findUnique({
+                where: { folderId_name: { folderId: upload.folderId, name: upload.fileName } },
+              });
+              if (found) {
+                assertDocumentAction(level, found, actor.id, 'newVersion');
+                // Silinmiş dosyayla aynı adla yükleme onu geri getirir (ADR 0011)
+                if (found.deletedAt) {
+                  await tx.document.update({
+                    where: { id: found.id },
+                    data: { deletedAt: null, deletedById: null },
+                  });
+                }
+              }
               const doc =
-                (await tx.document.findUnique({
-                  where: { folderId_name: { folderId: upload.folderId, name: upload.fileName } },
-                })) ??
+                found ??
                 (await tx.document.create({
                   data: {
                     projectId: upload.folder.projectId,

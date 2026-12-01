@@ -79,6 +79,8 @@ export interface ProjectFolderLevels {
    * yoldaki üst klasörler (adı görünür, içeriği görünmez – ADR 0010 §2).
    */
   traversable: Set<string>;
+  /** Çöp kutusundaki klasörler ve altları (ADR 0011): görünmez, yalnızca geri yüklemede bakılır */
+  hidden: Set<string>;
 }
 
 /** Projenin tüm klasörleri ve özneye uygulanan yetki girdileri iki sorguda okunur. */
@@ -88,7 +90,10 @@ export async function projectFolderLevels(
   subject: Subject,
 ): Promise<ProjectFolderLevels> {
   const [folders, entries] = await Promise.all([
-    db.folder.findMany({ where: { projectId }, select: { id: true, parentId: true } }),
+    db.folder.findMany({
+      where: { projectId },
+      select: { id: true, parentId: true, deletedAt: true },
+    }),
     subject.isAdmin
       ? Promise.resolve([])
       : db.folderPermission.findMany({
@@ -108,9 +113,25 @@ export async function projectFolderLevels(
   ]);
   const levels = folderLevels(folders, entries, subject);
   const parentOf = new Map(folders.map((f) => [f.id, f.parentId]));
+  const deleted = new Set(folders.filter((f) => f.deletedAt).map((f) => f.id));
+  const hidden = new Set<string>();
+  for (const f of folders) {
+    const seen = new Set<string>();
+    for (
+      let cur: string | null | undefined = f.id;
+      cur && !seen.has(cur);
+      cur = parentOf.get(cur)
+    ) {
+      seen.add(cur);
+      if (deleted.has(cur)) {
+        hidden.add(f.id);
+        break;
+      }
+    }
+  }
   const traversable = new Set<string>();
   for (const [id, level] of levels) {
-    if (level === 'none') continue;
+    if (level === 'none' || hidden.has(id)) continue;
     for (
       let cur: string | null | undefined = id;
       cur && !traversable.has(cur);
@@ -119,7 +140,7 @@ export async function projectFolderLevels(
       traversable.add(cur);
     }
   }
-  return { levels, traversable };
+  return { levels, traversable, hidden };
 }
 
 export interface FolderAccess extends ProjectFolderLevels {
@@ -140,6 +161,8 @@ export async function requireFolderAccess(
   actor: Actor,
   folderId: string,
   action: FolderAction,
+  /** Geri yükleme: klasörün kendisi silinmiş olabilir, üstü görünür olmalı */
+  opts: { deleted?: boolean } = {},
 ): Promise<FolderAccess> {
   const folder = await db.folder.findUnique({ where: { id: folderId } });
   if (!folder) throw notFound('Klasör');
@@ -148,8 +171,14 @@ export async function requireFolderAccess(
 
   const access = await projectFolderLevels(db, folder.projectId, subject);
   const level = access.levels.get(folder.id) ?? 'none';
-  if (!access.traversable.has(folder.id)) throw notFound('Klasör');
-  if (!(action === 'folder.read' || canFolder(level, action))) throw forbidden();
+  if (opts.deleted) {
+    const parentVisible = !!folder.parentId && access.traversable.has(folder.parentId);
+    if (!folder.deletedAt || !parentVisible || level === 'none') throw notFound('Klasör');
+    if (!canFolder(level, action)) throw forbidden();
+  } else {
+    if (!access.traversable.has(folder.id)) throw notFound('Klasör');
+    if (!(action === 'folder.read' || canFolder(level, action))) throw forbidden();
+  }
 
   // Yol: kökten bu klasöre; klasörler zaten bellekte değil, yalnızca zincir okunur
   const chain = [folder];

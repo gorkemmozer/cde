@@ -55,7 +55,7 @@ test('admin proje açar, klasör oluşturur ve üye ekler', async ({ browser }) 
   await page.getByRole('dialog').getByLabel('Klasör adı').fill('Mimari');
   await page.getByRole('dialog').getByRole('button', { name: 'Oluştur' }).click();
   await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(
-    '"Mimari" adlı bir klasör zaten var',
+    '"Mimari" adlı bir öğe zaten var',
   );
   await page.getByRole('dialog').getByRole('button', { name: 'Vazgeç' }).click();
 
