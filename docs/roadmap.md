@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                                         |
-| ------------------ | --------------------------------------------------------------------------------------- |
-| Son güncelleme     | 2026-12-01                                                                              |
-| Faz                | **Faz 1** (Files + PDF/IFC görüntüleme ve ölçü)                                         |
-| Tamamlanan         | Faz 0 (0.1–0.5), Faz 1 spike'ları, 1.1a–1.7d, 1.8a, 1.8b                                |
-| **Sıradaki dilim** | **Pilot kurulumu** (sunucu, DNS, SMTP kullanıcıda) + Faz 1 kapanışı: 100 MB+ IFC ölçümü |
-| `main`             | CI yeşil; birim 124, entegrasyon 100, e2e 43 (+ prod yığınına karşı 41)                 |
+|                    |                                                                                                 |
+| ------------------ | ----------------------------------------------------------------------------------------------- |
+| Son güncelleme     | 2026-12-01                                                                                      |
+| Faz                | **Faz 1** (Files + PDF/IFC görüntüleme ve ölçü)                                                 |
+| Tamamlanan         | Faz 0 (0.1–0.5), Faz 1 spike'ları, 1.1a–1.7d, 1.8a, 1.8b                                        |
+| **Sıradaki dilim** | **2.2** Ortak kayıt altyapısı (araç yetkileri, kayıt yapı taşları, bildirimler) — onay bekliyor |
+| `main`             | CI yeşil; birim 124, entegrasyon 100, e2e 43 (+ prod yığınına karşı 41)                         |
 
 ### Şu an çalışan özellikler
 
@@ -317,21 +317,31 @@ geliştirici sözleşmesi istiyor; SketchUp kullanıcıları modeli IFC olarak y
 Linux sürümü olduğu için DWG için ayrı Windows makinesi gerekmiyor (lisans: ODA Community User
 Agreement – kurum içi dönüştürme serbest görünüyor, ticari ürüne gömme yasak; hukuki teyit önerildi).
 
-| Dilim   | Durum          | İçerik                                                                                                                     |
-| ------- | -------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| **2.1** | 🔄 **sürüyor** | DWG spike: ODA File Converter (Linux) → DXF → vektör; layout, viewport, katman, tarama, yazı tipi, xref; süre/bellek → ADR |
-| 2.2     | ⏳             | Ortak kayıt altyapısı: araç yetkileri (`ToolPermission`), durum/atanan (kişi/rol/şirket)/yorum/ek/etkinlik, bildirimler    |
-| 2.3     | ⏳             | Issues çekirdeği: kategori/tip, durumlar, öncelik, atanan, termin, izleyiciler, yorum, fotoğraf; liste ve filtreler        |
-| 2.4     | ⏳             | Pinler: PDF paftada ve IFC modelde konuma bağlı Issue, kamera konumu; dosyadan Issue açma                                  |
-| 2.5     | ⏳             | 2B işaretleme: bulut, ok, metin, dikdörtgen, serbest; sürüme bağlı; işaretlemeden Issue (önce PDF, sonra DWG)              |
-| 2.6     | ⏳             | Issues ileri: özel alanlar, kök neden, şablonlar, kayıtlı filtreler, Excel/PDF dışa ve içe aktarım, taslak, sil/geri yükle |
-| 2.7     | ⏳             | BCF 3.0 içe/dışa aktarım, 3B bakış noktaları                                                                               |
-| 2.8     | ⏳             | DWG görüntüleyici: katmanlar, layout seçimi, birimli ölçü ve snap (2.1 sonucuna göre)                                      |
-| 2.9     | ⏳             | Revizyon karşılaştırma: iki PDF/DWG sürümünü renkli üst üste                                                               |
-| 2.10    | ⏳             | Files ekleri: öznitelikler, ayrıntılar paneli, klasör aboneliği, ZIP, işaretlemeli PDF, damgalar                           |
-| 2.11    | ⏳             | Yönetim: işlem kaydı ekranı/dışa aktarım, konumlar, proje ayarları, bildirim tercihleri; çıkarılan üyenin kilitleri        |
-| 2.12    | ⏳             | Faz sonu güvenlik/yetki denetimi (ayrı oturum)                                                                             |
-| SKP     | ⏸️ ertelendi   | SketchUp C SDK erişilebilir olunca Windows worker ile                                                                      |
+| Dilim   | Durum                       | İçerik                                                                                                                                           |
+| ------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2.1     | ⏸️ **kritik, bekletiliyor** | DWG spike: ilk tur yapıldı (`spikes/dwg/README.md`); karar için AutoCAD PDF referansları ve ek DWG'ler bekleniyor — bkz. "Bekleyen kritik işler" |
+| **2.2** | ⏳ **sıradaki**             | Ortak kayıt altyapısı: araç yetkileri (`ToolPermission`), durum/atanan (kişi/rol/şirket)/yorum/ek/etkinlik, bildirimler                          |
+| 2.3     | ⏳                          | Issues çekirdeği: kategori/tip, durumlar, öncelik, atanan, termin, izleyiciler, yorum, fotoğraf; liste ve filtreler                              |
+| 2.4     | ⏳                          | Pinler: PDF paftada ve IFC modelde konuma bağlı Issue, kamera konumu; dosyadan Issue açma                                                        |
+| 2.5     | ⏳                          | 2B işaretleme: bulut, ok, metin, dikdörtgen, serbest; sürüme bağlı; işaretlemeden Issue (önce PDF, sonra DWG)                                    |
+| 2.6     | ⏳                          | Issues ileri: özel alanlar, kök neden, şablonlar, kayıtlı filtreler, Excel/PDF dışa ve içe aktarım, taslak, sil/geri yükle                       |
+| 2.7     | ⏳                          | BCF 3.0 içe/dışa aktarım, 3B bakış noktaları                                                                                                     |
+| 2.8     | ⏳                          | DWG görüntüleyici: katmanlar, layout seçimi, birimli ölçü ve snap (2.1 sonucuna göre)                                                            |
+| 2.9     | ⏳                          | Revizyon karşılaştırma: iki PDF/DWG sürümünü renkli üst üste                                                                                     |
+| 2.10    | ⏳                          | Files ekleri: öznitelikler, ayrıntılar paneli, klasör aboneliği, ZIP, işaretlemeli PDF, damgalar                                                 |
+| 2.11    | ⏳                          | Yönetim: işlem kaydı ekranı/dışa aktarım, konumlar, proje ayarları, bildirim tercihleri; çıkarılan üyenin kilitleri                              |
+| 2.12    | ⏳                          | Faz sonu güvenlik/yetki denetimi (ayrı oturum)                                                                                                   |
+| SKP     | ⏸️ ertelendi                | SketchUp C SDK erişilebilir olunca Windows worker ile                                                                                            |
+
+**Bekleyen kritik işler (kullanıcı kararı 2026-12-01: sonra yapılacak, unutulmamalı):**
+
+1. **DWG kararı (2.1 → ADR, 2.8'in önkoşulu).** Gerekenler: kullanıcıdan örnek DWG'nin "ceiling RCP",
+   "MB_P", "L-P" layout'larının AutoCAD PDF çıktıları ve xref/SHX içeren 3–4 DWG daha. Sonra:
+   %90 uyum ölçümü; ücretsiz yol (model alanını bir kez işleyip paftaları tarayıcıda viewport
+   kırpmasıyla çizme) ile ODA Non-Commercial (375 $) karşılaştırması; ADR. Açık sorular: MB_P ana
+   viewport'u AutoCAD'de de boş mu; Türkçe `\U+` kaçışları; TrueType yazı tiplerinin karşılığı.
+2. **Pilot kurulumu** (1.8b hazır, uygulama sonuna bırakıldı) ve **100 MB+ IFC ölçümü** (Faz 1
+   bitti tanımı).
 
 <details><summary>Fazın ilk taslağı (kapsam genişlemesi öncesi)</summary>
 
@@ -432,25 +442,25 @@ Agreement – kurum içi dönüştürme serbest görünüyor, ticari ürüne gö
 
 ## 4. Açık kararlar ve riskler
 
-| Konu                    | Risk / soru                                                                               | Ne zaman        | Durum / önerilen yol                                                                                             |
-| ----------------------- | ----------------------------------------------------------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Büyük IFC               | 200 MB IFC < 5 dk hedefi; 15 MB → 28 sn, 0,5 GB bellek (doğrusal tahmin ~6 dk, birkaç GB) | Faz 1           | ⚠️ 100 MB+ gerçek dosyayla ölçülmeli; worker eşzamanlılık 1, bellek sınırı                                       |
-| Tarayıcı belleği        | 500 MB+ IFC'lerde                                                                         | Faz 1           | Fragments + kademeli yükleme; gerçek en büyük modelle test                                                       |
-| PDF ölçek               | Paftalar yazdırırken ölçeklenmiş olabilir (%1 bulundu)                                    | Faz 1           | ✅ Kapsam dışı: PDF'te ölçü alınmaz (kullanıcı kararı); DWG'de birimler dosyadan gelir                           |
-| DWG kalitesi            | Ücretsiz yolda xref, SHX, dinamik blok, hatch bozuk olabilir                              | Faz 2, 1. hafta | Spike ile ölç; %90 altıysa ODA Drawings SDK fiyatı                                                               |
-| SketchUp SDK lisansı    | Ticari kullanım şartları                                                                  | Faz 2 öncesi    | Trimble geliştirici sözleşmesi okunacak                                                                          |
-| ODA üyeliği             | Yıllık ücret ve şartlar                                                                   | Faz 2–3         | DWG ve RVT ihtiyacı birlikte değerlendirilsin                                                                    |
-| RVT sunucuda okuma      | ODA BimRv ücretli, sürüm uyumu belirsiz                                                   | Faz 3           | Önce Revit eklentisi; BimRv paralel deneme                                                                       |
-| Dosya deposu            | MinIO imajları kaldırıldı                                                                 | Faz 0           | ✅ SeaweedFS (ADR 0003); yedekleme Faz 4'te                                                                      |
-| Dış firma erişimi       | Yerel sunucuya dışarıdan güvenli erişim                                                   | Faz 1 sonu      | ✅ 1.8b: internete açık, yalnızca 443/80, Let's Encrypt, yönetim konsolu kapalı, hız sınırı (ADR 0012)           |
-| İmaj boyutu             | api ~850 MB, worker ~930 MB, migrate ~2,6 GB                                              | Faz 2           | Çok aşamalı derlemede yalnızca gerekenleri kopyalama; şimdilik işlevsel sorun değil                              |
-| Yedeğin yeri            | Yedek aynı sunucu/veri merkezinde, şifresiz                                               | Faz 4           | Uzak kopya, şifreleme, saklama politikası (1.8b asgari yedek)                                                    |
-| Sunucu donanımı         | Depolama hızla büyür                                                                      | Faz 0           | Başlangıç: 16 çekirdek, 64 GB RAM, 4 TB SSD + ayrı yedek diski; Windows worker için ayrı VM (IT ile görüşülecek) |
-| Bakım sorumluluğu       | Canlı sonrası güncelleme/destek                                                           | Faz 4 öncesi    | İçeride bir sorumlu + runbook                                                                                    |
-| Üye listesi görünürlüğü | Klasör yetkisi olmayan üye de tüm üyeleri e-postalarıyla görür (1.8a bulgu 16)            | Faz 4           | Forma'da da üyeler görünür; dış firma sayısı artınca "yalnızca kendi şirketi" seçeneği                           |
-| Çıkarılan üyenin kilidi | Projeden çıkarılan kişinin kilitleri kalır (1.8a bulgu 15)                                | Faz 2           | Yönet açabilir; üye çıkarılırken kilitleri açma seçeneği                                                         |
-| KVKK                    | Kişisel veri, dış firma kullanıcıları                                                     | Faz 1           | Audit log ✅; saklama süreleri, aydınlatma metni                                                                 |
-| TypeScript 7            | typescript-eslint desteklemiyor                                                           | sürekli         | TS 6.0.3'te kal; destek gelince yükselt (ADR 0002)                                                               |
+| Konu                    | Risk / soru                                                                                              | Ne zaman      | Durum / önerilen yol                                                                                                     |
+| ----------------------- | -------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Büyük IFC               | 200 MB IFC < 5 dk hedefi; 15 MB → 28 sn, 0,5 GB bellek (doğrusal tahmin ~6 dk, birkaç GB)                | Faz 1         | ⚠️ 100 MB+ gerçek dosyayla ölçülmeli; worker eşzamanlılık 1, bellek sınırı                                               |
+| Tarayıcı belleği        | 500 MB+ IFC'lerde                                                                                        | Faz 1         | Fragments + kademeli yükleme; gerçek en büyük modelle test                                                               |
+| PDF ölçek               | Paftalar yazdırırken ölçeklenmiş olabilir (%1 bulundu)                                                   | Faz 1         | ✅ Kapsam dışı: PDF'te ölçü alınmaz (kullanıcı kararı); DWG'de birimler dosyadan gelir                                   |
+| DWG kalitesi            | Ücretsiz yol çalışıyor ama yavaş (4–5 dk/pafta, model alanı 2,5 M öğe); yazı tipi, Türkçe kaçışlar       | Faz 2         | ⚠️ Kritik bekleyen iş (2.1): AutoCAD PDF referansıyla %90 ölçümü, sonra ADR (ücretsiz yol veya ODA Non-Commercial 375 $) |
+| SketchUp SDK            | C SDK yalnızca Windows/macOS, şu an indirilemiyor, geliştirici sözleşmesi gerekli                        | Faz 2 sonrası | ⏸️ SKP ertelendi; kullanıcılar IFC yükler                                                                                |
+| ODA üyeliği             | Non-Commercial (kurum içi): 375 $ + 150 $/yıl, en çok 2 yıl, BimRv yok; Commercial 3.000 $ + 2.250 $/yıl | Faz 2–3       | DWG kararı (2.1) ve RVT ihtiyacı (Faz 3) birlikte değerlendirilsin                                                       |
+| RVT sunucuda okuma      | ODA BimRv ücretli, sürüm uyumu belirsiz                                                                  | Faz 3         | Önce Revit eklentisi; BimRv paralel deneme                                                                               |
+| Dosya deposu            | MinIO imajları kaldırıldı                                                                                | Faz 0         | ✅ SeaweedFS (ADR 0003); yedekleme Faz 4'te                                                                              |
+| Dış firma erişimi       | Yerel sunucuya dışarıdan güvenli erişim                                                                  | Faz 1 sonu    | ✅ 1.8b: internete açık, yalnızca 443/80, Let's Encrypt, yönetim konsolu kapalı, hız sınırı (ADR 0012)                   |
+| İmaj boyutu             | api ~850 MB, worker ~930 MB, migrate ~2,6 GB                                                             | Faz 2         | Çok aşamalı derlemede yalnızca gerekenleri kopyalama; şimdilik işlevsel sorun değil                                      |
+| Yedeğin yeri            | Yedek aynı sunucu/veri merkezinde, şifresiz                                                              | Faz 4         | Uzak kopya, şifreleme, saklama politikası (1.8b asgari yedek)                                                            |
+| Sunucu donanımı         | Depolama hızla büyür                                                                                     | Faz 0         | Başlangıç: 16 çekirdek, 64 GB RAM, 4 TB SSD + ayrı yedek diski; Windows worker için ayrı VM (IT ile görüşülecek)         |
+| Bakım sorumluluğu       | Canlı sonrası güncelleme/destek                                                                          | Faz 4 öncesi  | İçeride bir sorumlu + runbook                                                                                            |
+| Üye listesi görünürlüğü | Klasör yetkisi olmayan üye de tüm üyeleri e-postalarıyla görür (1.8a bulgu 16)                           | Faz 4         | Forma'da da üyeler görünür; dış firma sayısı artınca "yalnızca kendi şirketi" seçeneği                                   |
+| Çıkarılan üyenin kilidi | Projeden çıkarılan kişinin kilitleri kalır (1.8a bulgu 15)                                               | Faz 2         | Yönet açabilir; üye çıkarılırken kilitleri açma seçeneği                                                                 |
+| KVKK                    | Kişisel veri, dış firma kullanıcıları                                                                    | Faz 1         | Audit log ✅; saklama süreleri, aydınlatma metni                                                                         |
+| TypeScript 7            | typescript-eslint desteklemiyor                                                                          | sürekli       | TS 6.0.3'te kal; destek gelince yükselt (ADR 0002)                                                                       |
 
 ---
 
@@ -857,3 +867,20 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      `:(\d+)->` bekliyordu. → `->\s*…:(\d+)`, `:0` (yayımlanmamış) süzülür.
 117. **Üretim derlemesinde `window.__cdeViewer` yok;** prod yığınına karşı 2 görüntüleyici testi
      düştü. → bu testler `E2E_EXTERNAL`'da `test.skip` (`apps/web/e2e/viewer.spec.ts`).
+
+### 5.21 Dilim 2.1 (DWG spike, ilk tur) bulguları
+
+118. **Paftaların ana görünümleri boş çıktı.** ODA viewport bakış yönünü birim olmayan vektörle
+     yazıyor (`(0, 0, 7845)`); ezdxf `is_top_view` birim Z ile karşılaştırdığı için 38 viewport'u
+     "üstten değil" sayıp atlıyordu. → yön (0,0,+z) ise (0,0,1)'e normalleştir
+     (`spikes/dwg/render_svg.py`). Asıl dönüştürücüde de gerekli.
+119. **Desenli tarama belleği tüketti (16 GB'ta süreç öldürüldü).** Küçük ölçekli desen büyük
+     alanda milyonlarca çizgiye açılıyor. → `min_hatch_line_distance` (altı düz dolgu) +
+     `hatching_timeout`; AutoCAD'de karşılığı HPMAXLINES. Ağır işlerde `ulimit -v` ile sınır konur,
+     yoksa oturumun tüm süreçleri etkilenir.
+120. **`COLOR_NEGATIVE` renk politikası beyaz zeminde ACI 7 çizgilerini beyaza çevirdi**, pafta boş
+     sanıldı. → `ColorPolicy.COLOR` + beyaz zemin.
+121. **Spike betiğinin adı `inspect.py` olunca ezdxf içe aktarılamadı** (standart `inspect`
+     modülünü gölgeledi). → anlamlı ad + `python -I`.
+122. **Playwright `setContent` ile `file://` görsel yüklenmedi** (about:blank kökeni). → SVG'nin
+     yanına küçük bir HTML yazıp `goto('file://…')`.
