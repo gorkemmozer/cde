@@ -33,11 +33,11 @@ test('hazırlık: admin proje açar, editor ve viewer eklenir', async ({ browser
   });
   await api(admin, 'POST', `/projects/${project.id}/members`, {
     email: 'editor@cde.local',
-    role: 'editor',
+    rootLevel: 'edit',
   });
   await api(admin, 'POST', `/projects/${project.id}/members`, {
     email: 'viewer@cde.local',
-    role: 'viewer',
+    rootLevel: 'download',
   });
   await admin.context().close();
 });
@@ -163,6 +163,35 @@ test('viewer yükleyemez ama indirebilir', async ({ browser }) => {
     page.getByRole('button', { name: 'v1 indir' }).click(),
   ]);
   expect(download.suggestedFilename()).toBe(PDF_NAME);
+  await page.context().close();
+});
+
+test('"Yalnızca görüntüle" seviyesinde dosya görünür ama indirme düğmesi yok', async ({
+  browser,
+}) => {
+  // Klasör yetkileri paneli 1.7b'de; şimdilik üye "Yalnızca görüntüle" ile yeniden eklenir
+  const admin = await session(browser, 'admin');
+  const me = await api<{ id: string }>(admin, 'GET', '/me');
+  const members = await api<{ userId: string; username: string }[]>(
+    admin,
+    'GET',
+    `/projects/${project.id}/members`,
+  );
+  const viewerId = members.find((m) => m.username === 'viewer')?.userId;
+  expect(viewerId).toBeDefined();
+  expect(viewerId).not.toBe(me.id);
+  await api(admin, 'DELETE', `/projects/${project.id}/members/${viewerId}`);
+  await api(admin, 'POST', `/projects/${project.id}/members`, {
+    email: 'viewer@cde.local',
+    rootLevel: 'view',
+  });
+  await admin.context().close();
+
+  const page = await session(browser, 'viewer');
+  await openProject(page);
+  await page.getByRole('button', { name: `${PDF_NAME} sürüm geçmişi` }).click();
+  await expect(page.getByRole('dialog').getByText('v1', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'v1 indir' })).toHaveCount(0);
   await page.context().close();
 });
 

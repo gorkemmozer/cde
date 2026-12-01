@@ -63,32 +63,59 @@ test('admin proje açar, klasör oluşturur ve üye ekler', async ({ browser }) 
   await page.getByRole('tab', { name: 'Üyeler' }).click();
   await expect(page.getByTestId('member-admin')).toContainText('(siz)');
 
-  const addMember = async (email: string, role: string) => {
+  // Kurum listelerine şirket ve rol (admin proje açabildiği için ekleyebilir)
+  const company = `Yapı Çelik ${code}`;
+  const role = `Statik Mühendisi ${code}`;
+  await page.getByLabel('Yeni şirket').fill(company);
+  await page.getByRole('button', { name: 'Şirket ekle' }).click();
+  await expect(page.getByLabel('Yeni şirket')).toHaveValue('');
+  await page.getByLabel('Yeni rol').fill(role);
+  await page.getByRole('button', { name: 'Rol ekle' }).click();
+  await expect(page.getByLabel('Yeni rol')).toHaveValue('');
+
+  // Üye eklerken şirket, rol ve kök klasör seviyesi seçilir (ADR 0010)
+  const addMember = async (email: string, level: string, withCompany = false) => {
     await page.getByLabel('Üye e-postası').fill(email);
-    await page.getByRole('combobox', { name: 'Yeni üyenin rolü' }).click();
-    await page.getByRole('option', { name: role, exact: true }).click();
+    if (withCompany) {
+      await page.getByRole('combobox', { name: 'Yeni üyenin şirketi' }).click();
+      await page.getByRole('option', { name: company }).click();
+      await page.getByRole('combobox', { name: 'Yeni üyenin rolleri' }).click();
+      await page.getByRole('option', { name: role }).click();
+      await page.keyboard.press('Escape');
+    }
+    await page.getByRole('combobox', { name: 'Kök klasör yetkisi' }).click();
+    await page.getByRole('option', { name: level, exact: true }).click();
     await page.getByRole('button', { name: 'Üye ekle' }).click();
   };
-  await addMember('editor@cde.local', 'Düzenleyici');
+  await addMember('editor@cde.local', 'Düzenle', true);
   await expect(page.getByTestId('member-editor')).toBeVisible();
-  await addMember('viewer@cde.local', 'Görüntüleyici');
+  await expect(page.getByRole('combobox', { name: 'editor şirketi' })).toHaveValue(company);
+  await expect(page.getByTestId('member-editor')).toContainText(role);
+  await addMember('viewer@cde.local', 'Görüntüle + İndir');
   await expect(page.getByTestId('member-viewer')).toBeVisible();
 
   // Kayıtlı olmayan kullanıcı
-  await addMember('kimse@cde.local', 'Görüntüleyici');
+  await addMember('kimse@cde.local', 'Görüntüle + İndir');
   await expect(page.getByRole('alert')).toContainText('önce bir kez giriş yapması gerekir');
 
-  // Son yönetici kendini düşüremez
-  await page.getByRole('combobox', { name: 'admin rolü' }).click();
-  await page.getByRole('option', { name: 'Görüntüleyici' }).click();
+  // Son yönetici kendini yöneticilikten çıkaramaz; iyimser anahtar geri döner
+  const adminSwitch = page.getByRole('switch', { name: 'admin proje yöneticisi' });
+  await expect(adminSwitch).toBeChecked();
+  await adminSwitch.click({ force: true });
   await expect(page.getByRole('alert')).toHaveText('Projenin son yöneticisi kaldırılamaz');
+  await expect(adminSwitch).toBeChecked();
+
+  // Şirket değişikliği kalıcıdır
+  await page.reload();
+  await expect(page.getByRole('combobox', { name: 'editor şirketi' })).toHaveValue(company);
   await page.context().close();
 });
 
 test('editor projeyi görür, alt klasör açar ama üye yönetemez', async ({ browser }) => {
   const page = await session(browser, 'editor');
   await page.getByRole('link', { name: projectName }).click();
-  await expect(page.getByText('Düzenleyici').first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: projectName })).toBeVisible();
+  await expect(page.getByText('Proje yöneticisi')).toHaveCount(0);
 
   await page.getByRole('link', { name: /Mimari/ }).click();
   await expect(
