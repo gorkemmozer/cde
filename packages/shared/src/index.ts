@@ -6,3 +6,4 @@ export * from './projects.js';
 export * from './queues.js';
 export * from './roles.js';
 export * from './sort.js';
+export * from './search.js';

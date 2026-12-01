@@ -1,0 +1,63 @@
+import { fileURLToPath } from 'node:url';
+import { expect, test, type Page } from '@playwright/test';
+import { api, login } from './helpers.js';
+
+test.describe.configure({ mode: 'serial' });
+
+const sample = (n: string) => fileURLToPath(new URL(`../../../samples/${n}`, import.meta.url));
+const PDF = '561-MHT-STR-DW-HMB-XXXXX-XXX-L04-S108.pdf';
+let project: { id: string; rootFolderId: string };
+let page: Page;
+
+test.beforeAll(async ({ browser }) => {
+  page = await (await browser.newContext({ viewport: { width: 1400, height: 800 } })).newPage();
+  await login(page, 'admin');
+  await expect(page.getByTestId('current-user')).toBeVisible();
+  project = await api(page, 'POST', '/projects', {
+    name: 'E2E Arama',
+    code: `E2E-SE-${Date.now().toString(36).toUpperCase()}`,
+  });
+  const folder = await api<{ id: string }>(page, 'POST', '/folders', {
+    parentId: project.rootFolderId,
+    name: 'Çelik Detaylar',
+  });
+  await page.goto(`/projects/${project.id}/folders/${folder.id}`);
+  await expect(page.getByRole('button', { name: 'Dosya yükle' })).toBeVisible();
+  await page
+    .getByTestId('file-input')
+    .setInputFiles([sample(PDF), sample('BULGARYBAR_2026-07-10.ifc')]);
+  await expect(page.locator('[data-status="done"]')).toHaveCount(2, { timeout: 30_000 });
+});
+
+test.afterAll(async () => {
+  await api(page, 'DELETE', `/projects/${project.id}`);
+  await page.context().close();
+});
+
+test('başlıktaki kutudan Türkçe büyük harfle arama klasörü bulur', async () => {
+  await page.goto(`/projects/${project.id}`);
+  await page.getByLabel('Projede ara').fill('ÇELİK');
+  await page.getByLabel('Projede ara').press('Enter');
+  await expect(page).toHaveURL(/\/search\?q=/);
+  await expect(page.getByRole('tab', { name: 'Arama' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('search-results')).toContainText('Çelik Detaylar');
+});
+
+test('pafta numarasıyla dosya bulunur, yolu gösterilir ve açılır', async () => {
+  await page.goto(`/projects/${project.id}/search?q=s108`);
+  const row = page.getByTestId(`result-${PDF}`);
+  await expect(row).toContainText('Proje Dosyaları');
+  await expect(row).toContainText('Çelik Detaylar');
+  await row.getByRole('link', { name: `${PDF} görüntüle` }).click();
+  await expect(page.getByTestId('pdf-page')).toHaveText('Sayfa 1 / 1', { timeout: 30_000 });
+});
+
+test('yalnızca tür filtresiyle arama', async () => {
+  await page.goto(`/projects/${project.id}/search`);
+  await expect(page.getByText("Aramak için bir ad yazıp Enter'a basın")).toBeVisible();
+  await page.getByRole('combobox', { name: 'Tür' }).click();
+  await page.getByRole('option', { name: 'IFC' }).click();
+  await expect(page).toHaveURL(/type=ifc/);
+  await expect(page.getByTestId('search-summary')).toHaveText('0 klasör, 1 dosya');
+  await expect(page.getByTestId('result-BULGARYBAR_2026-07-10.ifc')).toBeVisible();
+});

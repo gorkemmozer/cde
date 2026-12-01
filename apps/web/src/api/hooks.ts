@@ -10,6 +10,8 @@ import {
   projectSchema,
   type CreateProjectInput,
   type ProjectRole,
+  searchResultSchema,
+  type SearchQuery,
   uploadSessionSchema,
 } from '@cde/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -238,5 +240,23 @@ export function useViewUrl(versionId: string) {
       apiFetch(`/versions/${versionId}/view-url`, getToken, (d) => downloadUrlSchema.parse(d)),
     enabled,
     staleTime: 5 * 60_000,
+  });
+}
+
+export function useProjectSearch(projectId: string, query: SearchQuery) {
+  const { getToken, enabled } = useToken();
+  const params = new URLSearchParams(
+    Object.entries(query).filter(
+      (e): e is [string, string] => typeof e[1] === 'string' && e[1] !== '',
+    ),
+  );
+  const active = params.toString() !== '';
+  return useQuery({
+    queryKey: ['projects', projectId, 'search', params.toString()],
+    queryFn: () =>
+      apiFetch(`/projects/${projectId}/search?${params}`, getToken, (d) =>
+        searchResultSchema.parse(d),
+      ),
+    enabled: enabled && active,
   });
 }

@@ -1,6 +1,7 @@
 import {
   createProjectSchema,
   projectSchema,
+  searchKey,
   sortByName,
   SYSTEM_ROLES,
   type Project,
@@ -86,7 +87,13 @@ export function projectRoutes(db: PrismaClient, users: UserStore) {
               description: description ?? null,
               createdById: actor.id,
               members: { create: { userId: actor.id, role: 'admin' } },
-              folders: { create: { name: ROOT_FOLDER_NAME, createdById: actor.id } },
+              folders: {
+                create: {
+                  name: ROOT_FOLDER_NAME,
+                  nameSearch: searchKey(ROOT_FOLDER_NAME),
+                  createdById: actor.id,
+                },
+              },
             },
             select: projectSelect,
           });

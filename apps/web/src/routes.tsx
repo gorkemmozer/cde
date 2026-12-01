@@ -6,6 +6,7 @@ import { NotFoundPage } from './pages/NotFoundPage.js';
 import { FolderBrowser } from './pages/project/FolderBrowser.js';
 import { MembersPage } from './pages/project/MembersPage.js';
 import { ProjectLayout } from './pages/project/ProjectLayout.js';
+import { SearchPage } from './pages/project/SearchPage.js';
 import { ProjectsPage } from './pages/ProjectsPage.js';
 
 // Görüntüleyiciler ağır kütüphaneler getirir (three.js + That Open ≈3 MB, pdf.js); ana pakete
@@ -38,6 +39,7 @@ export function AppRoutes() {
           <Route index element={<FolderBrowser />} />
           <Route path="folders/:folderId" element={<FolderBrowser />} />
           <Route path="members" element={<MembersPage />} />
+          <Route path="search" element={<SearchPage />} />
         </Route>
         <Route path="projects/:projectId/view/:versionId" element={lazyPage(<ViewerPage />)} />
         <Route path="projects/:projectId/pdf/:versionId" element={lazyPage(<PdfViewerPage />)} />

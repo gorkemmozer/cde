@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                                     |
-| ------------------ | ----------------------------------------------------------------------------------- |
-| Son güncelleme     | 2026-11-30                                                                          |
-| Faz                | **Faz 1** (Files + PDF/IFC görüntüleme ve ölçü)                                     |
-| Tamamlanan         | Faz 0 (0.1–0.5), Faz 1 spike'ları, 1.1a, 1.1b, 1.2a, 1.2b, 1.3, 1.4, 1.5            |
-| **Sıradaki dilim** | **1.6 Arama** (dosya adı ve metadata; proje içi) — ardından 1.7 yetki modeli ADR'si |
-| `main`             | CI yeşil; birim 81, entegrasyon 43, e2e 25 test                                     |
+|                    |                                                                                                                   |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| Son güncelleme     | 2026-11-30                                                                                                        |
+| Faz                | **Faz 1** (Files + PDF/IFC görüntüleme ve ölçü)                                                                   |
+| Tamamlanan         | Faz 0 (0.1–0.5), Faz 1 spike'ları, 1.1a, 1.1b, 1.2a, 1.2b, 1.3, 1.4, 1.5, 1.6                                     |
+| **Sıradaki dilim** | **1.7 Yetki modeli ADR'si** (araç bazlı erişim, 5 klasör seviyesi, üye/rol/şirkete yetki) + klasör yetkisi API/UI |
+| `main`             | CI yeşil; birim 88, entegrasyon 49, e2e 28 test                                                                   |
 
 ### Şu an çalışan özellikler
 
@@ -39,6 +39,8 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
   ("yeni sürüm" uyarısı); klasörde sürüm/boyut/yükleyen/dönüştürme durumu; sürüm geçmişi
   çekmecesi ve indirme (Türkçe ad). IFC için dönüştürme işi kuyruğa gider; worker işi alıyor
   ve dönüştürüyor (1.3)
+- **Arama:** proje başlığındaki kutu ve "Arama" sekmesi; dosya/klasör adında Türkçe ve aksansız
+  eşleşme ("celik" = "ÇELİK"), tür/yükleyen/tarih filtreleri, sonuçlarda klasör yolu ve "Görüntüle"
 - **PDF görüntüleyici:** "Görüntüle" ile tarayıcıda; sayfa geçişi, tekerlekle imleçte zoom,
   sürükleyerek kaydırma, sığdır, döndür, tüm sayfalarda metin arama (döndürülmüş metinde de
   doğru vurgu); yalnızca görünen bölge çizilir. Görüntüleme ayrı audit kaydı (`version.view`)
@@ -147,8 +149,8 @@ tarayıcıda açılır (ölçü gerekmez); Görüntüleyici rolü dosya yükleye
 | 1.3     | ✅              | IFC worker: Fragments dönüştürme, türev durumu, tarama, türev URL'si; Prisma `packages/db`'ye taşındı                                          |
 | 1.4     | ✅              | `packages/viewer3d` + görüntüleyici sayfası (ADR 0006 ek)                                                                                      |
 | 1.5     | ✅              | `packages/viewer2d`: PDF görüntüleme (ölçü yok), `view-url` uç noktası                                                                         |
-| **1.6** | ⏳ **sıradaki** | Arama (dosya adı, metadata)                                                                                                                    |
-| 1.7     | ⏳              | **Yetki modeli ADR'si** (araç bazlı erişim, 5 klasör seviyesi, üye/rol/şirkete yetki – kapsam §1.2, §2) + klasör yetkisi UI/API + yetki raporu |
+| 1.6     | ✅              | Arama: ad (Türkçe/aksansız), tür, yükleyen, tarih; klasör yolları                                                                              |
+| **1.7** | ⏳ **sıradaki** | **Yetki modeli ADR'si** (araç bazlı erişim, 5 klasör seviyesi, üye/rol/şirkete yetki – kapsam §1.2, §2) + klasör yetkisi UI/API + yetki raporu |
 | 1.7b    | ⏳              | Dosya işlemleri: yeniden adlandır, taşı, kopyala, sil/geri yükle (çöp kutusu), önceki sürümü güncel yap, kilitleme, klasör yükleme             |
 | 1.8     | ⏳              | Faz sonu güvenlik/yetki gözden geçirmesi (ayrı oturum), pilot hazırlığı                                                                        |
 
@@ -580,3 +582,17 @@ requestChecksumCalculation: 'WHEN_REQUIRED' })` (`apps/api/src/infra/s3.ts`, ADR
     kaldı (eşik 0,001'e indirildiğinde de). → arka plan ve boş kâğıt dışındaki her piksel sayılır
     (yerelde döndürülmüşte 0,0062 → 0,0125). Ayrıca CI'da e2e tek işçi + 10 sn expect: API, worker,
     web ve yazılım WebGL aynı makinede; 2 işçiyle ilgisiz bir yükleme testi de zaman aşımına düştü.
+
+### 5.14 Dilim 1.6'da eklenenler
+
+79. **PostgreSQL `lower()` İ/ı'yı doğru işlemiyor; `ILIKE` Türkçe aramada güvenilmez.** → ad
+    başına saklanan arama anahtarı `nameSearch = searchKey(name)` (`packages/shared/src/search.ts`):
+    `toLocaleLowerCase('tr-TR')` + NFD + birleşik işaretleri silme + ı→i. Mevcut kayıtlar migration'da
+    `lower(translate(name, 'İIıÇçŞşĞğÜüÖöÂâÎîÛû', ...))` ile dolduruldu (Prisma `--create-only` +
+    SQL ekleme). Not: SQL dolgusu yalnızca listelenen harfleri eşler; diğer aksanlı harfli eski
+    kayıtlar ad değişince düzelir. `contains` indeks kullanmaz; büyüyünce `pg_trgm` (risk tablosu).
+80. **Arama yetkisi bugün "proje üyesi her şeyi okur" varsayımına dayanıyor** (klasör yetkisi
+    yalnızca yükseltir). 1.7'de kısıtlayıcı klasör yetkileri gelirse `routes/search.ts` sonuçları
+    okunabilir klasörlere göre süzmeli — kodda not var; 1.7 kabul kriteri.
+81. **Mantine `Select` için yine `getByRole('textbox')` yazıldı** (madde 24'ün tekrarı). E2E'de
+    Select her zaman `combobox` rolüyle bulunur.

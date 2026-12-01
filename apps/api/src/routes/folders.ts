@@ -2,6 +2,7 @@ import {
   createFolderSchema,
   folderContentsSchema,
   folderSchema,
+  searchKey,
   sortByName,
   type Folder,
   type ProjectRole,
@@ -92,7 +93,13 @@ export function folderRoutes(db: PrismaClient, users: UserStore) {
         }
         const folder = await db.$transaction(async (tx) => {
           const f = await tx.folder.create({
-            data: { projectId: parent.folder.projectId, parentId, name, createdById: actor.id },
+            data: {
+              projectId: parent.folder.projectId,
+              parentId,
+              name,
+              nameSearch: searchKey(name),
+              createdById: actor.id,
+            },
           });
           await audit(tx, {
             projectId: f.projectId,

@@ -9,6 +9,7 @@ import {
   Stack,
   Tabs,
   Text,
+  TextInput,
   Title,
 } from '@mantine/core';
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
@@ -22,7 +23,11 @@ export function ProjectLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const archive = useArchiveProject();
-  const tab = location.pathname.endsWith('/members') ? 'members' : 'files';
+  const tab = location.pathname.endsWith('/members')
+    ? 'members'
+    : location.pathname.endsWith('/search')
+      ? 'search'
+      : 'files';
 
   if (project.error) {
     return (
@@ -67,10 +72,22 @@ export function ProjectLayout() {
         ) : (
           <Skeleton h={32} w={300} />
         )}
-        <Tabs value={tab} onChange={(v) => void navigate(v === 'members' ? 'members' : '.')}>
+        <Tabs value={tab} onChange={(v) => void navigate(v === 'files' ? '.' : (v ?? '.'))}>
           <Tabs.List>
             <Tabs.Tab value="files">Dosyalar</Tabs.Tab>
             <Tabs.Tab value="members">Üyeler</Tabs.Tab>
+            <Tabs.Tab value="search">Arama</Tabs.Tab>
+            <TextInput
+              ml="auto"
+              size="xs"
+              w={240}
+              placeholder="Projede ara (Enter)"
+              aria-label="Projede ara"
+              onKeyDown={(e) => {
+                const q = e.currentTarget.value.trim();
+                if (e.key === 'Enter' && q) void navigate(`search?q=${encodeURIComponent(q)}`);
+              }}
+            />
           </Tabs.List>
         </Tabs>
         {project.data && <Outlet context={project.data} />}

@@ -99,6 +99,8 @@ model Folder {
   projectId   String   @map("project_id") @db.Uuid
   parentId    String?  @map("parent_id") @db.Uuid
   name        String
+  /// Arama anahtarı (`searchKey`: Türkçe küçük harf, aksansız)
+  nameSearch  String   @default("") @map("name_search")
   createdAt   DateTime @default(now()) @map("created_at")
   createdById String   @map("created_by_id") @db.Uuid
 
@@ -137,6 +139,8 @@ model Document {
   projectId   String    @map("project_id") @db.Uuid
   folderId    String    @map("folder_id") @db.Uuid
   name        String
+  /// Arama anahtarı (`searchKey`: Türkçe küçük harf, aksansız)
+  nameSearch  String    @default("") @map("name_search")
   createdAt   DateTime  @default(now()) @map("created_at")
   createdById String    @map("created_by_id") @db.Uuid
   deletedAt   DateTime? @map("deleted_at")

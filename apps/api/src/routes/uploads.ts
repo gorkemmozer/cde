@@ -7,6 +7,7 @@ import {
   partSizeFor,
   partUrlsRequestSchema,
   partUrlsSchema,
+  searchKey,
   startUploadSchema,
   uploadSessionSchema,
 } from '@cde/shared';
@@ -164,6 +165,7 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
                     projectId: upload.folder.projectId,
                     folderId: upload.folderId,
                     name: upload.fileName,
+                    nameSearch: searchKey(upload.fileName),
                     createdById: actor.id,
                   },
                 }));
