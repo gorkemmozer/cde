@@ -3,6 +3,7 @@ import { formatBytes } from '../../labels.js';
 import type { UploadItem } from '../../upload/useUploads.js';
 
 const STATUS_TEXT: Record<UploadItem['status'], string> = {
+  queued: 'Sırada',
   uploading: 'Yükleniyor',
   done: 'Yüklendi',
   error: 'Hata',
@@ -19,13 +20,18 @@ export function UploadPanel({
   onClear: () => void;
 }) {
   if (items.length === 0) return null;
-  const finished = items.some((i) => i.status !== 'uploading');
+  const active = (i: UploadItem) => i.status === 'uploading' || i.status === 'queued';
+  const finished = items.some((i) => !active(i));
+  const done = items.filter((i) => i.status === 'done').length;
   return (
     <Paper withBorder p="sm" aria-label="Yüklemeler">
       <Stack gap="xs">
         <Group justify="space-between">
           <Text fw={600} size="sm">
-            Yüklemeler
+            Yüklemeler{' '}
+            <Text span c="dimmed" size="xs">
+              {done} / {items.length}
+            </Text>
           </Text>
           {finished && (
             <Button size="compact-xs" variant="subtle" onClick={onClear}>
@@ -53,7 +59,7 @@ export function UploadPanel({
                       ? `${formatBytes(i.uploaded)} / ${formatBytes(i.size)} · %${pct}`
                       : (i.error ?? STATUS_TEXT[i.status])}
                   </Text>
-                  {i.status === 'uploading' && (
+                  {active(i) && (
                     <CloseButton
                       size="sm"
                       aria-label={`${i.name} yüklemesini iptal et`}

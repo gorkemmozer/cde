@@ -5,6 +5,7 @@ import {
   downloadUrlSchema,
   folderContentsSchema,
   folderPermissionsSchema,
+  folderTreeResultSchema,
   trashSchema,
   permissionReportSchema,
   type SetFolderPermissionInput,
@@ -465,4 +466,14 @@ export function useFileOperations() {
       apiFetch(`/folders/${id}/restore`, getToken, none, { method: 'POST' }),
     ),
   };
+}
+
+/** Klasör yükleme: hedefin altında klasör yollarını oluşturur, yol → klasör kimliği döner */
+export function useCreateFolderTree() {
+  const { getToken } = useToken();
+  return (folderId: string, paths: string[][]) =>
+    apiFetch(`/folders/${folderId}/tree`, getToken, (d) => folderTreeResultSchema.parse(d), {
+      method: 'POST',
+      body: { paths },
+    });
 }

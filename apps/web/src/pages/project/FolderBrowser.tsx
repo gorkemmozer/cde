@@ -23,12 +23,13 @@ import {
   TextInput,
   UnstyledButton,
 } from '@mantine/core';
-import { useRef, useState, type DragEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router';
 import { ApiError } from '../../api/client.js';
 import { useCreateFolder, useFileOperations, useFolder, useMe } from '../../api/hooks.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
 import { DERIVATIVE_STATUS, formatBytes, formatDate, formatDateTime } from '../../labels.js';
+import { droppedEntries, fromEntries, fromInputFiles } from '../../upload/folder-files.js';
 import { useUploads } from '../../upload/useUploads.js';
 import {
   DocumentMenu,
@@ -63,6 +64,11 @@ export function FolderBrowser() {
   const closeDialog = () => setDialog(null);
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const folderInput = useRef<HTMLInputElement>(null);
+  // React `webkitdirectory` özniteliğini tanımaz; DOM'a elle yazılır
+  useEffect(() => {
+    folderInput.current?.setAttribute('webkitdirectory', '');
+  });
   const link = (id: string) => `/projects/${project.id}/folders/${id}`;
   const level = folder.data?.folder.myLevel;
   const canUpload = canFolder(level, 'document.upload');
@@ -85,7 +91,10 @@ export function FolderBrowser() {
         onDrop: (e: DragEvent) => {
           e.preventDefault();
           setDragging(false);
-          uploads.add([...e.dataTransfer.files]);
+          // Klasör bırakıldıysa ağaç gezilir (girdiler olay bitmeden alınmalı)
+          const entries = droppedEntries(e.dataTransfer.items);
+          if (entries) void fromEntries(entries).then(uploads.addFolder);
+          else uploads.add([...e.dataTransfer.files]);
         },
       }
     : {};
@@ -142,6 +151,21 @@ export function FolderBrowser() {
                   uploads.add(files);
                 }}
               />
+              <Button size="xs" variant="default" onClick={() => folderInput.current?.click()}>
+                Klasör yükle
+              </Button>
+              <input
+                ref={folderInput}
+                type="file"
+                multiple
+                hidden
+                data-testid="folder-input"
+                onChange={(e) => {
+                  const files = [...(e.currentTarget.files ?? [])];
+                  e.currentTarget.value = '';
+                  void uploads.addFolder(fromInputFiles(files));
+                }}
+              />
             </>
           )}
         </Group>
@@ -160,6 +184,7 @@ export function FolderBrowser() {
         <ErrorAlert error={folder.error} />
       )}
       <ErrorAlert error={opError} />
+      {uploads.folderError && <ErrorAlert error={new Error(uploads.folderError)} />}
       {level === 'none' && (
         <Text c="dimmed" size="sm">
           Bu klasörün içeriğini görme yetkiniz yok; yalnızca erişebildiğiniz alt klasörler
