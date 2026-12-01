@@ -25,7 +25,7 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 | Faz                | **Faz 1** (Files + PDF/IFC görüntüleme ve ölçü)                            |
 | Tamamlanan         | Faz 0 (0.1–0.5), Faz 1 spike'ları, 1.1a–1.7d, 1.8a                         |
 | **Sıradaki dilim** | **1.8b** Pilot altyapısı (üretim compose, Keycloak üretim modu, TLS, SMTP) |
-| `main`             | CI yeşil; birim 111, entegrasyon 85, e2e 43 test                           |
+| `main`             | CI yeşil; birim 120, entegrasyon 100, e2e 43 test                          |
 
 ### Şu an çalışan özellikler
 
