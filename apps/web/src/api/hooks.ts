@@ -4,6 +4,9 @@ import {
   documentVersionsSchema,
   downloadUrlSchema,
   folderContentsSchema,
+  folderPermissionsSchema,
+  permissionReportSchema,
+  type SetFolderPermissionInput,
   folderSchema,
   memberSchema,
   partUrlsSchema,
@@ -47,6 +50,8 @@ export const queryKeys = {
   members: (projectId: string) => ['projects', projectId, 'members'] as const,
   folder: (id: string) => ['folders', id] as const,
   companies: ['companies'] as const,
+  folderPermissions: (id: string) => ['folders', id, 'permissions'] as const,
+  permissionReport: (projectId: string) => ['projects', projectId, 'permission-report'] as const,
   roles: ['roles'] as const,
 };
 
@@ -334,5 +339,62 @@ export function useProjectSearch(projectId: string, query: SearchQuery) {
         searchResultSchema.parse(d),
       ),
     enabled: enabled && active,
+  });
+}
+
+/** Klasörün yetki paneli (yalnızca "Yönet" seviyesi) */
+export function useFolderPermissions(folderId: string | null) {
+  const { getToken, enabled } = useToken();
+  return useQuery({
+    queryKey: queryKeys.folderPermissions(folderId ?? ''),
+    queryFn: () =>
+      apiFetch(`/folders/${folderId}/permissions`, getToken, (d) =>
+        folderPermissionsSchema.parse(d),
+      ),
+    enabled: enabled && folderId !== null,
+  });
+}
+
+/** Yetki ekle/değiştir/kaldır; yanıt güncel paneldir. Klasör listeleri de yenilenir (seviyeler). */
+export function useFolderPermissionMutations(folderId: string) {
+  const { getToken } = useToken();
+  const qc = useQueryClient();
+  const base = `/folders/${folderId}/permissions`;
+  const onSuccess = (data: z.infer<typeof folderPermissionsSchema>) => {
+    qc.setQueryData(queryKeys.folderPermissions(folderId), data);
+    void qc.invalidateQueries({ queryKey: ['folders'] });
+    void qc.invalidateQueries({ queryKey: ['projects'] });
+  };
+  return {
+    set: useMutation({
+      mutationFn: (input: SetFolderPermissionInput) =>
+        apiFetch(base, getToken, (d) => folderPermissionsSchema.parse(d), {
+          method: 'PUT',
+          body: input,
+        }),
+      onSuccess,
+    }),
+    remove: useMutation({
+      mutationFn: ({ principalType, principalId }: Omit<SetFolderPermissionInput, 'level'>) =>
+        apiFetch(
+          `${base}/${principalType}/${principalId}`,
+          getToken,
+          (d) => folderPermissionsSchema.parse(d),
+          { method: 'DELETE' },
+        ),
+      onSuccess,
+    }),
+  };
+}
+
+export function usePermissionReport(projectId: string) {
+  const { getToken, enabled } = useToken();
+  return useQuery({
+    queryKey: queryKeys.permissionReport(projectId),
+    queryFn: () =>
+      apiFetch(`/projects/${projectId}/permission-report`, getToken, (d) =>
+        permissionReportSchema.parse(d),
+      ),
+    enabled,
   });
 }

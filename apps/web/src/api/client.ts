@@ -14,7 +14,7 @@ export class ApiError extends Error {
 export type GetToken = () => string | undefined;
 
 interface FetchOptions {
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
 }
 

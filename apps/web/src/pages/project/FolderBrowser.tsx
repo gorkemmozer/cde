@@ -23,6 +23,7 @@ import { ErrorAlert } from '../../components/ErrorAlert.js';
 import { DERIVATIVE_STATUS, formatBytes, formatDate, formatDateTime } from '../../labels.js';
 import { useUploads } from '../../upload/useUploads.js';
 import { UploadPanel } from './UploadPanel.js';
+import { FolderPermissionsDrawer } from './FolderPermissionsDrawer.js';
 import { VersionsDrawer } from './VersionsDrawer.js';
 
 export function FolderBrowser() {
@@ -32,6 +33,7 @@ export function FolderBrowser() {
   const uploads = useUploads(folderId);
   const [creating, setCreating] = useState(false);
   const [historyOf, setHistoryOf] = useState<string | null>(null);
+  const [permissionsOf, setPermissionsOf] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const link = (id: string) => `/projects/${project.id}/folders/${id}`;
@@ -81,6 +83,11 @@ export function FolderBrowser() {
           )}
         </Breadcrumbs>
         <Group gap="xs">
+          {canFolder(level, 'folder.manage') && (
+            <Button size="xs" variant="default" onClick={() => setPermissionsOf(folderId)}>
+              Yetkiler
+            </Button>
+          )}
           {canFolder(level, 'folder.create') && (
             <Button size="xs" variant="default" onClick={() => setCreating(true)}>
               Yeni klasör
@@ -242,6 +249,11 @@ export function FolderBrowser() {
       </Box>
 
       <CreateFolderModal parentId={folderId} opened={creating} onClose={() => setCreating(false)} />
+      <FolderPermissionsDrawer
+        projectId={project.id}
+        folderId={permissionsOf}
+        onClose={() => setPermissionsOf(null)}
+      />
       <VersionsDrawer
         documentId={historyOf}
         canDownload={canFolder(level, 'document.download')}

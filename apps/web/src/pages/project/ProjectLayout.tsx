@@ -22,11 +22,10 @@ export function ProjectLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const archive = useArchiveProject();
-  const tab = location.pathname.endsWith('/members')
-    ? 'members'
-    : location.pathname.endsWith('/search')
-      ? 'search'
-      : 'files';
+  const tab =
+    (['members', 'search', 'permissions'] as const).find((t) =>
+      location.pathname.endsWith(`/${t}`),
+    ) ?? 'files';
 
   if (project.error) {
     return (
@@ -76,6 +75,9 @@ export function ProjectLayout() {
             <Tabs.Tab value="files">Dosyalar</Tabs.Tab>
             <Tabs.Tab value="members">Üyeler</Tabs.Tab>
             <Tabs.Tab value="search">Arama</Tabs.Tab>
+            {project.data && canProject(project.data, 'member.manage') && (
+              <Tabs.Tab value="permissions">Yetki raporu</Tabs.Tab>
+            )}
             <TextInput
               ml="auto"
               size="xs"

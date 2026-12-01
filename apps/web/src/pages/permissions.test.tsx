@@ -1,5 +1,6 @@
 // Yetki bazlı görünürlük (ADR 0010): düğmeler yalnızca yetkisi olana görünür.
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../routes.js';
 import { fakeAuth, ME, mockApi, renderWithProviders } from '../test/render.js';
@@ -115,6 +116,79 @@ describe('yetki bazlı görünürlük', () => {
     expect(screen.queryByRole('button', { name: 'Üye ekle' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Çıkar' })).not.toBeInTheDocument();
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+  });
+
+  it('"Yetkiler" yalnızca "Yönet" seviyesinde; panel devralınanı gösterir, düşük seviye seçilemez', async () => {
+    mockApi(atRoot(false, [200, root('edit')]));
+    const { unmount } = renderWithProviders(<AppRoutes />, { route: `/projects/${P}` });
+    expect(await screen.findByRole('button', { name: 'Yeni klasör' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Yetkiler' })).not.toBeInTheDocument();
+    unmount();
+
+    mockApi({
+      ...atRoot(false, [200, root('manage')]),
+      [`GET /api/folders/${ROOT}/permissions`]: [
+        200,
+        {
+          folder: { id: ROOT, name: 'Proje Dosyaları' },
+          rows: [
+            {
+              principalType: 'company',
+              principalId: COMPANY,
+              name: 'Yapı Çelik A.Ş.',
+              level: 'upload',
+              ownLevel: null,
+              inheritedLevel: 'upload',
+              inheritedFrom: { id: SUB, name: 'Statik' },
+            },
+          ],
+        },
+      ],
+      [`GET /api/projects/${P}/members`]: [200, members],
+      'GET /api/companies': [200, []],
+      'GET /api/roles': [200, []],
+    });
+    renderWithProviders(<AppRoutes />, { route: `/projects/${P}` });
+    await userEvent.click(await screen.findByRole('button', { name: 'Yetkiler' }));
+    const row = await screen.findByTestId('permission-Yapı Çelik A.Ş.');
+    expect(row).toHaveTextContent('Devralındı: Statik (Oluştur + Yükle)');
+    // Kendi girdisi yok: kaldırılamaz
+    expect(screen.queryByRole('button', { name: 'Yapı Çelik A.Ş. yetkisini kaldır' })).toBeNull();
+    // Mantine tüm Select'lerin seçeneklerini DOM'da tutar: bu kutunun listesine bakılır
+    const select = screen.getByRole('combobox', { name: 'Yapı Çelik A.Ş. yetkisi' });
+    await userEvent.click(select);
+    const listbox = document.getElementById(select.getAttribute('aria-controls') ?? '');
+    const options = within(listbox as HTMLElement)
+      .getAllByRole('option', { hidden: true })
+      .map((o) => o.textContent);
+    expect(options).toEqual(['Oluştur + Yükle', 'Düzenle', 'Yönet']);
+  });
+
+  it('"Yetki raporu" sekmesi yalnızca proje yöneticisine görünür', async () => {
+    mockApi(atRoot(false, [200, root('manage')]));
+    const { unmount } = renderWithProviders(<AppRoutes />, { route: `/projects/${P}` });
+    expect(await screen.findByRole('tab', { name: 'Üyeler' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Yetki raporu' })).not.toBeInTheDocument();
+    unmount();
+
+    mockApi({
+      ...atRoot(true, [200, root('manage')]),
+      [`GET /api/projects/${P}/permission-report`]: [
+        200,
+        {
+          folders: [
+            { id: ROOT, name: 'Proje Dosyaları', depth: 0 },
+            { id: SUB, name: 'Statik', depth: 1 },
+          ],
+          members: [{ userId: ME.id, name: 'Mehmet', isAdmin: false, company: 'Yapı Çelik A.Ş.' }],
+          levels: [['none'], ['edit']],
+        },
+      ],
+    });
+    renderWithProviders(<AppRoutes />, { route: `/projects/${P}/permissions` });
+    expect(await screen.findByRole('tab', { name: 'Yetki raporu' })).toBeInTheDocument();
+    expect(await screen.findByTestId('report-Statik')).toHaveTextContent('Düzenle');
+    expect(screen.getByTestId('report-Proje Dosyaları')).toHaveTextContent('—');
   });
 
   it('API hatası Türkçe mesajla gösterilir', async () => {
