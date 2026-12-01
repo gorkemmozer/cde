@@ -96,7 +96,9 @@ test('admin proje açar, klasör oluşturur ve üye ekler', async ({ browser }) 
 
   // Kayıtlı olmayan kullanıcı
   await addMember('kimse@cde.local', 'Görüntüle + İndir');
-  await expect(page.getByRole('alert')).toContainText('önce bir kez giriş yapması gerekir');
+  await expect(page.getByRole('alert')).toContainText(
+    'önce bir kez giriş yapması ve e-postasını doğrulaması gerekir',
+  );
 
   // Son yönetici kendini yöneticilikten çıkaramaz; iyimser anahtar geri döner
   const adminSwitch = page.getByRole('switch', { name: 'admin proje yöneticisi' });
