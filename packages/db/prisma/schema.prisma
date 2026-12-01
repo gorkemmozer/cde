@@ -29,6 +29,16 @@ enum PrincipalType {
   all
 }
 
+/// Araçlar (ADR 0013); yeni araç buraya ve `packages/shared/src/tools.ts`'e eklenir
+enum Tool {
+  issues
+}
+
+enum ParticipantKind {
+  assignee
+  watcher
+}
+
 enum DerivativeKind {
   fragments // IFC/RVT → .frag
   gltf // SKP → glTF
@@ -51,26 +61,31 @@ enum DerivativeStatus {
 
 /// Keycloak kullanıcısının uygulamadaki karşılığı; ilk istekte `sub` ile oluşturulur.
 model User {
-  id          String   @id @default(uuid(7)) @db.Uuid
-  keycloakSub String   @unique @map("keycloak_sub")
-  username    String
-  email       String?
+  id            String   @id @default(uuid(7)) @db.Uuid
+  keycloakSub   String   @unique @map("keycloak_sub")
+  username      String
+  email         String?
   /// Keycloak `email_verified`: üye eklemede yalnızca doğrulanmış e-posta eşleşir (dilim 1.8a)
-  emailVerified Boolean @default(false) @map("email_verified")
-  name        String?
-  createdAt   DateTime @default(now()) @map("created_at")
-  lastSeenAt  DateTime @default(now()) @map("last_seen_at")
+  emailVerified Boolean  @default(false) @map("email_verified")
+  name          String?
+  createdAt     DateTime @default(now()) @map("created_at")
+  lastSeenAt    DateTime @default(now()) @map("last_seen_at")
 
-  memberships      ProjectMember[]
-  createdProjects  Project[]
-  createdFolders   Folder[]
-  createdDocuments Document[]
-  uploadedVersions Version[]
-  uploads          Upload[]
-  auditLogs        AuditLog[]
-  lockedDocuments  Document[]      @relation("DocumentLock")
-  deletedDocuments Document[]      @relation("DocumentDelete")
-  deletedFolders   Folder[]        @relation("FolderDelete")
+  memberships       ProjectMember[]
+  createdProjects   Project[]
+  createdFolders    Folder[]
+  createdDocuments  Document[]
+  uploadedVersions  Version[]
+  uploads           Upload[]
+  auditLogs         AuditLog[]
+  lockedDocuments   Document[]               @relation("DocumentLock")
+  deletedDocuments  Document[]               @relation("DocumentDelete")
+  deletedFolders    Folder[]                 @relation("FolderDelete")
+  createdRecords    Record[]                 @relation("RecordCreate")
+  deletedRecords    Record[]                 @relation("RecordDelete")
+  recordActivity    RecordActivity[]
+  notifications     Notification[]
+  notificationPrefs NotificationPreference[]
 
   @@index([email])
   @@map("users")
@@ -86,11 +101,14 @@ model Project {
   createdById String    @map("created_by_id") @db.Uuid
   archivedAt  DateTime? @map("archived_at")
 
-  createdBy User            @relation(fields: [createdById], references: [id])
-  members   ProjectMember[]
-  folders   Folder[]
-  documents Document[]
-  auditLogs AuditLog[]
+  createdBy       User             @relation(fields: [createdById], references: [id])
+  members         ProjectMember[]
+  folders         Folder[]
+  documents       Document[]
+  auditLogs       AuditLog[]
+  toolPermissions ToolPermission[]
+  records         Record[]
+  notifications   Notification[]
 
   @@map("projects")
 }
@@ -314,4 +332,117 @@ model Upload {
 
   @@index([status, createdAt])
   @@map("uploads")
+}
+
+/// Araç yetkisi (ADR 0013): hedefe (kişi/rol/şirket/tüm üyeler) aracın seviyesi. Varsayılan girdi yok.
+/// Seviye araca göre değişir; geçerliliği `packages/shared` (`TOOL_LEVELS`) denetler.
+model ToolPermission {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  projectId     String        @map("project_id") @db.Uuid
+  tool          Tool
+  principalType PrincipalType @map("principal_type")
+  principalId   String        @map("principal_id")
+  level         String
+  createdAt     DateTime      @default(now()) @map("created_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, tool, principalType, principalId])
+  @@map("tool_permissions")
+}
+
+/// Araç kayıtlarının ortak tablosu (Issue, ileride RFI…); araca özgü alanlar kendi tablosunda.
+model Record {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  projectId   String    @map("project_id") @db.Uuid
+  tool        Tool
+  /// Proje + araç başına artan numara (Issue #12)
+  number      Int
+  title       String
+  status      String
+  createdById String    @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  /// Boşsa taslak: yalnızca ilgililer ve yönet+ görür, bildirim gitmez
+  publishedAt DateTime? @map("published_at")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id") @db.Uuid
+
+  project       Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy     User                @relation("RecordCreate", fields: [createdById], references: [id])
+  deletedBy     User?               @relation("RecordDelete", fields: [deletedById], references: [id], onDelete: SetNull)
+  participants  RecordParticipant[]
+  activity      RecordActivity[]
+  notifications Notification[]
+
+  @@unique([projectId, tool, number])
+  @@index([projectId, tool, deletedAt])
+  @@map("records")
+}
+
+/// Atanan ve izleyiciler: kişi, rol veya şirket
+model RecordParticipant {
+  recordId      String          @map("record_id") @db.Uuid
+  kind          ParticipantKind
+  principalType PrincipalType   @map("principal_type")
+  principalId   String          @map("principal_id")
+  createdAt     DateTime        @default(now()) @map("created_at")
+
+  record Record @relation(fields: [recordId], references: [id], onDelete: Cascade)
+
+  @@id([recordId, kind, principalType, principalId])
+  @@index([principalType, principalId])
+  @@map("record_participants")
+}
+
+/// Kullanıcıya gösterilen değişiklik geçmişi (audit_logs'tan ayrı)
+model RecordActivity {
+  id        BigInt   @id @default(autoincrement())
+  recordId  String   @map("record_id") @db.Uuid
+  actorId   String   @map("actor_id") @db.Uuid
+  /// ör. created, field, assignee.add, comment
+  kind      String
+  data      Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  record Record @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  actor  User   @relation(fields: [actorId], references: [id])
+
+  @@index([recordId, createdAt])
+  @@map("record_activity")
+}
+
+/// Uygulama içi bildirim; `emailPending` ise worker e-posta gönderir ve `emailedAt` yazar
+model Notification {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  projectId    String?   @map("project_id") @db.Uuid
+  recordId     String?   @map("record_id") @db.Uuid
+  /// ör. record.assigned, record.updated, record.comment
+  kind         String
+  data         Json
+  createdAt    DateTime  @default(now()) @map("created_at")
+  readAt       DateTime? @map("read_at")
+  emailPending Boolean   @default(false) @map("email_pending")
+  emailedAt    DateTime? @map("emailed_at")
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  record  Record?  @relation(fields: [recordId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+  @@index([emailPending, createdAt])
+  @@map("notifications")
+}
+
+/// Kişinin araç başına e-posta tercihi (yoksa açık)
+model NotificationPreference {
+  userId String  @map("user_id") @db.Uuid
+  tool   Tool
+  email  Boolean
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, tool])
+  @@map("notification_preferences")
 }
