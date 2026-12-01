@@ -90,6 +90,10 @@ birim testleri, build) ve `integration` (docker compose, `infra:smoke`, `db:depl
 - Görüntüleme `GET /versions/:id/view-url` (audit `version.view`), indirme `/download`
   (audit `version.download`, `Content-Disposition: attachment`) — karıştırılmaz
 - Asenkron işlem tetikleyen kontrollü onay kutuları/anahtarlar iyimser güncellenir (önce state)
+- Mantine `Select`/`MultiSelect` testlerde `combobox` rolüyle bulunur (`textbox` değil); seçenekler
+  DOM'da gizli durur, açılan kutunun `aria-controls` listbox'ı içinde aranır
+- Klasör yetkileri: `GET/PUT/DELETE /folders/:id/permissions` (klasörde `manage`); alt klasörde
+  devralınandan düşük seviye verilemez; saf hesaplar `apps/api/src/permissions/panel.ts`
 - Mantine `Badge` metni büyük harfe çevirir; sürüm (`v2`) gibi değerlerde `tt="none"`
 - Yetkiye bağlı arayüz öğeleri `canFolder(folder.myLevel, action)` / `canProject(project, action)`
   ile gösterilir (`Yeni klasör`, `İndir`, `Üye ekle` …);

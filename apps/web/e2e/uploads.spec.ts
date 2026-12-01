@@ -169,9 +169,8 @@ test('viewer yükleyemez ama indirebilir', async ({ browser }) => {
 test('"Yalnızca görüntüle" seviyesinde dosya görünür ama indirme düğmesi yok', async ({
   browser,
 }) => {
-  // Klasör yetkileri paneli 1.7b'de; şimdilik üye "Yalnızca görüntüle" ile yeniden eklenir
+  // Kökteki kişisel yetki "Yalnızca görüntüle"ye çekilir (klasör yetkileri API'si, 1.7b)
   const admin = await session(browser, 'admin');
-  const me = await api<{ id: string }>(admin, 'GET', '/me');
   const members = await api<{ userId: string; username: string }[]>(
     admin,
     'GET',
@@ -179,11 +178,10 @@ test('"Yalnızca görüntüle" seviyesinde dosya görünür ama indirme düğmes
   );
   const viewerId = members.find((m) => m.username === 'viewer')?.userId;
   expect(viewerId).toBeDefined();
-  expect(viewerId).not.toBe(me.id);
-  await api(admin, 'DELETE', `/projects/${project.id}/members/${viewerId}`);
-  await api(admin, 'POST', `/projects/${project.id}/members`, {
-    email: 'viewer@cde.local',
-    rootLevel: 'view',
+  await api(admin, 'PUT', `/folders/${project.rootFolderId}/permissions`, {
+    principalType: 'member',
+    principalId: viewerId,
+    level: 'view',
   });
   await admin.context().close();
 

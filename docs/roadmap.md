@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                                     |
-| ------------------ | ----------------------------------------------------------------------------------- |
-| Son güncelleme     | 2026-12-01                                                                          |
-| Faz                | **Faz 1** (Files + PDF/IFC görüntüleme ve ölçü)                                     |
-| Tamamlanan         | Faz 0 (0.1–0.5), Faz 1 spike'ları, 1.1a, 1.1b, 1.2a, 1.2b, 1.3, 1.4, 1.5, 1.6, 1.7a |
-| **Sıradaki dilim** | **1.7b** Klasör yetkileri paneli, yetki raporu                                      |
-| `main`             | CI yeşil; birim 91, entegrasyon 55, e2e 29 test                                     |
+|                    |                                                                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------------------ |
+| Son güncelleme     | 2026-12-01                                                                                             |
+| Faz                | **Faz 1** (Files + PDF/IFC görüntüleme ve ölçü)                                                        |
+| Tamamlanan         | Faz 0 (0.1–0.5), Faz 1 spike'ları, 1.1a, 1.1b, 1.2a, 1.2b, 1.3, 1.4, 1.5, 1.6, 1.7a, 1.7b              |
+| **Sıradaki dilim** | **1.7c** Dosya işlemleri (yeniden adlandır, taşı, kopyala, sil/geri yükle, kilitle, sürümü güncel yap) |
+| `main`             | CI yeşil; birim 99, entegrasyon 66, e2e 35 test                                                        |
 
 ### Şu an çalışan özellikler
 
@@ -36,8 +36,10 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
   son yönetici korumalı. Klasör seviyeleri `none < view < download < upload < edit < manage`,
   kişi/rol/şirket/tüm üyeler hedefli, alt klasöre iner ve orada yalnızca yükselir
 - Klasör ağacı: gezinme (breadcrumb), klasör oluşturma; yetkisiz klasör listede, aramada ve
-  bağlantıda görünmez (404); "Yalnızca görüntüle" seviyesinde indirme yok. Klasör yetkisi verme
-  arayüzü 1.7b'de (bugün yalnızca üye eklerken kök seviyesi)
+  bağlantıda görünmez (404); "Yalnızca görüntüle" seviyesinde indirme yok
+- **Klasör yetkileri paneli** ("Yetkiler", Yönet seviyesinde): kişi/rol/şirket/tüm üyeler için seviye
+  verme, değiştirme, kaldırma; üstten gelen yetki "Devralındı: <klasör>" olarak görünür, altı
+  seçilemez. **Yetki raporu** sekmesi (proje yöneticisi): klasör × üye etkin seviye tablosu, CSV
 - **Dosya yükleme:** "Dosya yükle" düğmesi ve sürükle-bırak; dosya başına ilerleme, iptal, parça
   başına 3 deneme; S3 presigned multipart (20 GB'a kadar, 2,1 GB denendi); aynı ad = yeni sürüm
   ("yeni sürüm" uyarısı); klasörde sürüm/boyut/yükleyen/dönüştürme durumu; sürüm geçmişi
@@ -155,8 +157,8 @@ tarayıcıda açılır (ölçü gerekmez); Görüntüleyici rolü dosya yükleye
 | 1.5      | ✅              | `packages/viewer2d`: PDF görüntüleme (ölçü yok), `view-url` uç noktası                                                                                                              |
 | 1.6      | ✅              | Arama: ad (Türkçe/aksansız), tür, yükleyen, tarih; klasör yolları                                                                                                                   |
 | 1.7a     | ✅              | Yetki modeli (ADR 0010): şirketler, kurum rolleri, üye şirket/rol, klasör seviyeleri (`none…manage`), taşıma migration'ı, mevcut uç noktaların yeni seviyelere geçmesi, görünmezlik |
-| **1.7b** | ⏳ **sıradaki** | Klasör yetkileri paneli (kişi/rol/şirket/tüm üyeler; "devralındı" gösterimi), yetki raporu, yetki API'si; araç yetkisi çerçevesi (`ToolPermission`) ilk araçla                      |
-| 1.7c     | ⏳              | Dosya işlemleri: yeniden adlandır, taşı, kopyala, sil/geri yükle (çöp kutusu), önceki sürümü güncel yap, kilitleme, klasör yükleme                                                  |
+| 1.7b     | ✅              | Klasör yetkileri paneli (kişi/rol/şirket/tüm üyeler; "devralındı" gösterimi), yetki raporu (CSV), yetki API'si                                                                      |
+| **1.7c** | ⏳ **sıradaki** | Dosya işlemleri: yeniden adlandır, taşı, kopyala, sil/geri yükle (çöp kutusu), önceki sürümü güncel yap, kilitleme, klasör yükleme                                                  |
 | 1.8      | ⏳              | Faz sonu güvenlik/yetki gözden geçirmesi (ayrı oturum), pilot hazırlığı                                                                                                             |
 
 **1.2a ✅ (API) – yapılanlar:** ADR 0009'daki akış; 16 MiB'den başlayan dinamik parça
@@ -216,6 +218,16 @@ uç noktaları `{isAdmin, companyId, roleIds, rootLevel}` alır. Web: üyeler ek
 roller, yönetici anahtarı (iyimser), kök klasör seviyesi, şirket/rol ekleme; düğmeler `myLevel`
 ve `isAdmin`'e göre; yetkisiz kökte bilgilendirme. Bilerek ertelenenler: `ToolPermission`
 (ilk araçla, Faz 2 Issues), klasör yetkileri paneli (1.7b), kendi dosyasını düzenleme (1.7c).
+
+**1.7b ✅ yetki paneli ve raporu – yapılanlar:** `GET/PUT /folders/:id/permissions`,
+`DELETE /folders/:id/permissions/:principalType/:principalId` (klasörde `manage`), `GET
+/projects/:id/permission-report` (proje yöneticisi). Saf hesaplar `apps/api/src/permissions/panel.ts`
+(`panelRows`: hedef başına kendi/devralınan/etkin seviye ve kaynak klasör; `inheritedLevel`;
+`permissionMatrix`: ağaç sırası × üye). Devralınandan düşük seviye 400 `below_inherited`; hedef
+projede/kurumda yoksa 400 `invalid_principal`; yalnızca bu klasörün girdisi silinir. Web:
+klasör başlığında "Yetkiler" çekmecesi (`FolderPermissionsDrawer`), "Yetki raporu" sekmesi
+(`PermissionReportPage`, CSV: BOM + `;`). Kapsam dışı kalanlar: rol/şirket silme ve kurum yönetimi
+(Faz 4), araç yetkileri (ilk araçla).
 
 **Spike takipleri:**
 
@@ -644,3 +656,20 @@ requestChecksumCalculation: 'WHEN_REQUIRED' })` (`apps/api/src/infra/s3.ts`, ADR
     anahtarı kapatınca hata görünür ve anahtar yeniden açık olur.
 88. **Madde 80 kapandı:** arama artık `folderLevels` ile okunabilir klasörlere süzülüyor;
     entegrasyon testi ve mutasyon kontrolü var.
+
+### 5.16 Dilim 1.7b'de eklenenler
+
+89. **Mantine Select testte üçüncü kez `textbox` diye arandı** (madde 24, 81). Birim testinde de
+    `getByRole('combobox', { name })`. Kural CLAUDE.md'ye eklendi.
+90. **Mantine tüm Select'lerin seçeneklerini DOM'da gizli tutar;** `findAllByRole('option')` hiçbir
+    şey bulmadı, `{ hidden: true }` sayfadaki bütün kutuların seçeneklerini döndürdü. → seçenekler
+    açılan kutunun `aria-controls` listbox'ı içinde aranır: `within(document.getElementById(
+select.getAttribute('aria-controls')))` (`apps/web/src/pages/permissions.test.tsx`).
+91. **jsdom'da `ResizeObserver` ve `Element.scrollIntoView` yok;** Mantine Drawer/ScrollArea ve
+    Combobox bunları çağırıp "Unhandled Errors" verdi. → `apps/web/src/test-setup.ts`'e boş
+    polyfill'ler.
+92. **CSV'nin başındaki BOM kaynakta gerçek karakter olarak kaldı** ve ESLint
+    `no-irregular-whitespace` hatası verdi. → `const BOM = String.fromCharCode(0xfeff)`.
+93. **`apiFetch` ve e2e `api()` yöntem tipi `PUT` içermiyordu** (yeni yöntem eklenince iki yerde
+    tip genişletilir: `apps/web/src/api/client.ts`, `apps/web/e2e/helpers.ts`). Playwright TS'yi
+    tip denetimsiz çalıştırdığı için e2e geçse de `pnpm typecheck` yakaladı.
