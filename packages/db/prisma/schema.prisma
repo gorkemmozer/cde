@@ -11,10 +11,22 @@ datasource db {
   provider = "postgresql"
 }
 
-enum ProjectRole {
-  admin
-  editor
-  viewer
+/// Klasör yetki seviyeleri (sıralı; ADR 0010)
+enum FolderLevel {
+  none
+  view
+  download
+  upload
+  edit
+  manage
+}
+
+/// Yetkinin verildiği hedef türü
+enum PrincipalType {
+  member
+  role
+  company
+  all
 }
 
 enum DerivativeKind {
@@ -48,7 +60,6 @@ model User {
   lastSeenAt  DateTime @default(now()) @map("last_seen_at")
 
   memberships      ProjectMember[]
-  folderGrants     FolderGrant[]
   createdProjects  Project[]
   createdFolders   Folder[]
   createdDocuments Document[]
@@ -79,18 +90,62 @@ model Project {
   @@map("projects")
 }
 
-model ProjectMember {
-  projectId String      @map("project_id") @db.Uuid
-  userId    String      @map("user_id") @db.Uuid
-  role      ProjectRole
-  createdAt DateTime    @default(now()) @map("created_at")
+/// Kurum düzeyi şirket (ADR 0010). Üyenin projede tek şirketi olur.
+model Company {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  name       String
+  /// Arama ve teklik anahtarı (`searchKey`)
+  nameSearch String   @unique @map("name_search")
+  trade      String?
+  address    String?
+  createdAt  DateTime @default(now()) @map("created_at")
 
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  members ProjectMember[]
+
+  @@map("companies")
+}
+
+/// Kurum düzeyi rol (iş unvanı). Üyenin projede birden çok rolü olabilir.
+model Role {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  name       String
+  nameSearch String   @unique @map("name_search")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  members ProjectMemberRole[]
+
+  @@map("roles")
+}
+
+model ProjectMember {
+  projectId String   @map("project_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  /// Proje yöneticisi: her klasörde Yönet, üye ve yetki yönetir
+  isAdmin   Boolean  @default(false) @map("is_admin")
+  companyId String?  @map("company_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  project Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company Company?            @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  roles   ProjectMemberRole[]
 
   @@id([projectId, userId])
   @@index([userId])
   @@map("project_members")
+}
+
+model ProjectMemberRole {
+  projectId String @map("project_id") @db.Uuid
+  userId    String @map("user_id") @db.Uuid
+  roleId    String @map("role_id") @db.Uuid
+
+  member ProjectMember @relation(fields: [projectId, userId], references: [projectId, userId], onDelete: Cascade)
+  role   Role          @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, userId, roleId])
+  @@index([roleId])
+  @@map("project_member_roles")
 }
 
 /// Klasör ağacı. Her projenin tek bir kök klasörü vardır (parentId = null).
@@ -104,13 +159,13 @@ model Folder {
   createdAt   DateTime @default(now()) @map("created_at")
   createdById String   @map("created_by_id") @db.Uuid
 
-  project   Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  parent    Folder?       @relation("FolderTree", fields: [parentId], references: [id], onDelete: Cascade)
-  children  Folder[]      @relation("FolderTree")
-  createdBy User          @relation(fields: [createdById], references: [id])
-  grants    FolderGrant[]
-  documents Document[]
-  uploads   Upload[]
+  project     Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  parent      Folder?            @relation("FolderTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children    Folder[]           @relation("FolderTree")
+  createdBy   User               @relation(fields: [createdById], references: [id])
+  permissions FolderPermission[]
+  documents   Document[]
+  uploads     Upload[]
 
   /// Aynı klasörde aynı ad bir kez (kökün parentId'si null; kök tekliği uygulamada sağlanır)
   @@unique([parentId, name])
@@ -118,19 +173,22 @@ model Folder {
   @@map("folders")
 }
 
-/// Klasör (ve alt klasörleri) için kullanıcıya verilen ek rol; proje rolünü yalnızca yükseltir.
-model FolderGrant {
-  folderId  String      @map("folder_id") @db.Uuid
-  userId    String      @map("user_id") @db.Uuid
-  role      ProjectRole
-  createdAt DateTime    @default(now()) @map("created_at")
+/// Klasör (ve alt klasörleri) için bir hedefe verilen yetki; alt klasörde yalnızca yükseltilir.
+/// principalId: member → userId, role → roleId, company → companyId, all → 'all'.
+/// Hedef çok biçimli olduğu için FK yok; hedef silinince uygulama girdileri temizler.
+model FolderPermission {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  folderId      String        @map("folder_id") @db.Uuid
+  principalType PrincipalType @map("principal_type")
+  principalId   String        @map("principal_id")
+  level         FolderLevel
+  createdAt     DateTime      @default(now()) @map("created_at")
 
   folder Folder @relation(fields: [folderId], references: [id], onDelete: Cascade)
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@id([folderId, userId])
-  @@index([userId])
-  @@map("folder_grants")
+  @@unique([folderId, principalType, principalId])
+  @@index([principalType, principalId])
+  @@map("folder_permissions")
 }
 
 /// Klasördeki bir dosya. Aynı adla yükleme yeni Version oluşturur.
