@@ -3,6 +3,8 @@ import {
   createFolderSchema,
   folderContentsSchema,
   folderSchema,
+  folderTreeResultSchema,
+  folderTreeSchema,
   searchKey,
   sortByName,
   type Folder,
@@ -13,7 +15,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { getActor, requireFolderAccess } from '../access/access.js';
 import { audit } from '../access/audit.js';
-import type { PrismaClient } from '@cde/db';
+import { Prisma, type PrismaClient } from '@cde/db';
 import { documentInclude, toDocument } from '../files/mapping.js';
 import { nameTaken } from '../files/guard.js';
 import type { UserStore } from './me.js';
@@ -101,6 +103,77 @@ export function folderRoutes(db: PrismaClient, users: UserStore) {
           return f;
         });
         return reply.code(201).send(toFolder(folder, parent.level));
+      },
+    );
+
+    // Klasör yükleme (1.7d): yolları tek işlemde oluşturur; var olan klasör yeniden kullanılır.
+    // Silinmiş aynı adlı klasör varsa 409 (ADR 0011). Eşzamanlı istekte P2002 → baştan dene.
+    r.post(
+      '/folders/:folderId/tree',
+      {
+        schema: {
+          params: z.object({ folderId: z.uuid() }),
+          body: folderTreeSchema,
+          response: { 200: folderTreeResultSchema },
+        },
+      },
+      async (request) => {
+        const actor = await getActor(request, users);
+        const root = await requireFolderAccess(db, actor, request.params.folderId, 'folder.create');
+        // Tüm ön ekler, sığdan derine
+        const all = new Map<string, string[]>();
+        for (const path of request.body.paths)
+          for (let i = 1; i <= path.length; i++) {
+            const prefix = path.slice(0, i);
+            all.set(JSON.stringify(prefix), prefix);
+          }
+        const ordered = [...all.values()].sort((a, b) => a.length - b.length);
+
+        for (let attempt = 1; ; attempt++) {
+          try {
+            return await db.$transaction(async (tx) => {
+              const ids = new Map<string, string>([['[]', root.folder.id]]);
+              const result: { path: string[]; id: string; created: boolean }[] = [];
+              for (const path of ordered) {
+                const parentId = ids.get(JSON.stringify(path.slice(0, -1)));
+                const name = path.at(-1);
+                if (!parentId || !name) throw new Error('Klasör yolu çözülemedi');
+                const existing = await tx.folder.findUnique({
+                  where: { parentId_name: { parentId, name } },
+                });
+                if (existing?.deletedAt) throw nameTaken(name, true);
+                const folder =
+                  existing ??
+                  (await tx.folder.create({
+                    data: {
+                      projectId: root.folder.projectId,
+                      parentId,
+                      name,
+                      nameSearch: searchKey(name),
+                      createdById: actor.id,
+                    },
+                  }));
+                if (!existing) {
+                  await audit(tx, {
+                    projectId: folder.projectId,
+                    actorId: actor.id,
+                    action: 'folder.create',
+                    entityType: 'folder',
+                    entityId: folder.id,
+                    data: { name, parentId, via: 'folder-upload' },
+                  });
+                }
+                ids.set(JSON.stringify(path), folder.id);
+                result.push({ path, id: folder.id, created: !existing });
+              }
+              return { folders: result };
+            });
+          } catch (err) {
+            const race =
+              err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
+            if (!race || attempt >= 3) throw err;
+          }
+        }
       },
     );
   };

@@ -107,3 +107,16 @@ export const folderContentsSchema = z.object({
 export type FolderContents = z.infer<typeof folderContentsSchema>;
 
 export const apiErrorSchema = z.object({ error: z.string(), message: z.string() });
+
+/** Klasör yükleme (dilim 1.7d): hedefin altında oluşturulacak/yeniden kullanılacak klasör yolları */
+export const folderTreeSchema = z.object({
+  paths: z
+    .array(z.array(folderNameSchema).min(1).max(30))
+    .min(1)
+    .max(2000, 'Tek seferde en fazla 2000 klasör'),
+});
+export type FolderTreeInput = z.infer<typeof folderTreeSchema>;
+export const folderTreeResultSchema = z.object({
+  folders: z.array(z.object({ path: z.array(z.string()), id: z.uuid(), created: z.boolean() })),
+});
+export type FolderTreeResult = z.infer<typeof folderTreeResultSchema>;
