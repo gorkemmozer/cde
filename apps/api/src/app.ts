@@ -14,6 +14,8 @@ import { projectRoutes } from './routes/projects.js';
 import { searchRoutes } from './routes/search.js';
 import { directoryRoutes } from './routes/directory.js';
 import { folderPermissionRoutes } from './routes/folder-permissions.js';
+import { toolRoutes } from './routes/tools.js';
+import { notificationRoutes } from './routes/notifications.js';
 import { fileOperationRoutes } from './routes/file-operations.js';
 import { healthRoutes, type HealthCheck } from './routes/health.js';
 import { meRoutes, type UserStore } from './routes/me.js';
@@ -74,6 +76,8 @@ export function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
   app.register(directoryRoutes(deps.db, deps.users));
   app.register(folderRoutes(deps.db, deps.users));
   app.register(folderPermissionRoutes(deps.db, deps.users));
+  app.register(toolRoutes(deps.db, deps.users));
+  app.register(notificationRoutes(deps.db, deps.users));
   app.register(fileOperationRoutes(deps));
   app.register(uploadRoutes(deps));
   app.register(searchRoutes(deps.db, deps.users));

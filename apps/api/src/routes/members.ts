@@ -215,6 +215,9 @@ export function memberRoutes(db: PrismaClient, users: UserStore) {
           await tx.folderPermission.deleteMany({
             where: { principalType: 'member', principalId: userId, folder: { projectId } },
           });
+          await tx.toolPermission.deleteMany({
+            where: { projectId, principalType: 'member', principalId: userId },
+          });
           await audit(tx, {
             projectId,
             actorId: actor.id,

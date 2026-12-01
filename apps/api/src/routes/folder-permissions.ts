@@ -1,5 +1,4 @@
 import {
-  ALL_MEMBERS,
   atLeast,
   FOLDER_LEVEL_LABELS,
   folderPermissionsSchema,
@@ -7,7 +6,6 @@ import {
   principalTypeSchema,
   setFolderPermissionSchema,
   type FolderPermissions,
-  type PrincipalType,
 } from '@cde/shared';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
@@ -15,6 +13,7 @@ import { z } from 'zod';
 import type { Prisma, PrismaClient } from '@cde/db';
 import { getActor, requireFolderAccess, requireProjectAccess } from '../access/access.js';
 import { audit } from '../access/audit.js';
+import { assertPrincipal, displayName, principalNames } from '../access/principals.js';
 import { HttpError, notFound } from '../http/errors.js';
 import { inheritedLevel, panelRows, permissionMatrix } from '../permissions/panel.js';
 import type { UserStore } from './me.js';
@@ -26,8 +25,6 @@ const entrySelect = {
   principalId: true,
   level: true,
 } as const;
-const displayName = (u: { name: string | null; username: string }) => u.name ?? u.username;
-
 /** Klasörün yetki paneli: zincirdeki girdiler + hedef adları */
 async function loadPanel(
   db: Db,
@@ -38,41 +35,10 @@ async function loadPanel(
     where: { folderId: { in: path.map((f) => f.id) } },
     select: entrySelect,
   });
-  const ids = (t: PrincipalType) =>
-    entries.filter((e) => e.principalType === t).map((e) => e.principalId);
-  const [members, roles, companies] = await Promise.all([
-    db.projectMember.findMany({
-      where: { projectId, userId: { in: ids('member') } },
-      select: { user: { select: { id: true, name: true, username: true } } },
-    }),
-    db.role.findMany({ where: { id: { in: ids('role') } }, select: { id: true, name: true } }),
-    db.company.findMany({
-      where: { id: { in: ids('company') } },
-      select: { id: true, name: true },
-    }),
-  ]);
-  const names = new Map<string, string>([
-    [`all:${ALL_MEMBERS}`, 'Tüm üyeler'],
-    ...members.map((m) => [`member:${m.user.id}`, displayName(m.user)] as const),
-    ...roles.map((r) => [`role:${r.id}`, r.name] as const),
-    ...companies.map((c) => [`company:${c.id}`, c.name] as const),
-  ]);
+  const nameOf = await principalNames(db, projectId, entries);
   const folder = path.at(-1);
   if (!folder) throw notFound('Klasör');
-  return { folder, rows: panelRows(path, entries, (t, id) => names.get(`${t}:${id}`)) };
-}
-
-/** Hedef projede/kurumda var mı (kişi projenin üyesi olmalı) */
-async function assertPrincipal(db: Db, projectId: string, type: PrincipalType, id: string) {
-  const exists =
-    type === 'all' ||
-    (type === 'member' &&
-      !!(await db.projectMember.findUnique({
-        where: { projectId_userId: { projectId, userId: id } },
-      }))) ||
-    (type === 'role' && !!(await db.role.findUnique({ where: { id } }))) ||
-    (type === 'company' && !!(await db.company.findUnique({ where: { id } })));
-  if (!exists) throw new HttpError(400, 'invalid_principal', 'Yetki hedefi bulunamadı');
+  return { folder, rows: panelRows(path, entries, nameOf) };
 }
 
 const folderParams = z.object({ folderId: z.uuid() });

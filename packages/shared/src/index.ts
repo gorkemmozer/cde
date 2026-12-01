@@ -10,3 +10,4 @@ export * from './folder-permissions.js';
 export * from './document-actions.js';
 export * from './tools.js';
 export * from './records.js';
+export * from './notifications.js';
