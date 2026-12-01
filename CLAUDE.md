@@ -123,6 +123,14 @@ Bir iş kırmızıyken dal `main`'e birleştirilmez.
   `assertDocumentAction` (403 / kilit 423). Silme yumuşaktır (`deletedAt`); silinen klasörün altı
   `projectFolderLevels().hidden` ile görünmez. Kopya ve "güncel yap" S3 nesnesini paylaşır:
   bir nesne, onu gösteren sürüm varken silinmez
+- Araç yetkileri ADR 0013: `ToolPermission` (hedef kişi/rol/şirket/tüm üyeler, en yükseği;
+  **varsayılan yok**), kurallar `packages/shared/src/tools.ts` + `records.ts` (`canViewRecord`,
+  `canRecord`, `canAssignTo`), API'de `loadToolLevel`. Araç kayıtları ortak `records` tablosu +
+  aracın kendi tablosu; numara/bildirim `apps/api/src/records/service.ts` (`createRecord`,
+  `withRecordRetry`, `notifyRecord` aynı transaction'da, `queueEmails` commit sonrası)
+- Bildirim e-postası worker'da (`email` kuyruğu, `processEmail` idempotent); `SMTP_HOST` boşsa
+  kapalı. Geliştirmede Mailpit: SMTP `localhost:1025`, gelen kutusu http://localhost:8025
+- Mantine `Popover` içeriği jsdom'da rol sorgularında gizli sayılır: testte `getByLabelText`/`getByText`
 - Mantine `Badge` metni büyük harfe çevirir; sürüm (`v2`) gibi değerlerde `tt="none"`
 - Yetkiye bağlı arayüz öğeleri `canFolder(folder.myLevel, action)` / `canProject(project, action)`
   ile gösterilir (`Yeni klasör`, `İndir`, `Üye ekle` …);
@@ -145,6 +153,7 @@ Bir iş kırmızıyken dal `main`'e birleştirilmez.
 | Keycloak (realm `cde`, konsol admin/admin) | http://localhost:8180                         |
 | S3 (SeaweedFS)                             | http://localhost:8333                         |
 | PostgreSQL / Redis                         | localhost:5432 / localhost:6379               |
+| Mailpit (sahte SMTP / gelen kutusu)        | localhost:1025 / http://localhost:8025        |
 
 Test kullanıcıları: `admin` (proje açabilir: realm rolü `project-creator`), `editor`, `viewer` —
 parola `Test1234!` (yalnızca geliştirme). Realm dosyası değişince
