@@ -92,7 +92,9 @@ export const documentSchema = z.object({
   folderId: z.uuid(),
   name: z.string(),
   createdById: z.uuid(),
-  lock: z.object({ by: z.object({ id: z.uuid(), name: z.string() }), at: z.iso.datetime() }).nullable(),
+  lock: z
+    .object({ by: z.object({ id: z.uuid(), name: z.string() }), at: z.iso.datetime() })
+    .nullable(),
   versionCount: z.number().int(),
   latestVersion: versionSchema,
 });

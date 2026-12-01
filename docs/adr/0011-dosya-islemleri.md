@@ -8,16 +8,16 @@
 
 ### Yetkiler (ADR 0010 seviyeleriyle)
 
-| İşlem                                  | Gereken                                                                          |
-| -------------------------------------- | -------------------------------------------------------------------------------- |
-| Dosyayı yeniden adlandır / sil / geri yükle | Klasörde `edit`, ya da `upload` + dosyayı kendisi oluşturmuş                 |
-| Dosyayı taşı                           | Kaynakta `edit`, hedefte `upload`                                                |
-| Dosyayı kopyala                        | Kaynakta `download`, hedefte `upload`                                            |
-| Kilitle                                | `edit`                                                                           |
-| Kilidi aç                              | Kilitleyen kişi veya klasörde `manage`                                           |
-| Önceki sürümü güncel yap               | `edit`                                                                           |
-| Klasörü yeniden adlandır / sil / geri yükle | Klasörün kendisinde `manage` (kök klasör hariç)                              |
-| Klasörü taşı                           | Klasörde `manage`, hedefte `upload`; kendi altına taşınamaz                      |
+| İşlem                                       | Gereken                                                      |
+| ------------------------------------------- | ------------------------------------------------------------ |
+| Dosyayı yeniden adlandır / sil / geri yükle | Klasörde `edit`, ya da `upload` + dosyayı kendisi oluşturmuş |
+| Dosyayı taşı                                | Kaynakta `edit`, hedefte `upload`                            |
+| Dosyayı kopyala                             | Kaynakta `download`, hedefte `upload`                        |
+| Kilitle                                     | `edit`                                                       |
+| Kilidi aç                                   | Kilitleyen kişi veya klasörde `manage`                       |
+| Önceki sürümü güncel yap                    | `edit`                                                       |
+| Klasörü yeniden adlandır / sil / geri yükle | Klasörün kendisinde `manage` (kök klasör hariç)              |
+| Klasörü taşı                                | Klasörde `manage`, hedefte `upload`; kendi altına taşınamaz  |
 
 Kilitli dosyada kilitleyen dışındakiler yeni sürüm yükleyemez, yeniden adlandıramaz, taşıyamaz,
 silemez, sürüm geri alamaz (423 `locked`). Kurallar `packages/shared/src/document-actions.ts`.

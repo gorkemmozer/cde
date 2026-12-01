@@ -94,6 +94,10 @@ birim testleri, build) ve `integration` (docker compose, `infra:smoke`, `db:depl
   DOM'da gizli durur, açılan kutunun `aria-controls` listbox'ı içinde aranır
 - Klasör yetkileri: `GET/PUT/DELETE /folders/:id/permissions` (klasörde `manage`); alt klasörde
   devralınandan düşük seviye verilemez; saf hesaplar `apps/api/src/permissions/panel.ts`
+- Dosya işlemleri ADR 0011: kural `decideDocumentAction` (`packages/shared`), API'de
+  `assertDocumentAction` (403 / kilit 423). Silme yumuşaktır (`deletedAt`); silinen klasörün altı
+  `projectFolderLevels().hidden` ile görünmez. Kopya ve "güncel yap" S3 nesnesini paylaşır:
+  bir nesne, onu gösteren sürüm varken silinmez
 - Mantine `Badge` metni büyük harfe çevirir; sürüm (`v2`) gibi değerlerde `tt="none"`
 - Yetkiye bağlı arayüz öğeleri `canFolder(folder.myLevel, action)` / `canProject(project, action)`
   ile gösterilir (`Yeni klasör`, `İndir`, `Üye ekle` …);

@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                                                        |
-| ------------------ | ------------------------------------------------------------------------------------------------------ |
-| Son güncelleme     | 2026-12-01                                                                                             |
-| Faz                | **Faz 1** (Files + PDF/IFC görüntüleme ve ölçü)                                                        |
-| Tamamlanan         | Faz 0 (0.1–0.5), Faz 1 spike'ları, 1.1a, 1.1b, 1.2a, 1.2b, 1.3, 1.4, 1.5, 1.6, 1.7a, 1.7b              |
-| **Sıradaki dilim** | **1.7c** Dosya işlemleri (yeniden adlandır, taşı, kopyala, sil/geri yükle, kilitle, sürümü güncel yap) |
-| `main`             | CI yeşil; birim 99, entegrasyon 66, e2e 35 test                                                        |
+|                    |                                                                                                 |
+| ------------------ | ----------------------------------------------------------------------------------------------- |
+| Son güncelleme     | 2026-12-01                                                                                      |
+| Faz                | **Faz 1** (Files + PDF/IFC görüntüleme ve ölçü)                                                 |
+| Tamamlanan         | Faz 0 (0.1–0.5), Faz 1 spike'ları, 1.1a, 1.1b, 1.2a, 1.2b, 1.3, 1.4, 1.5, 1.6, 1.7a, 1.7b, 1.7c |
+| **Sıradaki dilim** | **1.7d** Klasör yükleme (klasör ağacıyla, sürükle-bırak dahil)                                  |
+| `main`             | CI yeşil; birim 106, entegrasyon 80, e2e 41 test                                                |
 
 ### Şu an çalışan özellikler
 
@@ -40,6 +40,10 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 - **Klasör yetkileri paneli** ("Yetkiler", Yönet seviyesinde): kişi/rol/şirket/tüm üyeler için seviye
   verme, değiştirme, kaldırma; üstten gelen yetki "Devralındı: <klasör>" olarak görünür, altı
   seçilemez. **Yetki raporu** sekmesi (proje yöneticisi): klasör × üye etkin seviye tablosu, CSV
+- **Dosya işlemleri** (satır menüsü "⋯"): yeniden adlandır, taşı, kopyala (klasör seçiciyle), kilitle /
+  kilidi aç (🔒 simgesi), sil; her klasörde **Silinenler** çekmecesi ve geri yükleme; sürüm
+  geçmişinde **Güncel yap** ("v1 sürümünden"). Klasörler için yeniden adlandır, taşı, sil, geri yükle
+  (Yönet). Yetkiler ADR 0011 tablosuna göre (Oluştur + Yükle kendi dosyasını adlandırır/siler)
 - **Dosya yükleme:** "Dosya yükle" düğmesi ve sürükle-bırak; dosya başına ilerleme, iptal, parça
   başına 3 deneme; S3 presigned multipart (20 GB'a kadar, 2,1 GB denendi); aynı ad = yeni sürüm
   ("yeni sürüm" uyarısı); klasörde sürüm/boyut/yükleyen/dönüştürme durumu; sürüm geçmişi
@@ -158,7 +162,8 @@ tarayıcıda açılır (ölçü gerekmez); Görüntüleyici rolü dosya yükleye
 | 1.6      | ✅              | Arama: ad (Türkçe/aksansız), tür, yükleyen, tarih; klasör yolları                                                                                                                   |
 | 1.7a     | ✅              | Yetki modeli (ADR 0010): şirketler, kurum rolleri, üye şirket/rol, klasör seviyeleri (`none…manage`), taşıma migration'ı, mevcut uç noktaların yeni seviyelere geçmesi, görünmezlik |
 | 1.7b     | ✅              | Klasör yetkileri paneli (kişi/rol/şirket/tüm üyeler; "devralındı" gösterimi), yetki raporu (CSV), yetki API'si                                                                      |
-| **1.7c** | ⏳ **sıradaki** | Dosya işlemleri: yeniden adlandır, taşı, kopyala, sil/geri yükle (çöp kutusu), önceki sürümü güncel yap, kilitleme, klasör yükleme                                                  |
+| 1.7c     | ✅              | Dosya işlemleri (ADR 0011): yeniden adlandır, taşı, kopyala, sil/geri yükle (Silinenler), önceki sürümü güncel yap, kilitleme; klasör adlandır/taşı/sil/geri yükle                  |
+| **1.7d** | ⏳ **sıradaki** | Klasör yükleme: seçilen/sürüklenen klasör ağacı hedefte oluşturulur, dosyalar yerlerine yüklenir                                                                                    |
 | 1.8      | ⏳              | Faz sonu güvenlik/yetki gözden geçirmesi (ayrı oturum), pilot hazırlığı                                                                                                             |
 
 **1.2a ✅ (API) – yapılanlar:** ADR 0009'daki akış; 16 MiB'den başlayan dinamik parça
@@ -228,6 +233,19 @@ projede/kurumda yoksa 400 `invalid_principal`; yalnızca bu klasörün girdisi s
 klasör başlığında "Yetkiler" çekmecesi (`FolderPermissionsDrawer`), "Yetki raporu" sekmesi
 (`PermissionReportPage`, CSV: BOM + `;`). Kapsam dışı kalanlar: rol/şirket silme ve kurum yönetimi
 (Faz 4), araç yetkileri (ilk araçla).
+
+**1.7c ✅ dosya işlemleri – yapılanlar (ADR 0011):** kural `decideDocumentAction`
+(`packages/shared/src/document-actions.ts`: seviye + sahiplik + kilit → `ok/forbidden/locked`),
+API'de `assertDocumentAction` (403/423, `apps/api/src/files/guard.ts`). Uç noktalar
+(`apps/api/src/routes/file-operations.ts`): `PATCH /documents/:id`, `POST …/move`, `…/copy`,
+`DELETE /documents/:id`, `POST …/restore`, `PUT …/lock`, `POST /versions/:id/make-current`,
+`PATCH/DELETE /folders/:id`, `POST /folders/:id/move`, `…/restore`, `GET /folders/:id/trash`.
+Silme yumuşak; silinen klasörün altı `projectFolderLevels().hidden` ile görünmez (liste, arama,
+bağlantı). Kopya ve "güncel yap" S3 nesnesini paylaşır (`versions.storage_key` tekil değil),
+hazır türevler aynı anahtarla taşınır, diğerleri kuyruklanır. Aynı adla yükleme silinmiş dosyayı
+geri getirir; kilitli dosyaya yükleme başlarken 423. Web: `FileActions.tsx` (menüler, ad
+penceresi, klasör seçici, Silinenler), `VersionsDrawer` "Güncel yap". Klasör yükleme 1.7d'ye
+ayrıldı; kalıcı silme ve çoklu seçim sonra.
 
 **Spike takipleri:**
 
@@ -673,3 +691,25 @@ select.getAttribute('aria-controls')))` (`apps/web/src/pages/permissions.test.ts
 93. **`apiFetch` ve e2e `api()` yöntem tipi `PUT` içermiyordu** (yeni yöntem eklenince iki yerde
     tip genişletilir: `apps/web/src/api/client.ts`, `apps/web/e2e/helpers.ts`). Playwright TS'yi
     tip denetimsiz çalıştırdığı için e2e geçse de `pnpm typecheck` yakaladı.
+
+### 5.17 Dilim 1.7c'de eklenenler
+
+94. **Docker açılmadı: "process with PID 173 is still running".** Eski oturumdan kalan
+    `/var/run/docker.pid` başka (artık olmayan) bir süreci gösteriyordu. → `ps -p <pid>` ile süreç
+    yoksa `rm /var/run/docker.pid`, sonra `dockerd` yeniden başlatılır.
+95. **Prettier'ın biçimlediği test dosyasında Python değiştirmesi yine eşleşmedi** (madde 40, 75
+    tekrarı; bu kez `assert` sayesinde sessiz kalmadı). Biçimlenmiş dosyalarda Edit aracı kullanılır.
+96. **Mutasyon kontrolünde üç kural yakalanmadı:** (a) Düzenle'nin başkasının kilidini açması —
+    testte kilidi açmayı deneyen kişi zaten Oluştur + Yükle'ydi; (b) yükleme _başlangıcındaki_ kilit
+    denetimi — tamamlama da reddettiği için sonuç aynıydı; (c) kopyalamada kaynakta İndir şartı —
+    hedefte Yükle şartı önce düşüyordu. → her kural için yalnızca o kuralın ayırdığı bir durum
+    eklendi (Düzenle başkasının kilidini açamaz; başlangıç doğrudan 423 döner; kaynakta Görüntüle +
+    hedefte Yükle olan kopyalayamaz). Ders: bir kuralı sınayan test, diğer kuralların zaten
+    reddettiği bir kişiyle yazılmamalı.
+97. **Mantine `Menu` öğeleri testte bulunamadı / önceki menünün öğeleri karıştı:** kapanan menü
+    geçiş süresince DOM'da kalıyor. → menü düğmesinin `aria-controls` öğesi `waitFor` ile beklenip
+    öğeler onun içinde `{ hidden: true }` ile aranır (`apps/web/src/pages/permissions.test.tsx`).
+98. **`react-hooks/rules-of-hooks`: `useMutation`'ı saran `op` adlı yardımcı reddedildi.** →
+    adı `useOp` (hook adı kuralı); çağrı sırası sabit olduğu için kurala uygundur.
+99. **`exactOptionalPropertyTypes` + Mantine `Menu.Item color={… ? 'red' : undefined}`** tip hatası.
+    → koşullu yayma: `{...(cond && { color: 'red' })}`.
