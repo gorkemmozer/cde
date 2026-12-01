@@ -10,6 +10,10 @@ let project: { id: string; rootFolderId: string };
 let page: Page;
 
 /** Tuval üzerinde bir elemana isabet eden ekran noktası bulur (testte hedef seçmek için). */
+/** Üretim derlemesinde (E2E_EXTERNAL) `window.__cdeViewer` kancası yoktur; ona dayanan testler atlanır */
+const needsDevHook = () =>
+  test.skip(!!process.env.E2E_EXTERNAL, 'görüntüleyici kancası yalnızca geliştirme derlemesinde');
+
 async function findHitPixel(p: Page, region: { x0: number; x1: number }) {
   return p.evaluate(async ({ x0, x1 }) => {
     const v = (
@@ -67,6 +71,7 @@ test('kategori gizlenir ve tekrar gösterilir', async () => {
 });
 
 test('tıklanan elemanın özellikleri gösterilir', async () => {
+  needsDevHook();
   const hit = await findHitPixel(page, { x0: 0.2, x1: 0.8 });
   if (!hit) throw new Error('modelde isabet eden nokta bulunamadı');
   await page.mouse.click(hit.x, hit.y);
@@ -76,6 +81,7 @@ test('tıklanan elemanın özellikleri gösterilir', async () => {
 });
 
 test('mesafe ölçüsü alınır', async () => {
+  needsDevHook();
   await page.getByText('Mesafe', { exact: true }).click();
   const a = await findHitPixel(page, { x0: 0.15, x1: 0.45 });
   const b = await findHitPixel(page, { x0: 0.55, x1: 0.85 });

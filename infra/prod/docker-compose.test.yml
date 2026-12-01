@@ -1,0 +1,11 @@
+# Yalnızca test/CI (dilim 1.8b): üretim yığınına sahte SMTP (Mailpit) ekler.
+#   docker compose -f docker-compose.prod.yml -f infra/prod/docker-compose.test.yml --env-file … up
+# Ortam dosyasında SMTP_HOST=mailpit, SMTP_PORT=1025, SMTP_STARTTLS=false, CADDY_LOCAL_CERTS=local_certs.
+services:
+  mailpit:
+    image: axllent/mailpit:v1.33.1
+    restart: unless-stopped
+  keycloak:
+    depends_on:
+      mailpit:
+        condition: service_started

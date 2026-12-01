@@ -12,10 +12,16 @@ const app = buildApp(
     auth: {
       issuer: config.OIDC_ISSUER,
       audience: config.OIDC_AUDIENCE,
-      getKey: createRemoteJWKSet(new URL(`${config.OIDC_ISSUER}/protocol/openid-connect/certs`)),
+      getKey: createRemoteJWKSet(
+        new URL(config.OIDC_JWKS_URL ?? `${config.OIDC_ISSUER}/protocol/openid-connect/certs`),
+      ),
     },
+    rateLimitPerMinute: config.RATE_LIMIT_PER_MINUTE,
   },
-  { logger: { level: config.NODE_ENV === 'production' ? 'info' : 'debug' } },
+  {
+    logger: { level: config.NODE_ENV === 'production' ? 'info' : 'debug' },
+    trustProxy: config.TRUST_PROXY,
+  },
 );
 
 app.addHook('onClose', infra.close);

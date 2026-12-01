@@ -11,3 +11,4 @@ test-results/
 
 # Büyük örnek dosyalar git'e girmez (bkz. samples/README.md)
 samples/large/
+.caddy-test-root.crt

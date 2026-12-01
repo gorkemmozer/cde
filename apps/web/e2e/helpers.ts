@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
-export const PASSWORD = 'Test1234!';
+// Üretim yığınına karşı (E2E_EXTERNAL) parola politikası daha uzun parola ister
+export const PASSWORD = process.env.E2E_PASSWORD ?? 'Test1234!';
 
 /** Keycloak giriş formunda olunduğunu doğrular. */
 export async function expectKeycloakLogin(page: Page) {

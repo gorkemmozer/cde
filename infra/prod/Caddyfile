@@ -1,0 +1,71 @@
+# Üretim (dilim 1.8b). Üç ad: uygulama (web + /api), kimlik (Keycloak), dosya (S3).
+# S3 ayrı adda olmak zorunda: imzalı URL yolu da imzalar, yol önekiyle vekillenemez; ayrı origin
+# ayrıca yüklenen içeriği uygulamadan yalıtır. Sertifika: Let's Encrypt (ACME_EMAIL).
+# CADDY_LOCAL_CERTS=local_certs → iç CA (yalnızca test/CI; tarayıcı güvenmez).
+{
+	email {$ACME_EMAIL}
+	{$CADDY_LOCAL_CERTS}
+	servers {
+		# Gerçek istemci IP'si: hız sınırı ve audit için API'ye X-Forwarded-For ile geçer
+		trusted_proxies static private_ranges
+	}
+}
+
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+}
+
+{$APP_HOST} {
+	import security_headers
+	encode zstd gzip
+	header {
+		X-Frame-Options DENY
+		# Mantine satır içi stil kullanır; wasm (web-ifc/pdf.js) ve worker'lar kendi origin'den
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://{$AUTH_HOST} https://{$FILES_HOST}; frame-src https://{$AUTH_HOST}; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://{$AUTH_HOST}; object-src 'none'"
+	}
+
+	# Çalışma anı yapılandırması (apps/web/src/config.ts)
+	handle /config.js {
+		header Content-Type "text/javascript; charset=utf-8"
+		header Cache-Control no-store
+		respond `globalThis.__CDE_CONFIG__ = {"oidcAuthority":"https://{$AUTH_HOST}/realms/cde","oidcClientId":"cde-web","apiBaseUrl":"/api"};` 200
+	}
+
+	handle_path /api/* {
+		reverse_proxy api:3000
+	}
+
+	handle {
+		root * /srv/web
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+{$AUTH_HOST} {
+	import security_headers
+	# Yönetim konsolu yalnızca izinli ağlardan (ADMIN_ALLOW_CIDRS, boşlukla ayrılmış)
+	@admin {
+		path /admin /admin/*
+		not remote_ip {$ADMIN_ALLOW_CIDRS}
+	}
+	respond @admin "Yetkisiz" 403
+	reverse_proxy keycloak:8080
+}
+
+{$FILES_HOST} {
+	import security_headers
+	# Yüklenen içerik hiçbir koşulda bu origin'de betik çalıştıramaz (stored XSS'e ek savunma)
+	header Content-Security-Policy "default-src 'none'; sandbox"
+	reverse_proxy seaweedfs:8333 {
+		flush_interval -1
+	}
+}

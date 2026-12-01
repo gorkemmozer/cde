@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+**/.turbo
+**/coverage
+**/test-results
+**/playwright-report
+**/*.tsbuildinfo
+packages/db/src/generated
+.git
+.env
+.env.*
+samples
+spikes
+docs

@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { errors, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import { z } from 'zod';
+import { HttpError } from '../http/errors.js';
 
 /** Doğrulanmış access token'dan çıkarılan kullanıcı kimliği. */
 export interface AuthUser {
@@ -39,11 +40,12 @@ const claimsSchema = z.object({
   realm_access: z.object({ roles: z.array(z.string()) }).optional(),
 });
 
-function unauthorized(reply: FastifyReply, description: string) {
-  return reply
-    .code(401)
-    .header('www-authenticate', `Bearer error="invalid_token", error_description="${description}"`)
-    .send({ error: 'unauthorized', message: description });
+function unauthorized(reply: FastifyReply, description: string): HttpError {
+  reply.header(
+    'www-authenticate',
+    `Bearer error="invalid_token", error_description="${description}"`,
+  );
+  return new HttpError(401, 'unauthorized', description);
 }
 
 /**
@@ -53,12 +55,14 @@ function unauthorized(reply: FastifyReply, description: string) {
 export function registerAuth(app: FastifyInstance, opts: AuthOptions) {
   app.decorateRequest('user', null);
 
-  app.addHook('onRequest', async (request, reply) => {
-    if (request.routeOptions.config.public === true) return;
+  // `preParsing`: gövde okunmadan önce, ama rota düzeyindeki hız sınırından (onRequest) sonra
+  // çalışır; böylece geçersiz token'lı istekler de sınıra sayılır (dilim 1.8b)
+  app.addHook('preParsing', async (request, reply, payload) => {
+    if (request.routeOptions.config.public === true) return payload;
 
     const header = request.headers.authorization;
     const match = header?.match(/^Bearer ([A-Za-z0-9._~+/=-]+)$/);
-    if (!match?.[1]) return unauthorized(reply, 'missing bearer token');
+    if (!match?.[1]) throw unauthorized(reply, 'missing bearer token');
 
     try {
       const { payload } = await jwtVerify(match[1], opts.getKey, {
@@ -79,10 +83,11 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions) {
     } catch (err) {
       if (err instanceof errors.JOSEError || err instanceof z.ZodError) {
         request.log.info({ code: (err as errors.JOSEError).code }, 'token rejected');
-        return unauthorized(reply, 'invalid token');
+        throw unauthorized(reply, 'invalid token');
       }
       throw err;
     }
+    return payload;
   });
 }
 

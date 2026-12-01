@@ -1,0 +1,216 @@
+# Pilot / üretim yığını (dilim 1.8b, kurulum: docs/pilot-kurulum.md).
+#   scripts/prod-init.sh                      # .env.prod: adresler + rastgele sırlar
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build --wait
+# Dışarıya yalnızca Caddy açılır (80/443). Diğer servisler yalnızca iç ağda; port yayımlanmaz.
+name: cde-prod
+
+x-app-env: &app-env
+  NODE_ENV: production
+  DATABASE_URL: postgresql://cde:${POSTGRES_PASSWORD:?}@postgres:5432/cde
+  REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379
+  S3_ENDPOINT: http://seaweedfs:8333
+  S3_PUBLIC_ENDPOINT: https://${FILES_HOST:?}
+  S3_REGION: us-east-1
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:?}
+  S3_BUCKET_FILES: cde-files
+  S3_BUCKET_DERIVATIVES: cde-derivatives
+
+services:
+  postgres:
+    image: postgres:16.16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cde
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: cde
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/prod/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U cde -d cde']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7.4.12-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes', '--requirepass', '${REDIS_PASSWORD:?}']
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.56
+    restart: unless-stopped
+    command: ['server', '-dir=/data', '-s3', '-s3.port=8333', '-volume.max=0']
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?}
+    volumes:
+      - seaweedfs-data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:8333/healthz']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  s3-init:
+    image: amazon/aws-cli:2.42.7
+    depends_on:
+      seaweedfs:
+        condition: service_healthy
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?}
+      AWS_DEFAULT_REGION: us-east-1
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_BUCKETS: cde-files cde-derivatives
+      APP_HOST: ${APP_HOST:?}
+    volumes:
+      - ./infra/prod/s3-init.sh:/s3-init.sh:ro
+    entrypoint: ['/bin/sh', '/s3-init.sh']
+    restart: 'no'
+
+  keycloak:
+    image: keycloak/keycloak:26.8.2
+    restart: unless-stopped
+    command: ['start', '--import-realm']
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?}
+      KC_HOSTNAME: https://${AUTH_HOST:?}
+      # TLS Caddy'de biter; Keycloak iç ağda HTTP, vekil başlıklarına güvenir
+      KC_HTTP_ENABLED: 'true'
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: 'true'
+      # Realm dosyasındaki ${...} yer tutucuları (adres, SMTP)
+      APP_HOST: ${APP_HOST:?}
+      SMTP_HOST: ${SMTP_HOST:?}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_FROM: ${SMTP_FROM:?}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      SMTP_SSL: ${SMTP_SSL:-false}
+    volumes:
+      - ./infra/prod/keycloak:/opt/keycloak/data/import:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # /health/ready realm içe aktarma ("Bootstrap in progress", 503) bitmeden UP der; realm'in
+      # kendisi yanıt verene kadar beklenir (API anahtarları, Caddy trafiği buna bağlı)
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8080 &&
+          printf 'GET /realms/cde/.well-known/openid-configuration HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"issuer"' <&3
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  migrate:
+    build: { context: ., target: migrate }
+    image: cde-migrate:${CDE_VERSION:-latest}
+    environment:
+      DATABASE_URL: postgresql://cde:${POSTGRES_PASSWORD:?}@postgres:5432/cde
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+
+  api:
+    build: { context: ., target: api }
+    image: cde-api:${CDE_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      API_HOST: 0.0.0.0
+      API_PORT: '3000'
+      OIDC_ISSUER: https://${AUTH_HOST:?}/realms/cde
+      # Anahtarlar iç adresten (genel adrese konteynerden NAT arkasında ulaşılamayabilir)
+      OIDC_JWKS_URL: http://keycloak:8080/realms/cde/protocol/openid-connect/certs
+      OIDC_AUDIENCE: cde-api
+      TRUST_PROXY: 'true'
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-1200}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      s3-init:
+        condition: service_completed_successfully
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  worker:
+    build: { context: ., target: worker }
+    image: cde-worker:${CDE_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-1}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      s3-init:
+        condition: service_completed_successfully
+
+  caddy:
+    build: { context: ., target: web }
+    image: cde-web:${CDE_VERSION:-latest}
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      APP_HOST: ${APP_HOST:?}
+      AUTH_HOST: ${AUTH_HOST:?}
+      FILES_HOST: ${FILES_HOST:?}
+      ACME_EMAIL: ${ACME_EMAIL:?}
+      ADMIN_ALLOW_CIDRS: ${ADMIN_ALLOW_CIDRS:-private_ranges}
+      CADDY_LOCAL_CERTS: ${CADDY_LOCAL_CERTS:-}
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  redis-data:
+  seaweedfs-data:
+  caddy-data:
+  caddy-config:

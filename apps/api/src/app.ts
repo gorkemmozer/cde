@@ -1,8 +1,9 @@
-import Fastify, { type FastifyServerOptions } from 'fastify';
+import rateLimit from '@fastify/rate-limit';
+import Fastify, { type FastifyRequest, type FastifyServerOptions } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { registerAuth, type AuthOptions } from './auth/auth.js';
 import type { PrismaClient } from '@cde/db';
-import { registerErrorHandler } from './http/errors.js';
+import { HttpError, registerErrorHandler } from './http/errors.js';
 import type { JobQueue } from './infra/jobs.js';
 import type { FileStorage } from './infra/storage.js';
 import { documentRoutes } from './routes/documents.js';
@@ -28,6 +29,26 @@ export interface AppDeps {
   /** Dönüştürülmüş çıktılar (cde-derivatives) */
   derivatives: FileStorage;
   jobs: JobQueue;
+  /** Dakikada kişi/IP başına en fazla istek (varsayılan 1200) */
+  rateLimitPerMinute?: number;
+}
+
+/**
+ * Hız sınırı anahtarı: token'daki kişi (imza burada doğrulanmaz; yalnızca kova seçimi için —
+ * sahte token zaten 401 alır), token yoksa istemci IP'si. Aynı NAT arkasındaki dış firma
+ * kullanıcıları birbirinin sınırını tüketmez.
+ */
+export function rateLimitKey(request: FastifyRequest): string {
+  const token = request.headers.authorization?.match(/^Bearer [^.]+\.([^.]+)\./)?.[1];
+  if (token) {
+    try {
+      const sub = (JSON.parse(Buffer.from(token, 'base64url').toString()) as { sub?: unknown }).sub;
+      if (typeof sub === 'string' && sub) return `sub:${sub}`;
+    } catch {
+      // bozuk token: IP'ye düşülür
+    }
+  }
+  return `ip:${request.ip}`;
 }
 
 export function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
@@ -36,6 +57,15 @@ export function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
   app.setSerializerCompiler(serializerCompiler);
 
   registerErrorHandler(app);
+  // Hız sınırı (rota düzeyi onRequest) kimlik doğrulamadan (preParsing) önce çalışır: geçersiz
+  // token'larla yapılan istekler de sayılır
+  app.register(rateLimit, {
+    max: deps.rateLimitPerMinute ?? 1200,
+    timeWindow: 60_000,
+    keyGenerator: rateLimitKey,
+    errorResponseBuilder: () =>
+      new HttpError(429, 'rate_limited', 'Çok fazla istek; biraz sonra tekrar deneyin'),
+  });
   registerAuth(app, deps.auth);
   app.register(healthRoutes(deps.healthChecks, API_VERSION));
   app.register(meRoutes(deps.users));

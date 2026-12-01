@@ -29,18 +29,30 @@ Tamamen yerel sunucuda çalışır; dış bulut servisine bağımlılık eklenme
 - `pnpm format` – Prettier
 - `pnpm infra:up` / `infra:down` / `infra:reset` (volume'ları siler) – altyapı
 - `pnpm infra:smoke` – altyapı yapılandırma testi
+- Pilot/üretim (ADR 0012, `docs/pilot-kurulum.md`): `docker-compose.prod.yml` + `.env.prod`
+  (`scripts/prod-init.sh`); test için `scripts/prod-test-up.sh` (iç CA, Mailpit, test kullanıcıları),
+  `scripts/prod-smoke.mjs`; e2e prod yığınına karşı `E2E_EXTERNAL=1 E2E_BASE_URL=https://cde.ornek.test
+E2E_IGNORE_HTTPS_ERRORS=1 E2E_PASSWORD=…`; yedek `scripts/backup.sh` / `restore.sh`
 
 ## CI
 
 `.github/workflows/ci.yml` her push ve PR'da iki iş çalıştırır: `checks` (format, lint, typecheck,
 birim testleri, build) ve `integration` (docker compose, `infra:smoke`, `db:deploy`, `db:check`,
-`test:int`, `e2e`). Bir iş kırmızıyken dal `main`'e birleştirilmez.
+`test:int`, `e2e`) ve `production` (üretim imajları, prod compose, duman testi, prod'a karşı e2e).
+Bir iş kırmızıyken dal `main`'e birleştirilmez.
 
 ## Kurallar
 
 - Her API uç noktası Zod şeması + yetki kontrolü + test ile gelir
 - API rotaları varsayılan olarak kimlik doğrulamalıdır; yalnızca gerçekten herkese açık rota
-  `config: { public: true }` alır (bkz. docs/adr/0005)
+  `config: { public: true }` alır (bkz. docs/adr/0005). Kimlik doğrulama `preParsing` kancasında:
+  rota düzeyindeki hız sınırı (`@fastify/rate-limit`, kişi/IP başına) ondan önce çalışır
+- Üretimde `loadConfig` geliştirme sırlarını, parolasız Redis'i ve `http` issuer/S3 adresini
+  reddeder; yeni bir sır/adres eklenirse `productionProblems`'e de eklenir
+- Web yapılandırması çalışma anında `/config.js` (`window.__CDE_CONFIG__`, üretimde Caddy üretir);
+  yeni bir web ayarı `apps/web/src/config.ts` + `infra/prod/Caddyfile`'a eklenir, `VITE_*`'ye değil
+- Yalnızca geliştirmede olan kancalara (`window.__cdeViewer`) dayanan e2e testi
+  `E2E_EXTERNAL`'da atlanır
 - API dış bağımlılıkları `buildApp(deps)` ile enjekte edilir; birim testleri `src/test/helpers.ts`
   ile (yerel JWKS, sahte depolar), DB'ye dokunan davranış `*.int.test.ts` ile test edilir
 - Web'de API çağrıları `apiFetch` + `packages/shared` şemasıyla doğrulanır; TanStack Query
@@ -135,7 +147,9 @@ birim testleri, build) ve `integration` (docker compose, `infra:smoke`, `db:depl
 | PostgreSQL / Redis                         | localhost:5432 / localhost:6379               |
 
 Test kullanıcıları: `admin` (proje açabilir: realm rolü `project-creator`), `editor`, `viewer` —
-parola `Test1234!` (yalnızca geliştirme). Realm dosyası değişince `pnpm infra:reset` gerekir.
+parola `Test1234!` (yalnızca geliştirme). Realm dosyası değişince
+`pnpm infra:reset && pnpm infra:up && pnpm db:deploy` (`infra:reset` yalnızca siler). Üretim realm'i
+ayrı: `infra/prod/keycloak` (test kullanıcısı yok, adres/SMTP ortamdan); ikisi birlikte güncellenir.
 
 ## Alan sözlüğü
 

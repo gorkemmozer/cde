@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                            |
-| ------------------ | -------------------------------------------------------------------------- |
-| Son güncelleme     | 2026-12-01                                                                 |
-| Faz                | **Faz 1** (Files + PDF/IFC görüntüleme ve ölçü)                            |
-| Tamamlanan         | Faz 0 (0.1–0.5), Faz 1 spike'ları, 1.1a–1.7d, 1.8a                         |
-| **Sıradaki dilim** | **1.8b** Pilot altyapısı (üretim compose, Keycloak üretim modu, TLS, SMTP) |
-| `main`             | CI yeşil; birim 120, entegrasyon 100, e2e 43 test                          |
+|                    |                                                                                         |
+| ------------------ | --------------------------------------------------------------------------------------- |
+| Son güncelleme     | 2026-12-01                                                                              |
+| Faz                | **Faz 1** (Files + PDF/IFC görüntüleme ve ölçü)                                         |
+| Tamamlanan         | Faz 0 (0.1–0.5), Faz 1 spike'ları, 1.1a–1.7d, 1.8a, 1.8b                                |
+| **Sıradaki dilim** | **Pilot kurulumu** (sunucu, DNS, SMTP kullanıcıda) + Faz 1 kapanışı: 100 MB+ IFC ölçümü |
+| `main`             | CI yeşil; birim 124, entegrasyon 100, e2e 43 (+ prod yığınına karşı 41)                 |
 
 ### Şu an çalışan özellikler
 
@@ -60,6 +60,8 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 - **IFC dönüştürme (worker):** IFC → Fragments, durum rozetleri (bekliyor/işleniyor/hazır/hata)
   canlı güncellenir; takılan işler yeniden kuyruklanır; hazır türev için indirme adresi (görüntüleyici 1.4'te)
 - İşlem kaydı (audit log) her değişiklikte, indirmeler dahil
+- **Pilot dağıtımı (1.8b):** üretim compose ve imajları, Let's Encrypt, kullanıcı açma, gecelik
+  yedek ve geri yükleme (`docs/pilot-kurulum.md`)
 - `/health`: DB, Redis, iki S3 bucket'ı
 
 ---
@@ -150,22 +152,22 @@ tarayıcıda açılır (ölçü gerekmez); Görüntüleyici rolü dosya yükleye
 
 #### Kod dilimleri
 
-| Dilim    | Durum           | İçerik                                                                                                                                                                              |
-| -------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1.1a     | ✅              | Veri modeli (8 tablo), `can`/`effectiveFolderRole`, proje/üye/klasör API'leri, audit (ADR 0008)                                                                                     |
-| 1.1b     | ✅              | Web: proje listesi/oluşturma, klasör gezgini, üyeler, proje arşivleme; Türkçe sıralama                                                                                              |
-| 1.2a     | ✅              | Yükleme/sürümleme/indirme API'si, S3 multipart, kuyruk, `uploads` tablosu (ADR 0009)                                                                                                |
-| 1.2b     | ✅              | Web: sürükle-bırak yükleme, ilerleme, iptal, sürüm geçmişi, indirme + e2e                                                                                                           |
-| 1.3      | ✅              | IFC worker: Fragments dönüştürme, türev durumu, tarama, türev URL'si; Prisma `packages/db`'ye taşındı                                                                               |
-| 1.4      | ✅              | `packages/viewer3d` + görüntüleyici sayfası (ADR 0006 ek)                                                                                                                           |
-| 1.5      | ✅              | `packages/viewer2d`: PDF görüntüleme (ölçü yok), `view-url` uç noktası                                                                                                              |
-| 1.6      | ✅              | Arama: ad (Türkçe/aksansız), tür, yükleyen, tarih; klasör yolları                                                                                                                   |
-| 1.7a     | ✅              | Yetki modeli (ADR 0010): şirketler, kurum rolleri, üye şirket/rol, klasör seviyeleri (`none…manage`), taşıma migration'ı, mevcut uç noktaların yeni seviyelere geçmesi, görünmezlik |
-| 1.7b     | ✅              | Klasör yetkileri paneli (kişi/rol/şirket/tüm üyeler; "devralındı" gösterimi), yetki raporu (CSV), yetki API'si                                                                      |
-| 1.7c     | ✅              | Dosya işlemleri (ADR 0011): yeniden adlandır, taşı, kopyala, sil/geri yükle (Silinenler), önceki sürümü güncel yap, kilitleme; klasör adlandır/taşı/sil/geri yükle                  |
-| 1.7d     | ✅              | Klasör yükleme: "Klasör yükle" ve klasör sürükle-bırak; ağaç tek istekte (`POST /folders/:id/tree`), dosya kuyruğu (aynı anda 3)                                                    |
-| 1.8a     | ✅              | Faz sonu güvenlik/yetki gözden geçirmesi (bağımsız denetim, 16 bulgu) ve düzeltmeleri: bulgu 1–6, 8–14                                                                              |
-| **1.8b** | ⏳ **sıradaki** | Pilot altyapısı (bulgu 7): üretim compose, kapalı portlar ve parolalar, Keycloak üretim modu, TLS, SMTP, hız sınırı, kontrol listesi                                                |
+| Dilim | Durum | İçerik                                                                                                                                                                                                          |
+| ----- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.1a  | ✅    | Veri modeli (8 tablo), `can`/`effectiveFolderRole`, proje/üye/klasör API'leri, audit (ADR 0008)                                                                                                                 |
+| 1.1b  | ✅    | Web: proje listesi/oluşturma, klasör gezgini, üyeler, proje arşivleme; Türkçe sıralama                                                                                                                          |
+| 1.2a  | ✅    | Yükleme/sürümleme/indirme API'si, S3 multipart, kuyruk, `uploads` tablosu (ADR 0009)                                                                                                                            |
+| 1.2b  | ✅    | Web: sürükle-bırak yükleme, ilerleme, iptal, sürüm geçmişi, indirme + e2e                                                                                                                                       |
+| 1.3   | ✅    | IFC worker: Fragments dönüştürme, türev durumu, tarama, türev URL'si; Prisma `packages/db`'ye taşındı                                                                                                           |
+| 1.4   | ✅    | `packages/viewer3d` + görüntüleyici sayfası (ADR 0006 ek)                                                                                                                                                       |
+| 1.5   | ✅    | `packages/viewer2d`: PDF görüntüleme (ölçü yok), `view-url` uç noktası                                                                                                                                          |
+| 1.6   | ✅    | Arama: ad (Türkçe/aksansız), tür, yükleyen, tarih; klasör yolları                                                                                                                                               |
+| 1.7a  | ✅    | Yetki modeli (ADR 0010): şirketler, kurum rolleri, üye şirket/rol, klasör seviyeleri (`none…manage`), taşıma migration'ı, mevcut uç noktaların yeni seviyelere geçmesi, görünmezlik                             |
+| 1.7b  | ✅    | Klasör yetkileri paneli (kişi/rol/şirket/tüm üyeler; "devralındı" gösterimi), yetki raporu (CSV), yetki API'si                                                                                                  |
+| 1.7c  | ✅    | Dosya işlemleri (ADR 0011): yeniden adlandır, taşı, kopyala, sil/geri yükle (Silinenler), önceki sürümü güncel yap, kilitleme; klasör adlandır/taşı/sil/geri yükle                                              |
+| 1.7d  | ✅    | Klasör yükleme: "Klasör yükle" ve klasör sürükle-bırak; ağaç tek istekte (`POST /folders/:id/tree`), dosya kuyruğu (aynı anda 3)                                                                                |
+| 1.8a  | ✅    | Faz sonu güvenlik/yetki gözden geçirmesi (bağımsız denetim, 16 bulgu) ve düzeltmeleri: bulgu 1–6, 8–14                                                                                                          |
+| 1.8b  | ✅    | Pilot altyapısı (ADR 0012): üretim imajları ve compose, yalnızca 80/443, Let's Encrypt, Keycloak üretim modu + SMTP, hız sınırı, güvenlik başlıkları, yedek/geri yükleme, CI `production` işi, kurulum kılavuzu |
 
 **1.2a ✅ (API) – yapılanlar:** ADR 0009'daki akış; 16 MiB'den başlayan dinamik parça
 boyutu, URL'ler 100'lük partilerle; sürüm numarası tamamlanırken (eşzamanlı yarışta tekrar
@@ -278,6 +280,21 @@ sırasıyla raporlandı, kullanıcı kararlarıyla düzeltildi (ADR 0010 ek, ADR
 Açık bırakılanlar: 7 → 1.8b; 15 (çıkarılan üyenin kilitleri ve süren yüklemeleri kalıyor — yükleme
 24 saatte temizleniyor, kilidi Yönet açar) ve 16 (yetkisiz üye de üye listesini e-postalarıyla görür;
 tüm kullanıcılar şirket/rol listesini görür) tasarım kararı olarak risk tablosunda.
+
+**1.8b ✅ – pilot altyapısı** (ADR 0012, kılavuz `docs/pilot-kurulum.md`). Kullanıcı kararları:
+internete açık + Let's Encrypt, şirket SMTP'si, asgari yedek şimdi, CI'da ayrı iş.
+
+- `Dockerfile` hedefleri `api`/`worker`/`migrate`/`web`; `docker-compose.prod.yml` (yalnızca Caddy
+  80/443 yayımlar; Redis parolalı; Keycloak'a ayrı DB kullanıcısı; Keycloak `start`)
+- Üç ad: `cde.` / `auth.` / `dosya.`; Caddy güvenlik başlıkları + CSP; dosya adında `sandbox`;
+  Keycloak `/admin` yalnızca `ADMIN_ALLOW_CIDRS`; web yapılandırması çalışma anında `/config.js`
+- API: üretim yapılandırma denetimi, `OIDC_JWKS_URL`, `TRUST_PROXY`, hız sınırı (auth `preParsing`)
+- Betikler: `prod-init.sh` (sırlar), `kc-user.sh` (kullanıcı; politika hatasında geri alır),
+  `backup.sh`/`restore.sh`, `prod-test-up.sh` + `prod-smoke.mjs` (10 kontrol)
+- Doğrulama: prod yığınına karşı e2e 41 geçti / 2 atlandı (geliştirme kancası); yedek → tüm
+  volume'lar silindi → geri yükleme: sayılar ve 22 S3 nesnesi bayt bayt aynı, e2e yine 41/41;
+  Keycloak SMTP ile Türkçe e-posta Mailpit'e ulaştı; duman testi ve API kuralları bozularak denendi
+- Kalan (kullanıcıda): sunucu, DNS kayıtları, SMTP bilgileri, kılavuzdaki kontrol listesi
 
 **Spike takipleri:**
 
@@ -395,7 +412,9 @@ tüm kullanıcılar şirket/rol listesini görür) tasarım kararı olarak risk 
 | ODA üyeliği             | Yıllık ücret ve şartlar                                                                   | Faz 2–3         | DWG ve RVT ihtiyacı birlikte değerlendirilsin                                                                    |
 | RVT sunucuda okuma      | ODA BimRv ücretli, sürüm uyumu belirsiz                                                   | Faz 3           | Önce Revit eklentisi; BimRv paralel deneme                                                                       |
 | Dosya deposu            | MinIO imajları kaldırıldı                                                                 | Faz 0           | ✅ SeaweedFS (ADR 0003); yedekleme Faz 4'te                                                                      |
-| Dış firma erişimi       | Yerel sunucuya dışarıdan güvenli erişim                                                   | Faz 1 sonu      | Caddy + HTTPS + Keycloak; gerekirse Cloudflare Tunnel veya VPN                                                   |
+| Dış firma erişimi       | Yerel sunucuya dışarıdan güvenli erişim                                                   | Faz 1 sonu      | ✅ 1.8b: internete açık, yalnızca 443/80, Let's Encrypt, yönetim konsolu kapalı, hız sınırı (ADR 0012)           |
+| İmaj boyutu             | api ~850 MB, worker ~930 MB, migrate ~2,6 GB                                              | Faz 2           | Çok aşamalı derlemede yalnızca gerekenleri kopyalama; şimdilik işlevsel sorun değil                              |
+| Yedeğin yeri            | Yedek aynı sunucu/veri merkezinde, şifresiz                                               | Faz 4           | Uzak kopya, şifreleme, saklama politikası (1.8b asgari yedek)                                                    |
 | Sunucu donanımı         | Depolama hızla büyür                                                                      | Faz 0           | Başlangıç: 16 çekirdek, 64 GB RAM, 4 TB SSD + ayrı yedek diski; Windows worker için ayrı VM (IT ile görüşülecek) |
 | Bakım sorumluluğu       | Canlı sonrası güncelleme/destek                                                           | Faz 4 öncesi    | İçeride bir sorumlu + runbook                                                                                    |
 | Üye listesi görünürlüğü | Klasör yetkisi olmayan üye de tüm üyeleri e-postalarıyla görür (1.8a bulgu 16)            | Faz 4           | Forma'da da üyeler görünür; dış firma sayısı artınca "yalnızca kendi şirketi" seçeneği                           |
@@ -781,3 +800,30 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
 108. **Bileşen dosyasındaki saf yardımcılar test için dışa aktarılmaz;** (Vite fast refresh bileşen
      dışı dışa aktarımda tüm modülü yeniler) CSV yardımcıları ayrı modüle alındı
      (`pages/project/report-csv.ts`) ve orada birim testlendi.
+
+### 5.20 Dilim 1.8b'de eklenenler
+
+110. **Hız sınırı, kimlik doğrulamadan sonra çalıştı;** geçersiz token'lı istekler sayılmadı (test:
+     401 beklenen yerde 429 yok). `@fastify/rate-limit` kancasını rota düzeyinde ekler, rota düzeyi
+     `onRequest` uygulama düzeyindekilerden sonra gelir; `app.after()` de sırayı değiştirmedi. →
+     auth `preParsing`'e alındı (gövde okunmadan önce, rota `onRequest`'inden sonra); 401 artık
+     `HttpError` fırlatılarak, `www-authenticate` başlığı yanıtta kalır (`apps/api/src/auth/auth.ts`).
+111. **Docker derlemesi bu bulut ortamında `pnpm install`'da düştü** (corepack: fetch failed):
+     derleme konteyneri ajan vekilini ve CA'sını bilmez. → Dockerfile'da isteğe bağlı BuildKit sırrı
+     (`--secret id=ca`, imaja girmez; kurum vekilleri için de geçerli); burada
+     `docker build --network host --build-arg HTTPS_PROXY=… --secret id=ca,src=/root/.ccr/ca-bundle.crt`.
+112. **Oturum yeniden başlayınca Docker daemon kapandı** (madde 94'e benzer). → `dockerd` yeniden
+     başlatılır; dev konteynerleri `restart: unless-stopped` ile kendiliğinden döner.
+113. **Keycloak 26 `/health/ready` "UP" derken realm henüz içe aktarılıyordu** ("Bootstrap in
+     progress", 503); compose onu sağlıklı sayıp Caddy'yi başlattı, duman testi düştü. → prod
+     sağlık kontrolü `/realms/cde/.well-known/openid-configuration`'ın yanıt vermesini bekler.
+114. **`curl --noproxy *` kabuk değişkeninde dosya adlarına genişledi;** istekler vekile gitti (403).
+     → `NO_PROXY=ornek.test,.ornek.test` ortam değişkeni.
+115. **`kc-user.sh`: parola politikaya takılınca parolasız kullanıcı kaldı; `add-roles --uname`
+     yok** (doğrusu `--uusername`/`--uid`). → kullanıcı kimliği `create -i` ile alınır, hata
+     tuzağında (`trap … ERR`) kullanıcı silinir; rol `--uid` ile.
+116. **Duman testindeki port denetimi yayımlanmış Redis'i yakalamadı** (bilerek bozma denemesinde
+     fark edildi): `docker compose ps` biçimi `6379/tcp -> 127.0.0.1:16379`, düzenli ifade
+     `:(\d+)->` bekliyordu. → `->\s*…:(\d+)`, `:0` (yayımlanmamış) süzülür.
+117. **Üretim derlemesinde `window.__cdeViewer` yok;** prod yığınına karşı 2 görüntüleyici testi
+     düştü. → bu testler `E2E_EXTERNAL`'da `test.skip` (`apps/web/e2e/viewer.spec.ts`).

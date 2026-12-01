@@ -95,3 +95,58 @@ jobs:
       - name: Infrastructure logs
         if: failure()
         run: docker compose logs --no-color --tail 200
+
+  # Üretim yığını (dilim 1.8b): imajlar derlenir, prod compose iç CA'lı TLS ile kalkar,
+  # duman testi (port, başlık, CSP, yönetim konsolu, S3) ve e2e bu yığına karşı çalışır.
+  production:
+    name: Production images, smoke and e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      E2E_PASSWORD: Test1234!Uzun
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Test host names
+        run: echo "127.0.0.1 cde.ornek.test auth.ornek.test dosya.ornek.test" | sudo tee -a /etc/hosts
+      - name: Build and start production stack, smoke test, test users
+        run: scripts/prod-test-up.sh .env.prod.test
+
+      - run: pnpm install --frozen-lockfile
+      - name: Get Playwright version
+        id: pw
+        run: echo "version=$(pnpm --filter @cde/web exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        id: pw-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      - name: Install Playwright browser
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: pnpm --filter @cde/web exec playwright install --with-deps chromium
+      - name: Install Playwright system deps
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: pnpm --filter @cde/web exec playwright install-deps chromium
+      - name: E2E against production stack
+        run: pnpm e2e
+        env:
+          E2E_EXTERNAL: '1'
+          E2E_IGNORE_HTTPS_ERRORS: '1'
+          E2E_BASE_URL: https://cde.ornek.test
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-production
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          retention-days: 7
+      - name: Production stack logs
+        if: failure()
+        run: docker compose -p cde-prod logs --no-color --tail 200

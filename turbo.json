@@ -4,12 +4,14 @@
     "CI",
     "NODE_ENV",
     "PLAYWRIGHT_*",
-    "E2E_BASE_URL",
+    "E2E_*",
     "DATABASE_URL",
     "REDIS_URL",
     "S3_*",
     "OIDC_*",
-    "API_*"
+    "API_*",
+    "TRUST_PROXY",
+    "RATE_LIMIT_PER_MINUTE"
   ],
   "tasks": {
     "build": {

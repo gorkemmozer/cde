@@ -33,7 +33,40 @@ const configSchema = z.object({
   S3_BUCKET_DERIVATIVES: z.string().min(1),
   OIDC_ISSUER: z.url(),
   OIDC_AUDIENCE: z.string().min(1),
+  /**
+   * İmza anahtarlarının (JWKS) okunacağı iç adres. Üretimde issuer genel adrestir
+   * (https://auth.<alan>); konteyner içinden ona gitmek NAT arkasında başarısız olabileceği için
+   * anahtarlar Keycloak'un iç adresinden okunur. Yoksa `<issuer>/protocol/openid-connect/certs`.
+   */
+  OIDC_JWKS_URL: z.url().optional(),
+  /** API bir ters vekilin (Caddy) arkasında: istemci IP'si X-Forwarded-For'dan alınır */
+  TRUST_PROXY: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  /** Kişi (token'daki sub) veya IP başına dakikada en fazla istek */
+  RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(1200),
 });
+
+/** Geliştirme varsayılanlarındaki sırlar üretimde kabul edilmez */
+const DEV_SECRETS = [DEV_DEFAULTS.S3_ACCESS_KEY, DEV_DEFAULTS.S3_SECRET_KEY];
+
+/** Üretim yapılandırmasının güvenlik denetimleri (dilim 1.8b); sorun listesi döner */
+function productionProblems(c: z.infer<typeof configSchema>): string[] {
+  const problems: string[] = [];
+  if (
+    DEV_SECRETS.includes(c.S3_ACCESS_KEY as never) ||
+    DEV_SECRETS.includes(c.S3_SECRET_KEY as never)
+  )
+    problems.push('S3 anahtarları geliştirme varsayılanı');
+  const db = new URL(c.DATABASE_URL);
+  if (!db.password || db.password === 'cde')
+    problems.push('DATABASE_URL parolası boş veya varsayılan');
+  if (!new URL(c.REDIS_URL).password) problems.push('REDIS_URL parolası yok');
+  for (const key of ['OIDC_ISSUER', 'S3_PUBLIC_ENDPOINT'] as const)
+    if (new URL(c[key]).protocol !== 'https:') problems.push(`${key} https değil`);
+  return problems;
+}
 
 export type Config = z.infer<typeof configSchema>;
 
@@ -43,6 +76,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const result = configSchema.safeParse(merged);
   if (!result.success) {
     throw new Error(`Geçersiz yapılandırma:\n${z.prettifyError(result.error)}`);
+  }
+  if (isProd) {
+    const problems = productionProblems(result.data);
+    if (problems.length)
+      throw new Error(`Güvensiz üretim yapılandırması:\n- ${problems.join('\n- ')}`);
   }
   return result.data;
 }
