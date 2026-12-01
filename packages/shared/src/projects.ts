@@ -79,10 +79,11 @@ export type Role = z.infer<typeof roleSchema>;
 export const createRoleSchema = z.object({ name: name.max(100) });
 
 /** Klasör adı: dosya sistemi ve URL'lerde sorun çıkaracak karakterler yok. */
-export const folderNameSchema = name.regex(
-  /^[^/\\:*?"<>|]+$/,
-  'Klasör adında / \\ : * ? " < > | olamaz',
-);
+export const folderNameSchema = name
+  // Kontrol karakterleri (NUL PostgreSQL'de hata verir, satır sonu…) dosya adındaki gibi reddedilir
+  // eslint-disable-next-line no-control-regex
+  .regex(/^[^/\\:*?"<>|\u0000-\u001f]+$/, 'Klasör adında / \\ : * ? " < > | olamaz')
+  .refine((n) => n !== '.' && n !== '..', 'Geçersiz klasör adı');
 
 export const createFolderSchema = z.object({ parentId: z.uuid(), name: folderNameSchema });
 export const renameFolderSchema = z.object({ name: folderNameSchema });
@@ -109,11 +110,30 @@ export type FolderContents = z.infer<typeof folderContentsSchema>;
 export const apiErrorSchema = z.object({ error: z.string(), message: z.string() });
 
 /** Klasör yükleme (dilim 1.7d): hedefin altında oluşturulacak/yeniden kullanılacak klasör yolları */
+/** Klasör yüklemede tek istekte oluşturulabilecek en fazla klasör (tüm ara klasörler dahil) */
+export const MAX_TREE_FOLDERS = 2000;
+
+/** Yolların tüm ön ekleri (benzersiz): oluşturulacak/yeniden kullanılacak klasörler */
+export function treePrefixes(paths: readonly (readonly string[])[]): string[][] {
+  const all = new Map<string, string[]>();
+  for (const path of paths)
+    for (let i = 1; i <= path.length; i++) {
+      const prefix = path.slice(0, i);
+      all.set(JSON.stringify(prefix), prefix);
+    }
+  return [...all.values()].sort((a, b) => a.length - b.length);
+}
+
 export const folderTreeSchema = z.object({
   paths: z
     .array(z.array(folderNameSchema).min(1).max(30))
     .min(1)
-    .max(2000, 'Tek seferde en fazla 2000 klasör'),
+    .max(MAX_TREE_FOLDERS, 'Tek seferde en fazla 2000 klasör')
+    // Yol sayısı değil klasör sayısı sınırlanır: 2000 yol × 30 derinlik 60.000 klasör olurdu
+    .refine(
+      (paths) => treePrefixes(paths).length <= MAX_TREE_FOLDERS,
+      'Tek seferde en fazla 2000 klasör',
+    ),
 });
 export type FolderTreeInput = z.infer<typeof folderTreeSchema>;
 export const folderTreeResultSchema = z.object({

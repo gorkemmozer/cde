@@ -22,6 +22,7 @@ export async function createTestKeys() {
     return new SignJWT({
       preferred_username: 'editor',
       email: 'editor@cde.local',
+      email_verified: true,
       name: 'Mehmet Düzenleyici',
       ...claims,
     })

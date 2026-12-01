@@ -28,8 +28,27 @@ describe('GET /me', () => {
       email: 'ayse@cde.local',
     });
     expect(t.users.calls).toEqual([
-      { sub: 'kc-123', username: 'ayse', email: 'ayse@cde.local', name: 'Ayşe', roles: [] },
+      {
+        sub: 'kc-123',
+        username: 'ayse',
+        email: 'ayse@cde.local',
+        emailVerified: true,
+        name: 'Ayşe',
+        roles: [],
+      },
     ]);
+  });
+
+  it('email_verified olmayan veya false olan token doğrulanmamış sayılır', async () => {
+    for (const email_verified of [undefined, false]) {
+      const token = await t.sign({ sub: 'kc-789', email_verified });
+      await t.app.inject({
+        method: 'GET',
+        url: '/me',
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(t.users.calls.at(-1)?.emailVerified).toBe(false);
+    }
   });
 
   it('e-posta ve ad olmayan token için null döner', async () => {

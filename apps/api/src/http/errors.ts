@@ -20,6 +20,13 @@ export const conflict = (message: string) => new HttpError(409, 'conflict', mess
 export function registerErrorHandler(app: FastifyInstance) {
   app.setErrorHandler((err, request, reply) => {
     if (err instanceof HttpError) {
+      // Reddedilen erişim denemesi günlüğe yazılır (audit tablosu yalnızca değişiklikleri tutar)
+      if (err.statusCode === 403) {
+        request.log.warn(
+          { sub: request.user?.sub, method: request.method, url: request.url, code: err.code },
+          'access denied',
+        );
+      }
       return reply.code(err.statusCode).send({ error: err.code, message: err.message });
     }
     if (hasZodFastifySchemaValidationErrors(err)) {

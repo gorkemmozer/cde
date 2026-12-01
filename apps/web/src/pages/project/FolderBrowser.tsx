@@ -3,6 +3,7 @@ import {
   decideDocumentAction,
   fileNameSchema,
   folderNameSchema,
+  isBrowserViewable,
   type DocumentItem,
   type Folder,
   type Project,
@@ -289,8 +290,8 @@ export function FolderBrowser() {
                       </Text>
                     </Table.Td>
                     <Table.Td>
-                      {/* PDF'ler dönüştürülmeden doğrudan pdf.js ile açılır */}
-                      {(v.contentType === 'application/pdf' || /\.pdf$/i.test(d.name)) && (
+                      {/* PDF'ler dönüştürülmeden doğrudan pdf.js ile açılır (view-url yalnızca PDF) */}
+                      {isBrowserViewable(d.name) && (
                         <Button
                           size="compact-xs"
                           variant="light"

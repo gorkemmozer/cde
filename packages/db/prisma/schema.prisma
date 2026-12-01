@@ -55,6 +55,8 @@ model User {
   keycloakSub String   @unique @map("keycloak_sub")
   username    String
   email       String?
+  /// Keycloak `email_verified`: üye eklemede yalnızca doğrulanmış e-posta eşleşir (dilim 1.8a)
+  emailVerified Boolean @default(false) @map("email_verified")
   name        String?
   createdAt   DateTime @default(now()) @map("created_at")
   lastSeenAt  DateTime @default(now()) @map("last_seen_at")

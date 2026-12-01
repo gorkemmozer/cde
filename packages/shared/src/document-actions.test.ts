@@ -38,6 +38,8 @@ describe('decideDocumentAction (ADR 0011)', () => {
     const lockedByMe = { createdById: 'veli', lockedById: 'ali' };
     expect(d('edit', lockedByMe, 'rename')).toBe('ok');
     expect(d('upload', lockedByMe, 'newVersion')).toBe('ok');
+    // Kendi kilidini yeniden kilitlemek idempotent
+    expect(d('edit', lockedByMe, 'lock')).toBe('ok');
   });
 
   it('yetkisiz kişi kilidi öğrenmez: önce yetki', () => {
@@ -48,6 +50,8 @@ describe('decideDocumentAction (ADR 0011)', () => {
     expect(d('view', { createdById: 'x', lockedById: 'ali' }, 'unlock')).toBe('ok');
     expect(d('edit', { createdById: 'x', lockedById: 'veli' }, 'unlock')).toBe('forbidden');
     expect(d('manage', { createdById: 'x', lockedById: 'veli' }, 'unlock')).toBe('ok');
-    expect(d('manage', theirs, 'unlock')).toBe('forbidden');
+    // Kilitsiz dosya: Yönet için 409 (not_locked), yetkisiz için yine 403
+    expect(d('manage', theirs, 'unlock')).toBe('not_locked');
+    expect(d('edit', theirs, 'unlock')).toBe('forbidden');
   });
 });

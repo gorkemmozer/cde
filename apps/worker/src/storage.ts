@@ -1,9 +1,15 @@
-import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import {
+  AbortMultipartUploadCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
 import type { WorkerConfig } from './config.js';
 
 export interface ObjectStore {
   get(bucket: string, key: string): Promise<Uint8Array>;
   put(bucket: string, key: string, body: Uint8Array, contentType: string): Promise<void>;
+  abortMultipart(bucket: string, key: string, s3UploadId: string): Promise<void>;
 }
 
 /** CLAUDE.md: forcePathStyle + requestChecksumCalculation WHEN_REQUIRED (SeaweedFS). */
@@ -27,6 +33,11 @@ export function createObjectStore(s3: S3Client): ObjectStore {
     async put(bucket, key, body, contentType) {
       await s3.send(
         new PutObjectCommand({ Bucket: bucket, Key: key, Body: body, ContentType: contentType }),
+      );
+    },
+    async abortMultipart(bucket, key, s3UploadId) {
+      await s3.send(
+        new AbortMultipartUploadCommand({ Bucket: bucket, Key: key, UploadId: s3UploadId }),
       );
     },
   };

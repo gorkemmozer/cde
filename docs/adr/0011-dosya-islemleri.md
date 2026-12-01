@@ -19,6 +19,10 @@
 | Klasörü yeniden adlandır / sil / geri yükle | Klasörün kendisinde `manage` (kök klasör hariç)              |
 | Klasörü taşı                                | Klasörde `manage`, hedefte `upload`; kendi altına taşınamaz  |
 
+Kilitleyenin yeniden kilitlemesi değişiklik yapmaz (200); kilitli olmayanın kilidini açmak 409
+`not_locked`. Kilit ve silinme durumu değişiklikle aynı transaction'da satır kilidiyle
+(`SELECT … FOR UPDATE`, `lockDocumentRow`) yeniden denetlenir (dilim 1.8a).
+
 Kilitli dosyada kilitleyen dışındakiler yeni sürüm yükleyemez, yeniden adlandıramaz, taşıyamaz,
 silemez, sürüm geri alamaz (423 `locked`). Kurallar `packages/shared/src/document-actions.ts`.
 
@@ -29,8 +33,10 @@ silemez, sürüm geri alamaz (423 `locked`). Kurallar `packages/shared/src/docum
 - Her klasörde "Silinenler" listesi: o klasörden doğrudan silinmiş dosya ve alt klasörler.
 - Silinen öğenin adı klasörde dolu sayılır (benzersizlik kısıtı silinenleri de kapsar):
   aynı adla klasör açmak/yeniden adlandırmak 409 ("Silinenlerde aynı adlı öğe var").
-  **İstisna:** aynı adla dosya yüklemek silinmiş dosyayı geri getirir ve yeni sürüm ekler
-  (geçmiş korunur).
+  **İstisna:** aynı adla dosya yüklemek veya kopyalamak silinmiş dosyayı geri getirir ve yeni
+  sürüm ekler (geçmiş korunur) — **yalnızca dosyayı geri yükleyebilen** (klasörde `edit` ve üstü
+  ya da dosyanın sahibi) için; diğerleri 409 alır (dilim 1.8a, kullanıcı kararı:
+  `assertCanAddVersion`).
 - Kalıcı silme (S3 nesnesini silmek) bu dilimde yok; saklama süresi ve temizleme Faz 4.
 
 ### Sürümler ve S3 nesneleri

@@ -91,15 +91,26 @@ export function memberRoutes(db: PrismaClient, users: UserStore) {
         const { projectId } = request.params;
         const { email, isAdmin, companyId, roleIds, rootLevel } = request.body;
         await requireProjectAccess(db, actor, projectId, 'member.manage');
-        const user = await db.user.findFirst({
-          where: { email: { equals: email, mode: 'insensitive' } },
+        // Yalnızca Keycloak'ta doğrulanmış e-posta eşleşir: kullanıcı e-postasını henüz giriş
+        // yapmamış birinin adresine çevirip onun yerine eklenemez (dilim 1.8a)
+        const matches = await db.user.findMany({
+          where: { email: { equals: email, mode: 'insensitive' }, emailVerified: true },
           select: { id: true },
+          take: 2,
         });
+        const user = matches[0];
         if (!user) {
           throw new HttpError(
             404,
             'user_not_found',
-            'Bu e-postayla kullanıcı yok; kişinin önce bir kez giriş yapması gerekir',
+            'Bu e-postayla doğrulanmış bir kullanıcı yok; kişinin önce bir kez giriş yapması ve e-postasını doğrulaması gerekir',
+          );
+        }
+        if (matches.length > 1) {
+          throw new HttpError(
+            409,
+            'ambiguous_email',
+            'Bu e-posta birden çok kullanıcıda kayıtlı; sistem yöneticisine başvurun',
           );
         }
         const existing = await db.projectMember.findUnique({

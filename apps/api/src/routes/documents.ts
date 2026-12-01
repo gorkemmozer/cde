@@ -1,8 +1,13 @@
-import { derivativeKindSchema, documentVersionsSchema, downloadUrlSchema } from '@cde/shared';
+import {
+  derivativeKindSchema,
+  documentVersionsSchema,
+  downloadUrlSchema,
+  isBrowserViewable,
+} from '@cde/shared';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { getActor, requireFolderAccess } from '../access/access.js';
+import { getActor, requireDocumentAccess } from '../access/access.js';
 import { audit } from '../access/audit.js';
 import { toVersion, versionInclude } from '../files/mapping.js';
 import type { PrismaClient } from '@cde/db';
@@ -34,7 +39,7 @@ export function documentRoutes(
           include: { versions: { orderBy: { number: 'desc' }, include: versionInclude } },
         });
         if (!doc || doc.deletedAt) throw notFound('Doküman');
-        await requireFolderAccess(db, actor, doc.folderId, 'document.read');
+        await requireDocumentAccess(db, actor, doc.folderId);
         return {
           document: { id: doc.id, name: doc.name, folderId: doc.folderId },
           versions: doc.versions.map(toVersion),
@@ -56,7 +61,7 @@ export function documentRoutes(
           },
         });
         if (!version || version.document.deletedAt) throw notFound('Sürüm');
-        await requireFolderAccess(db, actor, version.document.folderId, 'document.download');
+        await requireDocumentAccess(db, actor, version.document.folderId, 'document.download');
         await db.$transaction((tx) =>
           audit(tx, {
             projectId: version.document.projectId,
@@ -71,7 +76,8 @@ export function documentRoutes(
       },
     );
 
-    // Tarayıcıda görüntüleme (PDF vb.): ek olarak indirtmez, işlem kaydına "görüntüleme" yazar
+    // Tarayıcıda görüntüleme: yalnızca PDF (diğer türlerde 403 — "Yalnızca görüntüle" seviyesine
+    // orijinal baytlar verilmez, ADR 0010 ek). Ek olarak indirtmez, işlem kaydına "görüntüleme" yazar.
     r.get(
       '/versions/:versionId/view-url',
       {
@@ -81,10 +87,15 @@ export function documentRoutes(
         const actor = await getActor(request, users);
         const version = await db.version.findUnique({
           where: { id: request.params.versionId },
-          include: { document: { select: { folderId: true, projectId: true, deletedAt: true } } },
+          include: {
+            document: { select: { name: true, folderId: true, projectId: true, deletedAt: true } },
+          },
         });
         if (!version || version.document.deletedAt) throw notFound('Sürüm');
-        await requireFolderAccess(db, actor, version.document.folderId, 'document.read');
+        await requireDocumentAccess(db, actor, version.document.folderId);
+        if (!isBrowserViewable(version.document.name)) {
+          throw new HttpError(403, 'not_viewable', 'Bu dosya türü tarayıcıda görüntülenemez');
+        }
         await db.$transaction((tx) =>
           audit(tx, {
             projectId: version.document.projectId,
@@ -95,7 +106,7 @@ export function documentRoutes(
           }),
         );
         return {
-          url: await storage.presignView(version.storageKey),
+          url: await storage.presignView(version.storageKey, version.document.name),
           expiresInSeconds: PRESIGN_TTL_SECONDS,
         };
       },
@@ -115,10 +126,10 @@ export function documentRoutes(
         const { versionId, kind } = request.params;
         const version = await db.version.findUnique({
           where: { id: versionId },
-          include: { document: { select: { folderId: true, deletedAt: true } } },
+          include: { document: { select: { folderId: true, projectId: true, deletedAt: true } } },
         });
         if (!version || version.document.deletedAt) throw notFound('Sürüm');
-        await requireFolderAccess(db, actor, version.document.folderId, 'document.read');
+        await requireDocumentAccess(db, actor, version.document.folderId);
         const d = await db.derivative.findUnique({
           where: { versionId_kind: { versionId, kind } },
         });
@@ -132,6 +143,17 @@ export function documentRoutes(
               : 'Dosya henüz görüntülemeye hazır değil',
           );
         }
+        // 3B görüntüleme de görüntüleme kaydı yazar (PDF'teki view-url ile aynı eylem)
+        await db.$transaction((tx) =>
+          audit(tx, {
+            projectId: version.document.projectId,
+            actorId: actor.id,
+            action: 'version.view',
+            entityType: 'version',
+            entityId: version.id,
+            data: { derivative: kind },
+          }),
+        );
         return {
           url: await derivatives.presignDownload(d.storageKey, `${kind}.bin`),
           expiresInSeconds: PRESIGN_TTL_SECONDS,

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   completeUploadSchema,
+  contentTypeFor,
   derivativeKindsFor,
   documentSchema,
   partCountFor,
@@ -16,7 +17,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { getActor, requireFolderAccess, type Actor } from '../access/access.js';
 import { audit } from '../access/audit.js';
-import { assertDocumentAction } from '../files/guard.js';
+import { assertCanAddVersion, lockDocumentRow } from '../files/guard.js';
 import { documentInclude, toDocument } from '../files/mapping.js';
 import { Prisma, type PrismaClient } from '@cde/db';
 import { conflict, HttpError, notFound } from '../http/errors.js';
@@ -65,28 +66,42 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
           request.params.folderId,
           'document.upload',
         );
-        const { fileName, sizeBytes, contentType } = request.body;
+        const { fileName, sizeBytes } = request.body;
+        // İstemcinin bildirdiği tür kullanılmaz: uzantıdan, güvenli listeden (stored XSS, 1.8a)
+        const contentType = contentTypeFor(fileName);
 
         const existing = await db.document.findUnique({
           where: { folderId_name: { folderId: folder.id, name: fileName } },
-          select: { id: true, createdById: true, lockedById: true },
+          select: { id: true, name: true, createdById: true, lockedById: true, deletedAt: true },
         });
-        // Kilitli dosyaya yeni sürüm yalnızca kilitleyenden (ADR 0011); yükleme baştan reddedilir
-        if (existing) assertDocumentAction(level, existing, actor.id, 'newVersion');
+        // Kilitli dosyaya yeni sürüm yalnızca kilitleyenden; silinmişi yalnızca geri yükleyebilen
+        // getirir (ADR 0011). Yükleme baştan reddedilir.
+        if (existing) assertCanAddVersion(level, existing, actor.id);
         const storageKey = `projects/${folder.projectId}/uploads/${randomUUID()}/${fileName}`;
         const s3UploadId = await storage.createMultipart(storageKey, contentType);
         const partSize = partSizeFor(sizeBytes);
-        const upload = await db.upload.create({
-          data: {
-            folderId: folder.id,
-            fileName,
-            sizeBytes: BigInt(sizeBytes),
-            contentType,
-            partSize,
-            s3UploadId,
-            storageKey,
-            createdById: actor.id,
-          },
+        const upload = await db.$transaction(async (tx) => {
+          const u = await tx.upload.create({
+            data: {
+              folderId: folder.id,
+              fileName,
+              sizeBytes: BigInt(sizeBytes),
+              contentType,
+              partSize,
+              s3UploadId,
+              storageKey,
+              createdById: actor.id,
+            },
+          });
+          await audit(tx, {
+            projectId: folder.projectId,
+            actorId: actor.id,
+            action: 'upload.start',
+            entityType: 'upload',
+            entityId: u.id,
+            data: { folderId: folder.id, fileName, sizeBytes },
+          });
+          return u;
         });
         return reply.code(201).send({
           uploadId: upload.id,
@@ -109,6 +124,8 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
       async (request) => {
         const actor = await getActor(request, users);
         const upload = await pendingUpload(db, actor, request.params.uploadId);
+        // Yetkisi geri alınan (veya projeden çıkarılan) kişi S3'e yazmaya devam edemez
+        await requireFolderAccess(db, actor, upload.folderId, 'document.upload');
         const max = partCountFor(Number(upload.sizeBytes));
         const bad = request.body.partNumbers.find((n) => n > max);
         if (bad)
@@ -142,9 +159,19 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
         const actual = await storage.size(upload.storageKey);
         if (actual !== Number(upload.sizeBytes)) {
           await storage.delete(upload.storageKey);
-          await db.upload.update({
-            where: { id: upload.id },
-            data: { status: 'aborted', finishedAt: new Date() },
+          await db.$transaction(async (tx) => {
+            await tx.upload.update({
+              where: { id: upload.id },
+              data: { status: 'aborted', finishedAt: new Date() },
+            });
+            await audit(tx, {
+              projectId: upload.folder.projectId,
+              actorId: actor.id,
+              action: 'upload.reject',
+              entityType: 'upload',
+              entityId: upload.id,
+              data: { reason: 'size_mismatch', expected: Number(upload.sizeBytes), actual },
+            });
           });
           throw new HttpError(
             400,
@@ -159,11 +186,14 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
         for (let attempt = 1; !created; attempt++) {
           try {
             created = await db.$transaction(async (tx) => {
-              const found = await tx.document.findUnique({
+              const existing = await tx.document.findUnique({
                 where: { folderId_name: { folderId: upload.folderId, name: upload.fileName } },
+                select: { id: true },
               });
+              // Satır kilidi: kilit/silinme denetimi ile yeni sürüm arasında araya girilemez
+              const found = existing ? await lockDocumentRow(tx, existing.id) : null;
               if (found) {
-                assertDocumentAction(level, found, actor.id, 'newVersion');
+                assertCanAddVersion(level, found, actor.id);
                 // Silinmiş dosyayla aynı adla yükleme onu geri getirir (ADR 0011)
                 if (found.deletedAt) {
                   await tx.document.update({
@@ -254,9 +284,18 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
       const actor = await getActor(request, users);
       const upload = await pendingUpload(db, actor, request.params.uploadId);
       await storage.abortMultipart(upload.storageKey, upload.s3UploadId);
-      await db.upload.update({
-        where: { id: upload.id },
-        data: { status: 'aborted', finishedAt: new Date() },
+      await db.$transaction(async (tx) => {
+        await tx.upload.update({
+          where: { id: upload.id },
+          data: { status: 'aborted', finishedAt: new Date() },
+        });
+        await audit(tx, {
+          projectId: upload.folder.projectId,
+          actorId: actor.id,
+          action: 'upload.abort',
+          entityType: 'upload',
+          entityId: upload.id,
+        });
       });
       return reply.code(204).send();
     });

@@ -163,9 +163,15 @@ describe('kilit', () => {
       423,
     );
     expect((await call('admin', 'DELETE', `/documents/${plan.id}`)).status).toBe(423);
+    // Başkası kilitleyemez; kilitleyenin yeniden kilitlemesi değişiklik yapmaz (idempotent, 1.8a)
     expect(
-      (await call('editor', 'PUT', `/documents/${plan.id}/lock`, { locked: true })).status,
+      (await call('admin', 'PUT', `/documents/${plan.id}/lock`, { locked: true })).status,
     ).toBe(423);
+    const again = await call('editor', 'PUT', `/documents/${plan.id}/lock`, { locked: true });
+    expect(again).toMatchObject({ status: 200, body: { lock: { at: lock.body.lock.at } } });
+    expect(await db.auditLog.count({ where: { entityId: plan.id, action: 'document.lock' } })).toBe(
+      1,
+    );
     // Kilitleyen kendisi yükleyebilir
     expect((await upload('editor', folderA, 'plan.pdf')).status).toBe(201);
   });
@@ -184,6 +190,9 @@ describe('kilit', () => {
     ).toBe(200);
     const open = await call('admin', 'PUT', `/documents/${plan.id}/lock`, { locked: false });
     expect(open).toMatchObject({ status: 200, body: { lock: null } });
+    // Kilitli olmayanın kilidi açılmaz: 409 (yetkisize yine 403)
+    const notLocked = await call('admin', 'PUT', `/documents/${plan.id}/lock`, { locked: false });
+    expect(notLocked).toMatchObject({ status: 409, body: { error: 'not_locked' } });
     expect(
       (await call('uploader', 'PUT', `/documents/${mine.id}/lock`, { locked: true })).status,
     ).toBe(403);

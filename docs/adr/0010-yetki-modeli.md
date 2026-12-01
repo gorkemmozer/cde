@@ -136,3 +136,20 @@ ToolPermission(projectId, tool, principalType, principalId?, level)
    yetki yazar.
 2. **Rol listesi:** kurum genelinde ortak liste; projede üyeye bu listeden rol atanır.
 3. **Şirket:** üyenin projede tek şirketi olur.
+
+## Ek – Dilim 1.8a güvenlik gözden geçirmesi (2026-12-01, kullanıcı kararlarıyla)
+
+1. **"Yalnızca görüntüle" ve orijinal baytlar.** `GET /versions/:id/view-url` yalnızca tarayıcıda
+   görüntülenen türde (bugün PDF, `isBrowserViewable`) adres verir; diğer türlerde **403
+   `not_viewable`**. 3B modeller orijinalden değil türevden (Fragments) gösterilir.
+   **Bilinen kısıt:** PDF'i tarayıcıda göstermek için baytlar tarayıcıya gider; `view` seviyesindeki
+   kişi kısa ömürlü (5 dk) adresi kullanarak PDF'i kaydedebilir. Kesin çözüm sunucuda
+   rasterleştirme/döşeme (ileri faz). Türev (Fragments) de geometri içerir; aynı kısıt geçerlidir.
+2. **Dosya görünürlüğü.** Dosyaya bağlı her uç nokta (sürümler, indirme, görüntüleme, türev, dosya
+   işlemleri) `requireDocumentAccess` kullanır: kişi dosyanın klasörünü yalnızca yolda görüyorsa
+   (seviye `none`) **404**, dosyayı görüp seviyesi yetmiyorsa 403.
+3. **Üye ekleme** yalnızca Keycloak'ta **doğrulanmış** e-postayla eşleşir (`users.email_verified`,
+   token'daki `email_verified`); aynı e-postada birden çok doğrulanmış kullanıcı varsa 409. Realm'de
+   `verifyEmail` açık (pilotta SMTP gerekir, dilim 1.8b).
+4. Reddedilen erişim (403) API günlüğüne `access denied` olarak yazılır; audit tablosu yalnızca
+   değişiklikleri ve görüntüleme/indirmeyi tutar.

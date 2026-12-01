@@ -1,14 +1,9 @@
-import {
-  canProject,
-  FOLDER_LEVEL_LABELS,
-  type FolderLevel,
-  type PermissionReport,
-  type Project,
-} from '@cde/shared';
+import { canProject, type FolderLevel, type PermissionReport, type Project } from '@cde/shared';
 import { Badge, Button, Group, Skeleton, Stack, Table, Text } from '@mantine/core';
 import { useOutletContext } from 'react-router';
 import { usePermissionReport } from '../../api/hooks.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
+import { toCsv } from './report-csv.js';
 
 const SHORT: Record<FolderLevel, { label: string; color: string }> = {
   none: { label: '—', color: 'gray' },
@@ -18,19 +13,6 @@ const SHORT: Record<FolderLevel, { label: string; color: string }> = {
   edit: { label: 'Düzenle', color: 'orange' },
   manage: { label: 'Yönet', color: 'red' },
 };
-
-const BOM = String.fromCharCode(0xfeff);
-
-/** Excel'in Türkçe karakterleri doğru açması için BOM + noktalı virgül */
-function toCsv(r: PermissionReport): string {
-  const cell = (v: string) => `"${v.replaceAll('"', '""')}"`;
-  const head = ['Klasör', ...r.members.map((m) => m.name)];
-  const lines = r.folders.map((f, i) => [
-    `${'  '.repeat(f.depth)}${f.name}`,
-    ...(r.levels[i] ?? []).map((l) => FOLDER_LEVEL_LABELS[l]),
-  ]);
-  return `${BOM}${[head, ...lines].map((row) => row.map(cell).join(';')).join('\r\n')}`;
-}
 
 /** Yetki raporu: kim hangi klasörde hangi seviyede (proje yöneticisi) */
 export function PermissionReportPage() {

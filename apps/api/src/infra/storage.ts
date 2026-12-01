@@ -9,6 +9,7 @@ import {
   type S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { contentTypeFor, OCTET_STREAM } from '@cde/shared';
 
 /** Dosya deposu işlemleri (orijinal dosyalar bucket'ı). Testte sahtesiyle değiştirilebilir. */
 export interface FileStorage {
@@ -24,11 +25,20 @@ export interface FileStorage {
   size(key: string): Promise<number | null>;
   delete(key: string): Promise<void>;
   presignDownload(key: string, fileName: string): Promise<string>;
-  /** Tarayıcıda görüntüleme için (ek olarak indirtmeden) */
-  presignView(key: string): Promise<string>;
+  /**
+   * Tarayıcıda görüntüleme için (ek olarak indirtmeden). Yanıt türü ve `inline` sabitlenir; S3
+   * nesnesinde saklı tür kullanılmaz (stored XSS). Yalnızca `isBrowserViewable` dosyalar için.
+   */
+  presignView(key: string, fileName: string): Promise<string>;
 }
 
-export const PRESIGN_TTL_SECONDS = 3600;
+/**
+ * İndirme/görüntüleme adresi ömrü: yetki geri alındıktan sonra da adres bu süre çalışır, bu yüzden
+ * kısa tutulur. İstemci adresi hemen kullanır (pdf.js ve Fragments dosyayı tek seferde indirir).
+ */
+export const PRESIGN_TTL_SECONDS = 300;
+/** Parça yükleme adresi ömrü: büyük parça yavaş bağlantıda uzun sürebilir */
+export const PART_TTL_SECONDS = 3600;
 
 /** RFC 6266: Türkçe karakterli adlar için filename* ve ASCII yedeği. */
 export function contentDisposition(fileName: string): string {
@@ -61,9 +71,7 @@ export function createS3Storage(s3: S3Client, publicS3: S3Client, bucket: string
           UploadId: s3UploadId,
           PartNumber: partNumber,
         }),
-        {
-          expiresIn: PRESIGN_TTL_SECONDS,
-        },
+        { expiresIn: PART_TTL_SECONDS },
       ),
     async completeMultipart(key, s3UploadId, parts) {
       await s3.send(
@@ -104,12 +112,20 @@ export function createS3Storage(s3: S3Client, publicS3: S3Client, bucket: string
           Bucket: bucket,
           Key: key,
           ResponseContentDisposition: contentDisposition(fileName),
+          ResponseContentType: OCTET_STREAM,
         }),
         { expiresIn: PRESIGN_TTL_SECONDS },
       ),
-    presignView: (key) =>
-      getSignedUrl(publicS3, new GetObjectCommand({ Bucket: bucket, Key: key }), {
-        expiresIn: PRESIGN_TTL_SECONDS,
-      }),
+    presignView: (key, fileName) =>
+      getSignedUrl(
+        publicS3,
+        new GetObjectCommand({
+          Bucket: bucket,
+          Key: key,
+          ResponseContentType: contentTypeFor(fileName),
+          ResponseContentDisposition: 'inline',
+        }),
+        { expiresIn: PRESIGN_TTL_SECONDS },
+      ),
   };
 }

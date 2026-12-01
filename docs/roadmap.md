@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                                          |
-| ------------------ | ---------------------------------------------------------------------------------------- |
-| Son güncelleme     | 2026-12-01                                                                               |
-| Faz                | **Faz 1** (Files + PDF/IFC görüntüleme ve ölçü)                                          |
-| Tamamlanan         | Faz 0 (0.1–0.5), Faz 1 spike'ları, 1.1a, 1.1b, 1.2a, 1.2b, 1.3, 1.4, 1.5, 1.6, 1.7a–1.7d |
-| **Sıradaki dilim** | **1.8** Faz 1 sonu güvenlik/yetki gözden geçirmesi, pilot hazırlığı                      |
-| `main`             | CI yeşil; birim 111, entegrasyon 85, e2e 43 test                                         |
+|                    |                                                                            |
+| ------------------ | -------------------------------------------------------------------------- |
+| Son güncelleme     | 2026-12-01                                                                 |
+| Faz                | **Faz 1** (Files + PDF/IFC görüntüleme ve ölçü)                            |
+| Tamamlanan         | Faz 0 (0.1–0.5), Faz 1 spike'ları, 1.1a–1.7d, 1.8a                         |
+| **Sıradaki dilim** | **1.8b** Pilot altyapısı (üretim compose, Keycloak üretim modu, TLS, SMTP) |
+| `main`             | CI yeşil; birim 111, entegrasyon 85, e2e 43 test                           |
 
 ### Şu an çalışan özellikler
 
@@ -150,21 +150,22 @@ tarayıcıda açılır (ölçü gerekmez); Görüntüleyici rolü dosya yükleye
 
 #### Kod dilimleri
 
-| Dilim   | Durum           | İçerik                                                                                                                                                                              |
-| ------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1.1a    | ✅              | Veri modeli (8 tablo), `can`/`effectiveFolderRole`, proje/üye/klasör API'leri, audit (ADR 0008)                                                                                     |
-| 1.1b    | ✅              | Web: proje listesi/oluşturma, klasör gezgini, üyeler, proje arşivleme; Türkçe sıralama                                                                                              |
-| 1.2a    | ✅              | Yükleme/sürümleme/indirme API'si, S3 multipart, kuyruk, `uploads` tablosu (ADR 0009)                                                                                                |
-| 1.2b    | ✅              | Web: sürükle-bırak yükleme, ilerleme, iptal, sürüm geçmişi, indirme + e2e                                                                                                           |
-| 1.3     | ✅              | IFC worker: Fragments dönüştürme, türev durumu, tarama, türev URL'si; Prisma `packages/db`'ye taşındı                                                                               |
-| 1.4     | ✅              | `packages/viewer3d` + görüntüleyici sayfası (ADR 0006 ek)                                                                                                                           |
-| 1.5     | ✅              | `packages/viewer2d`: PDF görüntüleme (ölçü yok), `view-url` uç noktası                                                                                                              |
-| 1.6     | ✅              | Arama: ad (Türkçe/aksansız), tür, yükleyen, tarih; klasör yolları                                                                                                                   |
-| 1.7a    | ✅              | Yetki modeli (ADR 0010): şirketler, kurum rolleri, üye şirket/rol, klasör seviyeleri (`none…manage`), taşıma migration'ı, mevcut uç noktaların yeni seviyelere geçmesi, görünmezlik |
-| 1.7b    | ✅              | Klasör yetkileri paneli (kişi/rol/şirket/tüm üyeler; "devralındı" gösterimi), yetki raporu (CSV), yetki API'si                                                                      |
-| 1.7c    | ✅              | Dosya işlemleri (ADR 0011): yeniden adlandır, taşı, kopyala, sil/geri yükle (Silinenler), önceki sürümü güncel yap, kilitleme; klasör adlandır/taşı/sil/geri yükle                  |
-| 1.7d    | ✅              | Klasör yükleme: "Klasör yükle" ve klasör sürükle-bırak; ağaç tek istekte (`POST /folders/:id/tree`), dosya kuyruğu (aynı anda 3)                                                    |
-| **1.8** | ⏳ **sıradaki** | Faz sonu güvenlik/yetki gözden geçirmesi (ayrı oturum), pilot hazırlığı                                                                                                             |
+| Dilim    | Durum           | İçerik                                                                                                                                                                              |
+| -------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.1a     | ✅              | Veri modeli (8 tablo), `can`/`effectiveFolderRole`, proje/üye/klasör API'leri, audit (ADR 0008)                                                                                     |
+| 1.1b     | ✅              | Web: proje listesi/oluşturma, klasör gezgini, üyeler, proje arşivleme; Türkçe sıralama                                                                                              |
+| 1.2a     | ✅              | Yükleme/sürümleme/indirme API'si, S3 multipart, kuyruk, `uploads` tablosu (ADR 0009)                                                                                                |
+| 1.2b     | ✅              | Web: sürükle-bırak yükleme, ilerleme, iptal, sürüm geçmişi, indirme + e2e                                                                                                           |
+| 1.3      | ✅              | IFC worker: Fragments dönüştürme, türev durumu, tarama, türev URL'si; Prisma `packages/db`'ye taşındı                                                                               |
+| 1.4      | ✅              | `packages/viewer3d` + görüntüleyici sayfası (ADR 0006 ek)                                                                                                                           |
+| 1.5      | ✅              | `packages/viewer2d`: PDF görüntüleme (ölçü yok), `view-url` uç noktası                                                                                                              |
+| 1.6      | ✅              | Arama: ad (Türkçe/aksansız), tür, yükleyen, tarih; klasör yolları                                                                                                                   |
+| 1.7a     | ✅              | Yetki modeli (ADR 0010): şirketler, kurum rolleri, üye şirket/rol, klasör seviyeleri (`none…manage`), taşıma migration'ı, mevcut uç noktaların yeni seviyelere geçmesi, görünmezlik |
+| 1.7b     | ✅              | Klasör yetkileri paneli (kişi/rol/şirket/tüm üyeler; "devralındı" gösterimi), yetki raporu (CSV), yetki API'si                                                                      |
+| 1.7c     | ✅              | Dosya işlemleri (ADR 0011): yeniden adlandır, taşı, kopyala, sil/geri yükle (Silinenler), önceki sürümü güncel yap, kilitleme; klasör adlandır/taşı/sil/geri yükle                  |
+| 1.7d     | ✅              | Klasör yükleme: "Klasör yükle" ve klasör sürükle-bırak; ağaç tek istekte (`POST /folders/:id/tree`), dosya kuyruğu (aynı anda 3)                                                    |
+| 1.8a     | ✅              | Faz sonu güvenlik/yetki gözden geçirmesi (bağımsız denetim, 16 bulgu) ve düzeltmeleri: bulgu 1–6, 8–14                                                                              |
+| **1.8b** | ⏳ **sıradaki** | Pilot altyapısı (bulgu 7): üretim compose, kapalı portlar ve parolalar, Keycloak üretim modu, TLS, SMTP, hız sınırı, kontrol listesi                                                |
 
 **1.2a ✅ (API) – yapılanlar:** ADR 0009'daki akış; 16 MiB'den başlayan dinamik parça
 boyutu, URL'ler 100'lük partilerle; sürüm numarası tamamlanırken (eşzamanlı yarışta tekrar
@@ -254,6 +255,29 @@ hiçbir şey oluşmaz, eşzamanlı istekte P2002 → baştan dene (mutasyon test
 klasör ağacı, `planFolderUpload` – `.DS_Store`/`Thumbs.db`/`desktop.ini` ve geçersiz adlar
 atlanır), `upload/queue.ts` (`createTaskQueue`, aynı anda 3 dosya), panelde "Sırada" ve
 "n / toplam". Bilinen sınır: boş klasörler yüklenmez (tarayıcı yalnızca dosyaları verir).
+
+**1.8a ✅ – güvenlik gözden geçirmesi:** kod bağımsız denetçi gözüyle okundu; 16 bulgu önem
+sırasıyla raporlandı, kullanıcı kararlarıyla düzeltildi (ADR 0010 ek, ADR 0011 güncellendi):
+
+| #   | Bulgu                                                                    | Düzeltme                                                                                         |
+| --- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| 1   | "Yalnızca görüntüle" `view-url` ile her türün orijinalini alabiliyordu   | `view-url` yalnızca PDF (`isBrowserViewable`), diğerleri 403 `not_viewable`; PDF kısıtı ADR'de   |
+| 2   | İstemcinin `Content-Type`'ı S3'te saklanıp satır içi sunuluyordu (XSS)   | `contentTypeFor` güvenli liste; presigned GET türü ve `inline`/`attachment`'ı sabitler           |
+| 3   | Üye ekleme doğrulanmamış e-postaya güveniyordu                           | `users.email_verified` (migration), yalnızca doğrulanmış; çoklu eşleşme 409; realm `verifyEmail` |
+| 4   | Sürüm uç noktaları yolda kalan klasörde 403 (varlık sızıntısı)           | `requireDocumentAccess`: 404, görünen dosyada yetersiz seviye 403                                |
+| 5   | `upload` seviyesi başkasının silinmiş dosyasını yükleme/kopyayla getirir | `assertCanAddVersion`: yalnızca geri yükleyebilen (Düzenle+ veya sahibi), diğerleri 409          |
+| 6   | Audit boşlukları                                                         | 3B görüntüleme `version.view`, `upload.start/abort/reject/expire`; 403'ler günlüğe               |
+| 8   | Presigned GET 1 saat                                                     | 5 dk (parça adresleri 1 saat); web önbelleği 2 dk                                                |
+| 9   | Parça adresi yetkiyi yeniden denetlemiyordu; yarım yüklemeler kalıyordu  | parça isteğinde klasör yetkisi; worker `sweepStaleUploads` (24 saat)                             |
+| 10  | Kilit/silinme denetimi transaction dışında                               | `lockDocumentRow` (`FOR UPDATE`) + `recheck`                                                     |
+| 11  | Klasör adında kontrol karakteri, `.`/`..`                                | `folderNameSchema` dosya adıyla aynı                                                             |
+| 12  | Yetki raporu CSV'sinde formül enjeksiyonu                                | `neutralizeFormula` (`report-csv.ts`)                                                            |
+| 13  | Klasör ağacı tek istekte 60.000 klasör                                   | `treePrefixes` ile toplam ≤ 2000 (şemada)                                                        |
+| 14  | Kilit yanıt kodları tutarsız                                             | kendi kilidi idempotent 200; kilitsizin kilidini açmak 409 `not_locked`                          |
+
+Açık bırakılanlar: 7 → 1.8b; 15 (çıkarılan üyenin kilitleri ve süren yüklemeleri kalıyor — yükleme
+24 saatte temizleniyor, kilidi Yönet açar) ve 16 (yetkisiz üye de üye listesini e-postalarıyla görür;
+tüm kullanıcılar şirket/rol listesini görür) tasarım kararı olarak risk tablosunda.
 
 **Spike takipleri:**
 
@@ -361,21 +385,23 @@ atlanır), `upload/queue.ts` (`createTaskQueue`, aynı anda 3 dosya), panelde "S
 
 ## 4. Açık kararlar ve riskler
 
-| Konu                 | Risk / soru                                                                               | Ne zaman        | Durum / önerilen yol                                                                                             |
-| -------------------- | ----------------------------------------------------------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Büyük IFC            | 200 MB IFC < 5 dk hedefi; 15 MB → 28 sn, 0,5 GB bellek (doğrusal tahmin ~6 dk, birkaç GB) | Faz 1           | ⚠️ 100 MB+ gerçek dosyayla ölçülmeli; worker eşzamanlılık 1, bellek sınırı                                       |
-| Tarayıcı belleği     | 500 MB+ IFC'lerde                                                                         | Faz 1           | Fragments + kademeli yükleme; gerçek en büyük modelle test                                                       |
-| PDF ölçek            | Paftalar yazdırırken ölçeklenmiş olabilir (%1 bulundu)                                    | Faz 1           | ✅ Kapsam dışı: PDF'te ölçü alınmaz (kullanıcı kararı); DWG'de birimler dosyadan gelir                           |
-| DWG kalitesi         | Ücretsiz yolda xref, SHX, dinamik blok, hatch bozuk olabilir                              | Faz 2, 1. hafta | Spike ile ölç; %90 altıysa ODA Drawings SDK fiyatı                                                               |
-| SketchUp SDK lisansı | Ticari kullanım şartları                                                                  | Faz 2 öncesi    | Trimble geliştirici sözleşmesi okunacak                                                                          |
-| ODA üyeliği          | Yıllık ücret ve şartlar                                                                   | Faz 2–3         | DWG ve RVT ihtiyacı birlikte değerlendirilsin                                                                    |
-| RVT sunucuda okuma   | ODA BimRv ücretli, sürüm uyumu belirsiz                                                   | Faz 3           | Önce Revit eklentisi; BimRv paralel deneme                                                                       |
-| Dosya deposu         | MinIO imajları kaldırıldı                                                                 | Faz 0           | ✅ SeaweedFS (ADR 0003); yedekleme Faz 4'te                                                                      |
-| Dış firma erişimi    | Yerel sunucuya dışarıdan güvenli erişim                                                   | Faz 1 sonu      | Caddy + HTTPS + Keycloak; gerekirse Cloudflare Tunnel veya VPN                                                   |
-| Sunucu donanımı      | Depolama hızla büyür                                                                      | Faz 0           | Başlangıç: 16 çekirdek, 64 GB RAM, 4 TB SSD + ayrı yedek diski; Windows worker için ayrı VM (IT ile görüşülecek) |
-| Bakım sorumluluğu    | Canlı sonrası güncelleme/destek                                                           | Faz 4 öncesi    | İçeride bir sorumlu + runbook                                                                                    |
-| KVKK                 | Kişisel veri, dış firma kullanıcıları                                                     | Faz 1           | Audit log ✅; saklama süreleri, aydınlatma metni                                                                 |
-| TypeScript 7         | typescript-eslint desteklemiyor                                                           | sürekli         | TS 6.0.3'te kal; destek gelince yükselt (ADR 0002)                                                               |
+| Konu                    | Risk / soru                                                                               | Ne zaman        | Durum / önerilen yol                                                                                             |
+| ----------------------- | ----------------------------------------------------------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Büyük IFC               | 200 MB IFC < 5 dk hedefi; 15 MB → 28 sn, 0,5 GB bellek (doğrusal tahmin ~6 dk, birkaç GB) | Faz 1           | ⚠️ 100 MB+ gerçek dosyayla ölçülmeli; worker eşzamanlılık 1, bellek sınırı                                       |
+| Tarayıcı belleği        | 500 MB+ IFC'lerde                                                                         | Faz 1           | Fragments + kademeli yükleme; gerçek en büyük modelle test                                                       |
+| PDF ölçek               | Paftalar yazdırırken ölçeklenmiş olabilir (%1 bulundu)                                    | Faz 1           | ✅ Kapsam dışı: PDF'te ölçü alınmaz (kullanıcı kararı); DWG'de birimler dosyadan gelir                           |
+| DWG kalitesi            | Ücretsiz yolda xref, SHX, dinamik blok, hatch bozuk olabilir                              | Faz 2, 1. hafta | Spike ile ölç; %90 altıysa ODA Drawings SDK fiyatı                                                               |
+| SketchUp SDK lisansı    | Ticari kullanım şartları                                                                  | Faz 2 öncesi    | Trimble geliştirici sözleşmesi okunacak                                                                          |
+| ODA üyeliği             | Yıllık ücret ve şartlar                                                                   | Faz 2–3         | DWG ve RVT ihtiyacı birlikte değerlendirilsin                                                                    |
+| RVT sunucuda okuma      | ODA BimRv ücretli, sürüm uyumu belirsiz                                                   | Faz 3           | Önce Revit eklentisi; BimRv paralel deneme                                                                       |
+| Dosya deposu            | MinIO imajları kaldırıldı                                                                 | Faz 0           | ✅ SeaweedFS (ADR 0003); yedekleme Faz 4'te                                                                      |
+| Dış firma erişimi       | Yerel sunucuya dışarıdan güvenli erişim                                                   | Faz 1 sonu      | Caddy + HTTPS + Keycloak; gerekirse Cloudflare Tunnel veya VPN                                                   |
+| Sunucu donanımı         | Depolama hızla büyür                                                                      | Faz 0           | Başlangıç: 16 çekirdek, 64 GB RAM, 4 TB SSD + ayrı yedek diski; Windows worker için ayrı VM (IT ile görüşülecek) |
+| Bakım sorumluluğu       | Canlı sonrası güncelleme/destek                                                           | Faz 4 öncesi    | İçeride bir sorumlu + runbook                                                                                    |
+| Üye listesi görünürlüğü | Klasör yetkisi olmayan üye de tüm üyeleri e-postalarıyla görür (1.8a bulgu 16)            | Faz 4           | Forma'da da üyeler görünür; dış firma sayısı artınca "yalnızca kendi şirketi" seçeneği                           |
+| Çıkarılan üyenin kilidi | Projeden çıkarılan kişinin kilitleri kalır (1.8a bulgu 15)                                | Faz 2           | Yönet açabilir; üye çıkarılırken kilitleri açma seçeneği                                                         |
+| KVKK                    | Kişisel veri, dış firma kullanıcıları                                                     | Faz 1           | Audit log ✅; saklama süreleri, aydınlatma metni                                                                 |
+| TypeScript 7            | typescript-eslint desteklemiyor                                                           | sürekli         | TS 6.0.3'te kal; destek gelince yükselt (ADR 0002)                                                               |
 
 ---
 
@@ -736,3 +762,22 @@ select.getAttribute('aria-controls')))` (`apps/web/src/pages/permissions.test.ts
 103. **Klasör sürükle-bırakta girdiler olay bitmeden alınmalı:** `DataTransferItem.webkitGetAsEntry()`
      `drop` işleyicisinde senkron çağrılır (`droppedEntries`), gezinme sonra asenkron yapılır;
      `readEntries` her çağrıda bir parti döndürür, boş dönene kadar çağrılır.
+
+### 5.19 Dilim 1.8a'da eklenenler
+
+104. **`pnpm db:migrate --name …` çıktı vermeden askıda kaldı** (3 dk, etkileşimsiz ortam; madde 82'ye
+     benzer). → süreç durduruldu, SQL `prisma migrate diff --from-config-datasource --to-schema
+prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.sql`'e yazıldı;
+     `db:deploy` + `prisma generate` + `db:check` "No difference".
+105. **`pnpm infra:reset` altyapıyı yeniden başlatmaz** (yalnızca `down -v`); ardından `db:deploy`
+     P1001 verdi ve tüm entegrasyon testleri düştü. → realm değişince sıra:
+     `pnpm infra:reset && pnpm infra:up && pnpm db:deploy`.
+106. **Mevcut kullanıcılar `email_verified = false` ile başlar** (migration varsayılanı). Üye
+     eklenebilmeleri için bir kez yeniden giriş yapmaları gerekir (`/me` → `upsertFromAuth`).
+     Testlerde token'a `email_verified: true` varsayılanı `test/helpers.ts`'te eklendi.
+107. **Yeni güvenlik testlerinin hepsi ilk seferde geçti** → 16 kuralın her biri bilerek bozuldu
+     (betik: kuralı değiştir → ilgili testi çalıştır → geri al); 16/16 test kırıldı. Eşzamanlılık
+     testi (her biri 5 tekrar) `FOR UPDATE` kaldırılınca kırıldı.
+108. **Bileşen dosyasındaki saf yardımcılar test için dışa aktarılmaz;** (Vite fast refresh bileşen
+     dışı dışa aktarımda tüm modülü yeniler) CSV yardımcıları ayrı modüle alındı
+     (`pages/project/report-csv.ts`) ve orada birim testlendi.

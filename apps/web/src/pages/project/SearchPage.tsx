@@ -1,4 +1,9 @@
-import { FILE_TYPE_FILTERS, type FileTypeFilter, type Project } from '@cde/shared';
+import {
+  FILE_TYPE_FILTERS,
+  isBrowserViewable,
+  type FileTypeFilter,
+  type Project,
+} from '@cde/shared';
 import {
   Anchor,
   Badge,
@@ -144,7 +149,7 @@ export function SearchPage() {
                 ))}
                 {search.data.documents.map(({ document: d, path }) => {
                   const v = d.latestVersion;
-                  const isPdf = /\.pdf$/i.test(d.name);
+                  const isPdf = isBrowserViewable(d.name);
                   const frag = v.derivatives.find(
                     (x) => x.kind === 'fragments' && x.status === 'ready',
                   );

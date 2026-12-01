@@ -7,6 +7,8 @@ export interface AuthUser {
   sub: string;
   username: string;
   email: string | null;
+  /** E-posta Keycloak'ta doğrulanmış mı; doğrulanmamış e-postayla üye eklenmez */
+  emailVerified: boolean;
   name: string | null;
   /** Keycloak realm rolleri (ör. project-creator) */
   roles: string[];
@@ -32,6 +34,7 @@ const claimsSchema = z.object({
   sub: z.string().min(1),
   preferred_username: z.string().min(1),
   email: z.string().optional(),
+  email_verified: z.boolean().optional(),
   name: z.string().optional(),
   realm_access: z.object({ roles: z.array(z.string()) }).optional(),
 });
@@ -69,6 +72,7 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions) {
         sub: claims.sub,
         username: claims.preferred_username,
         email: claims.email ?? null,
+        emailVerified: claims.email_verified === true,
         name: claims.name ?? null,
         roles: claims.realm_access?.roles ?? [],
       };

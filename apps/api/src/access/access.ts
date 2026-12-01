@@ -11,7 +11,7 @@ import type { FastifyRequest } from 'fastify';
 import type { PrismaClient } from '@cde/db';
 import { requireUser } from '../auth/auth.js';
 import type { UserStore } from '../routes/me.js';
-import { forbidden, notFound } from '../http/errors.js';
+import { forbidden, HttpError, notFound } from '../http/errors.js';
 
 export interface Actor {
   id: string;
@@ -194,4 +194,25 @@ export async function requireFolderAccess(
     level,
     subject,
   };
+}
+
+/**
+ * Bir dosyanın klasöründe işlem yetkisi (dilim 1.8a). Önce dosyayı görebilmeli: klasör
+ * görünmüyorsa veya yalnızca yolda kalıyorsa (seviye `none`) 404 — dosyanın varlığı sızmaz.
+ * Dosyayı görüp seviyesi işleme yetmeyene 403.
+ */
+export async function requireDocumentAccess(
+  db: PrismaClient,
+  actor: Actor,
+  folderId: string,
+  action: FolderAction = 'document.read',
+): Promise<FolderAccess> {
+  const access = await requireFolderAccess(db, actor, folderId, 'document.read').catch(
+    (err: unknown) => {
+      if (err instanceof HttpError && err.statusCode === 403) throw notFound('Dosya');
+      throw err;
+    },
+  );
+  if (!canFolder(access.level, action)) throw forbidden();
+  return access;
 }

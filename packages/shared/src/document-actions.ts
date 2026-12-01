@@ -9,7 +9,8 @@ export interface DocumentState {
   lockedById: string | null;
 }
 
-export type DocumentDecision = 'ok' | 'forbidden' | 'locked';
+/** 'not_locked': kilitli olmayan dosyanın kilidi açılmak istendi (409) */
+export type DocumentDecision = 'ok' | 'forbidden' | 'locked' | 'not_locked';
 
 /**
  * Bir dosyada işlem yapılabilir mi? `level` dosyanın klasöründeki etkin seviye.
@@ -37,7 +38,8 @@ export function decideDocumentAction(
     unlock: doc.lockedById === userId ? atLeast(l, 'view') : atLeast(l, 'manage'),
   }[action];
   if (!allowed) return 'forbidden';
-  if (action === 'unlock') return doc.lockedById === null ? 'forbidden' : 'ok';
-  if (action === 'lock') return doc.lockedById === null ? 'ok' : 'locked';
+  if (action === 'unlock') return doc.lockedById === null ? 'not_locked' : 'ok';
+  // Kendi kilidini yeniden kilitlemek değişiklik yapmaz (idempotent)
+  if (action === 'lock') return lockedByOther ? 'locked' : 'ok';
   return lockedByOther ? 'locked' : 'ok';
 }

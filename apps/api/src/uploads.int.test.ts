@@ -151,6 +151,7 @@ describe('yükleme yetkisi', () => {
 
 describe('yükleme ve sürümleme', () => {
   let doc: DocumentItem;
+  let pdf: DocumentItem;
 
   it('gerçek IFC yüklenir: sürüm 1, Fragments türevi bekliyor, dönüştürme işi kuyrukta', async () => {
     const res = await upload('editor', project.rootFolderId, 'BULGARYBAR.ifc', readFileSync(IFC));
@@ -193,6 +194,12 @@ describe('yükleme ve sürümleme', () => {
 
     const ready = await call('viewer', 'GET', `/versions/${v}/derivatives/fragments`);
     expect(ready.status).toBe(200);
+    // 3B görüntüleme de "görüntüleme" kaydı yazar
+    expect(
+      await db.auditLog.findFirst({
+        where: { action: 'version.view', actorId: userId.viewer ?? '', entityId: v },
+      }),
+    ).toMatchObject({ data: { derivative: 'fragments' } });
     expect(await (await fetch(ready.body.url)).text()).toBe('FRAG');
     await infra.deps.derivatives.delete(key);
   });
@@ -230,6 +237,7 @@ describe('yükleme ve sürümleme', () => {
       Buffer.from('%PDF-1.7 test'),
     );
     expect(res.body.latestVersion.derivatives).toEqual([]);
+    pdf = res.body;
     const dl = await call('editor', 'GET', `/versions/${res.body.latestVersion.id}/download`);
     const file = await fetch(dl.body.url);
     expect(file.headers.get('content-disposition')).toContain(
@@ -237,23 +245,60 @@ describe('yükleme ve sürümleme', () => {
     );
   });
 
-  it('görüntüleme adresi ek başlığı olmadan döner ve "görüntüleme" olarak kaydedilir', async () => {
-    const res = await call('viewer', 'GET', `/versions/${doc.latestVersion.id}/view-url`);
+  it('PDF görüntüleme adresi satır içi ve PDF türüyle döner, "görüntüleme" olarak kaydedilir', async () => {
+    const v = pdf.latestVersion.id;
+    const res = await call('viewer', 'GET', `/versions/${v}/view-url`);
     expect(res.status).toBe(200);
+    expect(res.body.expiresInSeconds).toBe(300);
     const file = await fetch(res.body.url);
     expect(file.status).toBe(200);
-    expect(file.headers.get('content-disposition')).toBeNull();
+    expect(file.headers.get('content-disposition')).toBe('inline');
+    expect(file.headers.get('content-type')).toBe('application/pdf');
     const log = await db.auditLog.findFirst({
-      where: {
-        action: 'version.view',
-        actorId: userId.viewer ?? '',
-        entityId: doc.latestVersion.id,
-      },
+      where: { action: 'version.view', actorId: userId.viewer ?? '', entityId: v },
     });
     expect(log).not.toBeNull();
-    expect(
-      (await call('outsider', 'GET', `/versions/${doc.latestVersion.id}/view-url`)).status,
-    ).toBe(404);
+    expect((await call('outsider', 'GET', `/versions/${v}/view-url`)).status).toBe(404);
+  });
+
+  it('PDF dışındaki türlerde görüntüleme adresi verilmez (403); IFC türev üzerinden görüntülenir', async () => {
+    const res = await call('viewer', 'GET', `/versions/${doc.latestVersion.id}/view-url`);
+    expect(res).toMatchObject({ status: 403, body: { error: 'not_viewable' } });
+  });
+
+  it('içerik türü istemciden alınmaz: HTML indirilir ama tarayıcıda çalıştırılamaz', async () => {
+    const body = '<script>alert(document.domain)</script>';
+    const html = await (async () => {
+      const start = await call('editor', 'POST', `/folders/${project.rootFolderId}/uploads`, {
+        fileName: 'tuzak.html',
+        sizeBytes: body.length,
+        contentType: 'text/html',
+      });
+      const { uploadId } = start.body;
+      const urls = await call('editor', 'POST', `/uploads/${uploadId}/parts`, { partNumbers: [1] });
+      const put = await fetch(urls.body.parts[0].url, { method: 'PUT', body });
+      return call('editor', 'POST', `/uploads/${uploadId}/complete`, {
+        parts: [{ partNumber: 1, etag: put.headers.get('etag') ?? '' }],
+      });
+    })();
+    expect(html.status).toBe(201);
+    expect(html.body.latestVersion.contentType).toBe('application/octet-stream');
+    const v = html.body.latestVersion.id;
+    expect((await call('editor', 'GET', `/versions/${v}/view-url`)).status).toBe(403);
+    const dl = await call('editor', 'GET', `/versions/${v}/download`);
+    const file = await fetch(dl.body.url);
+    expect(file.headers.get('content-type')).toBe('application/octet-stream');
+    expect(file.headers.get('content-disposition')).toMatch(/^attachment;/);
+
+    // PDF adıyla HTML türü bildirilse de PDF olarak saklanır ve sunulur
+    const start = await call('editor', 'POST', `/folders/${project.rootFolderId}/uploads`, {
+      fileName: 'sahte.pdf',
+      sizeBytes: 3,
+      contentType: 'text/html',
+    });
+    const row = await db.upload.findUniqueOrThrow({ where: { id: start.body.uploadId } });
+    expect(row.contentType).toBe('application/pdf');
+    await call('editor', 'DELETE', `/uploads/${start.body.uploadId}`);
   });
 
   it('indirme işlem kaydına yazılır; üye olmayan indiremez', async () => {
@@ -275,9 +320,13 @@ describe('yükleme ve sürümleme', () => {
     const where = { principalType: 'member' as const, principalId: userId.viewer ?? '' };
     await db.folderPermission.updateMany({ where, data: { level: 'view' } });
     try {
-      const v = doc.latestVersion.id;
+      const v = pdf.latestVersion.id;
       expect((await call('viewer', 'GET', `/versions/${v}/view-url`)).status).toBe(200);
       expect((await call('viewer', 'GET', `/versions/${v}/download`)).status).toBe(403);
+      // 3B görüntüleme türev üzerinden; orijinal IFC'nin baytları verilmez
+      const ifc = doc.latestVersion.id;
+      expect((await call('viewer', 'GET', `/versions/${ifc}/view-url`)).status).toBe(403);
+      expect((await call('viewer', 'GET', `/versions/${ifc}/download`)).status).toBe(403);
     } finally {
       await db.folderPermission.updateMany({ where, data: { level: 'download' } });
     }
@@ -312,6 +361,10 @@ describe('yükleme hataları', () => {
     const up = await db.upload.findUniqueOrThrow({ where: { id: s.uploadId ?? '' } });
     expect(up.status).toBe('aborted');
     expect(await infra.deps.storage.size(up.storageKey)).toBeNull();
+    const actions = (
+      await db.auditLog.findMany({ where: { entityId: up.id }, orderBy: { createdAt: 'asc' } })
+    ).map((a) => a.action);
+    expect(actions).toEqual(['upload.start', 'upload.reject']);
   });
 
   it('başkasının yüklemesine parça istenemez ve tamamlanamaz (404)', async () => {
@@ -341,11 +394,18 @@ describe('yükleme hataları', () => {
     expect(
       (await call('editor', 'POST', `/uploads/${s.uploadId}/complete`, { parts: s.parts })).status,
     ).toBe(409);
+    expect(
+      await db.auditLog.count({ where: { entityId: s.uploadId ?? '', action: 'upload.abort' } }),
+    ).toBe(1);
   });
 
   it('yükleme sürerken projeden çıkarılan kullanıcı tamamlayamaz', async () => {
     const s = await startAndPut('editor', project.rootFolderId, 'yetkisiz.pdf', Buffer.from('x'));
     await call('admin', 'DELETE', `/projects/${project.id}/members/${userId.editor}`);
+    // Parça adresi de verilmez: projeden çıkan kişi S3'e yazmaya devam edemez
+    expect(
+      (await call('editor', 'POST', `/uploads/${s.uploadId}/parts`, { partNumbers: [1] })).status,
+    ).toBe(404);
     const res = await call('editor', 'POST', `/uploads/${s.uploadId}/complete`, { parts: s.parts });
     expect(res.status).toBe(404);
     expect(

@@ -7,6 +7,7 @@ import {
   folderTreeSchema,
   searchKey,
   sortByName,
+  treePrefixes,
   type Folder,
   type FolderLevel,
 } from '@cde/shared';
@@ -120,14 +121,8 @@ export function folderRoutes(db: PrismaClient, users: UserStore) {
       async (request) => {
         const actor = await getActor(request, users);
         const root = await requireFolderAccess(db, actor, request.params.folderId, 'folder.create');
-        // Tüm ön ekler, sığdan derine
-        const all = new Map<string, string[]>();
-        for (const path of request.body.paths)
-          for (let i = 1; i <= path.length; i++) {
-            const prefix = path.slice(0, i);
-            all.set(JSON.stringify(prefix), prefix);
-          }
-        const ordered = [...all.values()].sort((a, b) => a.length - b.length);
+        // Tüm ön ekler, sığdan derine (sayısı şemada sınırlı)
+        const ordered = treePrefixes(request.body.paths);
 
         for (let attempt = 1; ; attempt++) {
           try {

@@ -7,7 +7,12 @@ export class PrismaUserStore implements UserStore {
   constructor(private readonly prisma: PrismaClient) {}
 
   async upsertFromAuth(user: AuthUser): Promise<Omit<MeResponse, 'canCreateProjects'>> {
-    const profile = { username: user.username, email: user.email, name: user.name };
+    const profile = {
+      username: user.username,
+      email: user.email,
+      emailVerified: user.emailVerified,
+      name: user.name,
+    };
     const row = await this.prisma.user.upsert({
       where: { keycloakSub: user.sub },
       create: { keycloakSub: user.sub, ...profile },

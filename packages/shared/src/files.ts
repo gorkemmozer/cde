@@ -28,6 +28,50 @@ export const fileNameSchema = z
   .regex(/^[^/\\:*?"<>|\u0000-\u001f]+$/, 'Dosya adında / \\ : * ? " < > | olamaz')
   .refine((n) => n !== '.' && n !== '..', 'Geçersiz dosya adı');
 
+/** Dosya adının küçük harf uzantısı (yoksa '') */
+export function fileExtension(fileName: string): string {
+  const dot = fileName.lastIndexOf('.');
+  return dot <= 0 ? '' : fileName.slice(dot + 1).toLowerCase();
+}
+
+/**
+ * Saklanan ve sunulan içerik türü uzantıdan belirlenir; istemcinin bildirdiği tür kullanılmaz.
+ * HTML, SVG, XML, JS gibi tarayıcıda çalışabilecek türler bilerek listede yok (stored XSS):
+ * bunlar `application/octet-stream` olur.
+ */
+const CONTENT_TYPES: Record<string, string> = {
+  pdf: 'application/pdf',
+  ifc: 'application/x-step',
+  dwg: 'image/vnd.dwg',
+  dxf: 'image/vnd.dxf',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  zip: 'application/zip',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+};
+export const OCTET_STREAM = 'application/octet-stream';
+
+export function contentTypeFor(fileName: string): string {
+  return CONTENT_TYPES[fileExtension(fileName)] ?? OCTET_STREAM;
+}
+
+/**
+ * Orijinali tarayıcıda görüntülenebilen tür (`GET /versions/:id/view-url`). Yalnızca PDF:
+ * "Yalnızca görüntüle" seviyesinde diğer türlerin baytları verilmez (ADR 0010 ek, 1.8a).
+ * 3B modeller orijinal değil türev (Fragments) üzerinden görüntülenir.
+ */
+export function isBrowserViewable(fileName: string): boolean {
+  return fileExtension(fileName) === 'pdf';
+}
+
 export const derivativeKindSchema = z.enum(['fragments', 'gltf', 'vectors', 'thumbnail']);
 export type DerivativeKind = z.infer<typeof derivativeKindSchema>;
 export const derivativeStatusSchema = z.enum(['pending', 'processing', 'ready', 'failed']);
@@ -38,8 +82,7 @@ export type DerivativeStatus = z.infer<typeof derivativeStatusSchema>;
  * DWG (vectors) ve SKP (gltf) Faz 2'de eklenecek.
  */
 export function derivativeKindsFor(fileName: string): DerivativeKind[] {
-  const ext = fileName.toLowerCase().split('.').pop();
-  if (ext === 'ifc') return ['fragments'];
+  if (fileExtension(fileName) === 'ifc') return ['fragments'];
   return [];
 }
 
@@ -48,7 +91,8 @@ export function derivativeKindsFor(fileName: string): DerivativeKind[] {
 export const startUploadSchema = z.object({
   fileName: fileNameSchema,
   sizeBytes: z.number().int().positive().max(MAX_UPLOAD_BYTES, 'Dosya en fazla 20 GB olabilir'),
-  contentType: z.string().trim().max(200).default('application/octet-stream'),
+  /** Yok sayılır: tür sunucuda uzantıdan belirlenir (`contentTypeFor`). Eski istemciler için kabul edilir. */
+  contentType: z.string().trim().max(200).optional(),
 });
 export type StartUploadInput = z.input<typeof startUploadSchema>;
 

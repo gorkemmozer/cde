@@ -54,6 +54,8 @@ birim testleri, build) ve `integration` (docker compose, `infra:smoke`, `db:depl
 - `@cde/db`'yi kullanan uygulama (api, worker) `@prisma/client` ve `@prisma/adapter-pg`'yi kendi
   bağımlılığı olarak da listeler: tsup uygulamada listelenmeyen paketleri gömer ve gömülen `pg`
   ESM'de çalışmaz ("Dynamic require of events"). CI'da build edilmiş API'nin açıldığı denetlenir
+- Yarım kalan yüklemeler 24 saat sonra worker'da `sweepStaleUploads` ile iptal edilir
+- Kullanıcı adlarını içeren CSV dışa aktarımı `neutralizeFormula` ile (CSV enjeksiyonu)
 - Türev (derivative) durumları: `pending → processing → ready`, hata: son denemede `failed`;
   worker `processConvert` ile işler, takılanları `sweepPending` yeniden kuyruklar
 - Şemalar API ve web arasında paylaşılıyorsa `packages/shared` içinde tanımlanır
@@ -65,7 +67,8 @@ birim testleri, build) ve `integration` (docker compose, `infra:smoke`, `db:depl
   ama seviyesi yetmeyene 403. Liste ve arama da görünmeyen klasörleri süzer
 - Yeni üye yetki verilmeden hiçbir klasörü görmez; şirket ve roller kurum düzeyidir
   (`/companies`, `/roles`), üyenin projede tek şirketi, birden çok rolü olur
-- Veri değiştiren her işlem aynı transaction içinde `audit()` ile kaydedilir
+- Veri değiştiren her işlem aynı transaction içinde `audit()` ile kaydedilir (yükleme oturumları
+  dahil: `upload.start/abort/reject/expire`); 403'ler API günlüğüne `access denied` yazılır
 - Beklenen hatalar `HttpError` (`apps/api/src/http/errors.ts`) ile fırlatılır; mesajlar Türkçe
 - Dosyalar API üzerinden değil, S3 presigned multipart ile yüklenir (bkz. docs/adr/0009); S3 işlemleri
   `FileStorage`, kuyruk `JobQueue` arayüzüyle (`apps/api/src/infra`) — rotalar S3/BullMQ'yu doğrudan kullanmaz
@@ -88,7 +91,17 @@ birim testleri, build) ve `integration` (docker compose, `infra:smoke`, `db:depl
 - Görüntüleyici sayfaları `React.lazy` ile ayrı parça; ağır bağımlılıklar `vite.config.ts`
   `optimizeDeps.include`'da (`'@cde/viewer2d > pdfjs-dist'` gibi iç içe sözdizimi)
 - Görüntüleme `GET /versions/:id/view-url` (audit `version.view`), indirme `/download`
-  (audit `version.download`, `Content-Disposition: attachment`) — karıştırılmaz
+  (audit `version.download`, `Content-Disposition: attachment`) — karıştırılmaz. `view-url` yalnızca
+  `isBrowserViewable` (PDF) dosyada; diğerlerine 403 (`view` seviyesine orijinal bayt verilmez).
+  3B görüntüleme türev uç noktasıyla, o da `version.view` yazar
+- Dosyaya bağlı uç noktada erişim `requireDocumentAccess` ile (yalnızca yolda görünen klasördeki
+  dosya 404, görünen ama seviyesi yetmeyen 403); `requireFolderAccess` doğrudan kullanılmaz
+- İçerik türü istemciden alınmaz: `contentTypeFor(fileName)` (güvenli liste; HTML/SVG/XML
+  `application/octet-stream`). Presigned GET yanıt türünü ve `Content-Disposition`'ı sabitler
+  (stored XSS). GET adresleri 5 dk (`PRESIGN_TTL_SECONDS`), parça adresleri 1 saat
+- Dosya satırını değiştiren işlem, kilit/silinme denetimini transaction içinde
+  `lockDocumentRow` (`SELECT … FOR UPDATE`) ile güncel satırda yeniden yapar
+- Üye ekleme yalnızca doğrulanmış e-postayla (`users.email_verified`, token `email_verified`)
 - Asenkron işlem tetikleyen kontrollü onay kutuları/anahtarlar iyimser güncellenir (önce state)
 - Mantine `Select`/`MultiSelect` testlerde `combobox` rolüyle bulunur (`textbox` değil); seçenekler
   DOM'da gizli durur, açılan kutunun `aria-controls` listbox'ı içinde aranır

@@ -13,6 +13,7 @@ import { processConvert, type ProcessDeps } from './convert/process.js';
 import { sweepPending } from './convert/sweep.js';
 import { createRedis } from './queues.js';
 import { createObjectStore, createS3 } from './storage.js';
+import { sweepStaleUploads } from './uploads/sweep.js';
 
 const config = loadConfig();
 const connection = createRedis(config.REDIS_URL);
@@ -20,9 +21,10 @@ const db = createPrisma(config.DATABASE_URL);
 const s3 = createS3(config);
 const log = (msg: string) => console.log(`[convert] ${msg}`);
 
+const store = createObjectStore(s3);
 const deps: ProcessDeps = {
   db,
-  store: createObjectStore(s3),
+  store,
   buckets: { files: config.S3_BUCKET_FILES, derivatives: config.S3_BUCKET_DERIVATIVES },
   converters: {
     fragments: {
@@ -55,8 +57,13 @@ const sweep = () =>
   sweepPending(db, enqueue)
     .then((n) => n > 0 && log(`${n} bekleyen türev yeniden kuyruklandı`))
     .catch((err: unknown) => console.error('[sweep]', err));
-void sweep();
-const sweepTimer = setInterval(sweep, 5 * 60_000);
+const sweepUploads = () =>
+  sweepStaleUploads(db, (key, id) => store.abortMultipart(config.S3_BUCKET_FILES, key, id))
+    .then((n) => n > 0 && console.log(`[uploads] ${n} yarım yükleme temizlendi`))
+    .catch((err: unknown) => console.error('[uploads]', err));
+const sweepAll = () => Promise.all([sweep(), sweepUploads()]);
+void sweepAll();
+const sweepTimer = setInterval(sweepAll, 5 * 60_000);
 
 const shutdown = async () => {
   clearInterval(sweepTimer);

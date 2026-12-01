@@ -9,17 +9,29 @@ import {
   sortByName,
   trashSchema,
   type DerivativeKind,
+  type DocumentAction,
+  type FolderLevel,
   type Trash,
 } from '@cde/shared';
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { Prisma, type PrismaClient } from '@cde/db';
-import { getActor, requireFolderAccess, type Actor } from '../access/access.js';
+import {
+  getActor,
+  requireDocumentAccess,
+  requireFolderAccess,
+  type Actor,
+} from '../access/access.js';
 import { audit } from '../access/audit.js';
-import { assertDocumentAction, nameTaken } from '../files/guard.js';
+import {
+  assertCanAddVersion,
+  assertDocumentAction,
+  lockDocumentRow,
+  nameTaken,
+} from '../files/guard.js';
 import { deletedInfo, documentInclude, toDocument } from '../files/mapping.js';
-import { forbidden, HttpError, notFound } from '../http/errors.js';
+import { conflict, forbidden, HttpError, notFound } from '../http/errors.js';
 import type { JobQueue } from '../infra/jobs.js';
 import type { UserStore } from './me.js';
 
@@ -39,14 +51,28 @@ const badRequest = (code: string, message: string) => new HttpError(400, code, m
 async function loadDocument(db: PrismaClient, actor: Actor, documentId: string, deleted = false) {
   const doc = await db.document.findUnique({ where: { id: documentId } });
   if (!doc || Boolean(doc.deletedAt) !== deleted) throw notFound('Dosya');
-  const access = await requireFolderAccess(db, actor, doc.folderId, 'document.read').catch(
-    (err: unknown) => {
-      // Klasörü görmeyen dosyanın varlığını da öğrenmez
-      if (err instanceof HttpError && err.statusCode === 403) throw notFound('Dosya');
-      throw err;
-    },
-  );
+  // Klasörü görmeyen dosyanın varlığını da öğrenmez (404)
+  const access = await requireDocumentAccess(db, actor, doc.folderId);
   return { doc, access };
+}
+
+/**
+ * Transaction içinde dosya satırını kilitler ve kararı güncel satırla yeniden verir (dilim 1.8a):
+ * ön denetimden sonra başka biri kilitlediyse 423, silindiyse/taşındıysa 409.
+ */
+async function recheck(
+  tx: Tx,
+  doc: { id: string; folderId: string },
+  level: FolderLevel,
+  actorId: string,
+  action: DocumentAction,
+  deleted = false,
+) {
+  const fresh = await lockDocumentRow(tx, doc.id);
+  if (Boolean(fresh.deletedAt) !== deleted || fresh.folderId !== doc.folderId)
+    throw conflict('Dosya bu sırada değişti; sayfayı yenileyin');
+  assertDocumentAction(level, fresh, actorId, action);
+  return fresh;
 }
 
 async function documentItem(db: PrismaClient | Tx, id: string) {
@@ -159,6 +185,7 @@ export function fileOperationRoutes({ db, users, jobs }: FileOperationDeps) {
         if (name === doc.name) return documentItem(db, doc.id);
         await assertDocumentNameFree(db, doc.folderId, name);
         return db.$transaction(async (tx) => {
+          await recheck(tx, doc, access.level, actor.id, 'rename');
           await tx.document.update({
             where: { id: doc.id },
             data: { name, nameSearch: searchKey(name) },
@@ -190,6 +217,7 @@ export function fileOperationRoutes({ db, users, jobs }: FileOperationDeps) {
           throw badRequest('other_project', 'Dosya başka bir projeye taşınamaz');
         await assertDocumentNameFree(db, targetFolderId, doc.name);
         return db.$transaction(async (tx) => {
+          await recheck(tx, doc, access.level, actor.id, 'move');
           await tx.document.update({ where: { id: doc.id }, data: { folderId: targetFolderId } });
           await audit(tx, {
             projectId: doc.projectId,
@@ -225,10 +253,13 @@ export function fileOperationRoutes({ db, users, jobs }: FileOperationDeps) {
         const { documentId, versionId, toQueue } = await withVersionRetry(() =>
           db.$transaction(async (tx) => {
             // Hedefte aynı ad varsa onun yeni sürümü olur (silinmişse geri gelir)
-            const existing = await tx.document.findUnique({
+            const same = await tx.document.findUnique({
               where: { folderId_name: { folderId: targetFolderId, name: doc.name } },
+              select: { id: true },
             });
-            if (existing) assertDocumentAction(target.level, existing, actor.id, 'newVersion');
+            const existing = same ? await lockDocumentRow(tx, same.id) : null;
+            // Silinmiş hedefi yalnızca geri yükleyebilen getirir (ADR 0011, 1.8a)
+            if (existing) assertCanAddVersion(target.level, existing, actor.id);
             const into = existing
               ? await tx.document.update({
                   where: { id: existing.id },
@@ -278,6 +309,7 @@ export function fileOperationRoutes({ db, users, jobs }: FileOperationDeps) {
         const { doc, access } = await loadDocument(db, actor, request.params.documentId);
         assertDocumentAction(access.level, doc, actor.id, 'delete');
         await db.$transaction(async (tx) => {
+          await recheck(tx, doc, access.level, actor.id, 'delete');
           await tx.document.update({
             where: { id: doc.id },
             data: { deletedAt: new Date(), deletedById: actor.id },
@@ -303,6 +335,7 @@ export function fileOperationRoutes({ db, users, jobs }: FileOperationDeps) {
         const { doc, access } = await loadDocument(db, actor, request.params.documentId, true);
         assertDocumentAction(access.level, doc, actor.id, 'restore');
         return db.$transaction(async (tx) => {
+          await recheck(tx, doc, access.level, actor.id, 'restore', true);
           await tx.document.update({
             where: { id: doc.id },
             data: { deletedAt: null, deletedById: null },
@@ -329,6 +362,9 @@ export function fileOperationRoutes({ db, users, jobs }: FileOperationDeps) {
         const { locked } = request.body;
         assertDocumentAction(access.level, doc, actor.id, locked ? 'lock' : 'unlock');
         return db.$transaction(async (tx) => {
+          const fresh = await recheck(tx, doc, access.level, actor.id, locked ? 'lock' : 'unlock');
+          // Kendi kilidini yeniden kilitlemek değişiklik yapmaz
+          if (locked && fresh.lockedById === actor.id) return documentItem(tx, doc.id);
           await tx.document.update({
             where: { id: doc.id },
             data: locked
@@ -341,7 +377,7 @@ export function fileOperationRoutes({ db, users, jobs }: FileOperationDeps) {
             action: locked ? 'document.lock' : 'document.unlock',
             entityType: 'document',
             entityId: doc.id,
-            data: locked ? {} : { lockedById: doc.lockedById },
+            data: locked ? {} : { lockedById: fresh.lockedById },
           });
           return documentItem(tx, doc.id);
         });
@@ -364,6 +400,7 @@ export function fileOperationRoutes({ db, users, jobs }: FileOperationDeps) {
         assertDocumentAction(access.level, doc, actor.id, 'makeCurrent');
         const { versionId, toQueue } = await withVersionRetry(() =>
           db.$transaction(async (tx) => {
+            await recheck(tx, doc, access.level, actor.id, 'makeCurrent');
             const last = await tx.version.aggregate({
               where: { documentId: doc.id },
               _max: { number: true },

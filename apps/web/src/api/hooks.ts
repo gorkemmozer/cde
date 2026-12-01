@@ -310,7 +310,8 @@ export function useDerivativeUrl(versionId: string, kind: 'fragments') {
         downloadUrlSchema.parse(d),
       ),
     enabled,
-    staleTime: 5 * 60_000,
+    // Adres 5 dk geçerli (PRESIGN_TTL_SECONDS); süresi dolmadan yenilenir
+    staleTime: 2 * 60_000,
   });
 }
 
@@ -322,7 +323,8 @@ export function useViewUrl(versionId: string) {
     queryFn: () =>
       apiFetch(`/versions/${versionId}/view-url`, getToken, (d) => downloadUrlSchema.parse(d)),
     enabled,
-    staleTime: 5 * 60_000,
+    // Adres 5 dk geçerli (PRESIGN_TTL_SECONDS); süresi dolmadan yenilenir
+    staleTime: 2 * 60_000,
   });
 }
 
