@@ -3,14 +3,20 @@ import {
   CONVERT_JOB_OPTIONS,
   convertJobId,
   convertJobSchema,
+  EMAIL_JOB_OPTIONS,
+  emailJobId,
+  emailJobSchema,
   QUEUES,
   type ConvertJob,
+  type EmailJob,
 } from '@cde/shared';
 import { Queue, Worker } from 'bullmq';
 import { loadConfig } from './config.js';
 import { ifcToFragments } from './convert/ifc.js';
 import { processConvert, type ProcessDeps } from './convert/process.js';
 import { sweepPending } from './convert/sweep.js';
+import { processEmail, sweepPendingEmails } from './email/process.js';
+import { createSmtpSender } from './email/smtp.js';
 import { createRedis } from './queues.js';
 import { createObjectStore, createS3 } from './storage.js';
 import { sweepStaleUploads } from './uploads/sweep.js';
@@ -65,8 +71,46 @@ const sweepAll = () => Promise.all([sweep(), sweepUploads()]);
 void sweepAll();
 const sweepTimer = setInterval(sweepAll, 5 * 60_000);
 
+// Bildirim e-postaları (ADR 0013); SMTP yapılandırılmamışsa yalnızca uygulama içi bildirim
+const email = config.SMTP_HOST ? startEmail() : undefined;
+function startEmail() {
+  const sender = createSmtpSender(config);
+  const w = new Worker(
+    QUEUES.email,
+    async (job) => {
+      const { notificationId } = emailJobSchema.parse(job.data);
+      return processEmail(db, sender, config.APP_URL, notificationId);
+    },
+    { connection, concurrency: 2 },
+  );
+  w.on('failed', (job, err) => console.error(`[email] başarısız: ${job?.id}: ${err.message}`));
+  const q = new Queue<EmailJob>(QUEUES.email, { connection });
+  const sweepEmails = () =>
+    sweepPendingEmails(db, async (notificationId) => {
+      await q.add(
+        'email',
+        { notificationId },
+        { ...EMAIL_JOB_OPTIONS, jobId: emailJobId({ notificationId }) },
+      );
+    })
+      .then((n) => n > 0 && console.log(`[email] ${n} bekleyen e-posta yeniden kuyruklandı`))
+      .catch((err: unknown) => console.error('[email]', err));
+  void sweepEmails();
+  const timer = setInterval(sweepEmails, 60_000);
+  console.log(
+    `[email] "${QUEUES.email}" kuyruğu dinleniyor (${config.SMTP_HOST}:${config.SMTP_PORT})`,
+  );
+  return { worker: w, queue: q, timer };
+}
+if (!email) console.log('[email] SMTP_HOST yok: e-posta bildirimi kapalı');
+
 const shutdown = async () => {
   clearInterval(sweepTimer);
+  if (email) {
+    clearInterval(email.timer);
+    await email.worker.close();
+    await email.queue.close();
+  }
   await worker.close();
   await queue.close();
   await db.$disconnect();
