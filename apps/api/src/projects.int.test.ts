@@ -39,6 +39,8 @@ async function call(
 }
 
 let project: Project;
+let companyId: string;
+let roleIds: string[] = [];
 const userId: Partial<Record<Who, string>> = {};
 const idOf = (who: Who) => {
   const id = userId[who];
@@ -63,6 +65,8 @@ afterAll(async () => {
   await db.project.deleteMany({ where: { createdById: { in: ids } } });
   await db.auditLog.deleteMany({ where: { actorId: { in: ids } } });
   await db.user.deleteMany({ where: { id: { in: ids } } });
+  await db.company.deleteMany({ where: { name: { endsWith: run } } });
+  await db.role.deleteMany({ where: { name: { endsWith: run } } });
   await app.close();
   await infra.close();
 });
@@ -87,9 +91,11 @@ describe('projeler', () => {
     });
     expect(res.status).toBe(201);
     project = projectSchema.parse(res.body);
-    expect(project).toMatchObject({ code: `BLG-${run.toUpperCase()}`, myRole: 'admin' });
+    expect(project).toMatchObject({ code: `BLG-${run.toUpperCase()}`, isAdmin: true });
     const root = await db.folder.findUniqueOrThrow({ where: { id: project.rootFolderId } });
     expect(root).toMatchObject({ parentId: null, name: ROOT_FOLDER_NAME, projectId: project.id });
+    // ADR 0010: yeni projede varsayılan klasör yetkisi yok (yönetici zaten her yerde Yönet)
+    expect(await db.folderPermission.count({ where: { folderId: root.id } })).toBe(0);
   });
 
   it('aynı kod ikinci kez kullanılamaz', async () => {
@@ -112,40 +118,88 @@ describe('projeler', () => {
   });
 });
 
+describe('şirketler ve roller (kurum listesi)', () => {
+  it('project-creator ekler, herkes listeler; ad tekrarlanamaz (Türkçe büyük/küçük harf)', async () => {
+    const c = await call('creator', 'POST', '/companies', {
+      name: `Yapı Çelik ${run}`,
+      trade: 'Çelik',
+    });
+    expect(c.status).toBe(201);
+    companyId = c.body.id;
+    expect(
+      (await call('creator', 'POST', '/companies', { name: `YAPI ÇELİK ${run}` })).status,
+    ).toBe(409);
+    expect((await call('editor', 'POST', '/companies', { name: `Başka ${run}` })).status).toBe(403);
+    const list = (await call('viewer', 'GET', '/companies')).body as { id: string }[];
+    expect(list.map((x) => x.id)).toContain(companyId);
+
+    const r1 = await call('creator', 'POST', '/roles', { name: `Statik Mühendisi ${run}` });
+    const r2 = await call('creator', 'POST', '/roles', { name: `Şantiye Şefi ${run}` });
+    expect([r1.status, r2.status]).toEqual([201, 201]);
+    roleIds = [r1.body.id, r2.body.id];
+    expect((await call('editor', 'POST', '/roles', { name: `X ${run}` })).status).toBe(403);
+    expect(
+      ((await call('viewer', 'GET', '/roles')).body as { id: string }[]).map((x) => x.id),
+    ).toEqual(expect.arrayContaining(roleIds));
+  });
+});
+
 describe('üyeler', () => {
-  it('yönetici e-postayla üye ekler; büyük/küçük harf fark etmez', async () => {
+  it('yönetici e-postayla üye ekler: şirket, roller ve kök klasör seviyesiyle', async () => {
     const e = await call('creator', 'POST', `/projects/${project.id}/members`, {
       email: `EDITOR-${run}@int.test`,
-      role: 'editor',
+      companyId,
+      roleIds,
+      rootLevel: 'edit',
     });
     expect(e.status).toBe(201);
-    expect(e.body).toMatchObject({ userId: userId.editor, role: 'editor' });
+    expect(e.body).toMatchObject({
+      userId: userId.editor,
+      isAdmin: false,
+      company: { id: companyId },
+    });
+    expect(e.body.roles.map((r: { id: string }) => r.id).sort()).toEqual([...roleIds].sort());
     const v = await call('creator', 'POST', `/projects/${project.id}/members`, {
       email: `viewer-${run}@int.test`,
-      role: 'viewer',
+      rootLevel: 'download',
     });
     expect(v.status).toBe(201);
+    expect(v.body).toMatchObject({ company: null, roles: [] });
+  });
+
+  it('olmayan şirket veya rol reddedilir', async () => {
+    const bad = await call('creator', 'POST', `/projects/${project.id}/members`, {
+      email: `outsider-${run}@int.test`,
+      companyId: randomUUID(),
+    });
+    expect(bad).toMatchObject({ status: 400, body: { error: 'invalid_company' } });
+    const badRole = await call(
+      'creator',
+      'PATCH',
+      `/projects/${project.id}/members/${userId.viewer}`,
+      {
+        roleIds: [randomUUID()],
+      },
+    );
+    expect(badRole).toMatchObject({ status: 400, body: { error: 'invalid_role' } });
   });
 
   it('hiç giriş yapmamış kullanıcı eklenemez; aynı üye iki kez eklenemez', async () => {
     const r1 = await call('creator', 'POST', `/projects/${project.id}/members`, {
       email: `yok-${run}@int.test`,
-      role: 'viewer',
     });
     expect(r1).toMatchObject({ status: 404, body: { error: 'user_not_found' } });
     const r2 = await call('creator', 'POST', `/projects/${project.id}/members`, {
       email: `viewer-${run}@int.test`,
-      role: 'viewer',
     });
     expect(r2.status).toBe(409);
   });
 
-  it('düzenleyici üye ekleyemez; görüntüleyici üyeleri görebilir; üye olmayan göremez', async () => {
+  it('yönetici olmayan üye ekleyemez; üyeler listeyi görebilir; üye olmayan göremez', async () => {
     expect(
       (
         await call('editor', 'POST', `/projects/${project.id}/members`, {
           email: `outsider-${run}@int.test`,
-          role: 'viewer',
         })
       ).status,
     ).toBe(403);
@@ -155,12 +209,12 @@ describe('üyeler', () => {
     expect((await call('outsider', 'GET', `/projects/${project.id}/members`)).status).toBe(404);
   });
 
-  it('son yönetici rolünü düşüremez ve çıkarılamaz', async () => {
+  it('son yönetici yöneticilikten çıkarılamaz ve projeden çıkarılamaz', async () => {
     const demote = await call(
       'creator',
       'PATCH',
       `/projects/${project.id}/members/${userId.creator}`,
-      { role: 'editor' },
+      { isAdmin: false },
     );
     expect(demote).toMatchObject({ status: 409, body: { error: 'last_admin' } });
     const remove = await call(
@@ -169,27 +223,62 @@ describe('üyeler', () => {
       `/projects/${project.id}/members/${userId.creator}`,
     );
     expect(remove.status).toBe(409);
+    expect(
+      (await call('creator', 'PATCH', `/projects/${project.id}/members/${userId.creator}`, {}))
+        .status,
+    ).toBe(400);
   });
 
-  it('rol değiştirilebilir; çıkarılan üye erişimini kaybeder', async () => {
+  it('yöneticilik, şirket ve roller değiştirilebilir', async () => {
     const up = await call('creator', 'PATCH', `/projects/${project.id}/members/${userId.viewer}`, {
-      role: 'editor',
+      isAdmin: true,
+      companyId,
+      roleIds: [roleIds[0]],
     });
-    expect(up.body).toMatchObject({ role: 'editor' });
-    await call('creator', 'PATCH', `/projects/${project.id}/members/${userId.viewer}`, {
-      role: 'viewer',
-    });
+    expect(up.body).toMatchObject({ isAdmin: true, company: { id: companyId } });
+    expect(up.body.roles).toHaveLength(1);
+    expect((await call('viewer', 'GET', `/projects/${project.id}`)).body.isAdmin).toBe(true);
+    const down = await call(
+      'creator',
+      'PATCH',
+      `/projects/${project.id}/members/${userId.viewer}`,
+      {
+        isAdmin: false,
+        companyId: null,
+        roleIds: [],
+      },
+    );
+    expect(down.body).toMatchObject({ isAdmin: false, company: null, roles: [] });
+  });
 
+  it('yetki verilmeden eklenen üye projeyi görür ama hiçbir klasörü görmez (ADR 0010)', async () => {
     await call('creator', 'POST', `/projects/${project.id}/members`, {
       email: `outsider-${run}@int.test`,
-      role: 'viewer',
     });
     expect((await call('outsider', 'GET', `/projects/${project.id}`)).status).toBe(200);
+    expect((await call('outsider', 'GET', `/folders/${project.rootFolderId}`)).status).toBe(404);
+  });
+
+  it('çıkarılan üye erişimini ve kişisel klasör yetkilerini kaybeder', async () => {
+    await db.folderPermission.create({
+      data: {
+        folderId: project.rootFolderId,
+        principalType: 'member',
+        principalId: idOf('outsider'),
+        level: 'view',
+      },
+    });
+    expect((await call('outsider', 'GET', `/folders/${project.rootFolderId}`)).status).toBe(200);
     expect(
       (await call('creator', 'DELETE', `/projects/${project.id}/members/${userId.outsider}`))
         .status,
     ).toBe(204);
     expect((await call('outsider', 'GET', `/projects/${project.id}`)).status).toBe(404);
+    expect(
+      await db.folderPermission.count({
+        where: { principalType: 'member', principalId: idOf('outsider') },
+      }),
+    ).toBe(0);
   });
 });
 
@@ -200,10 +289,10 @@ describe('klasörler', () => {
     const res = await call('viewer', 'GET', `/folders/${project.rootFolderId}`);
     expect(res.status).toBe(200);
     expect(res.body.path).toEqual([{ id: project.rootFolderId, name: ROOT_FOLDER_NAME }]);
-    expect(res.body.folder.myRole).toBe('viewer');
+    expect(res.body.folder.myLevel).toBe('download');
   });
 
-  it('görüntüleyici klasör açamaz; düzenleyici açabilir', async () => {
+  it('İndir seviyesi klasör açamaz; Düzenle açabilir', async () => {
     expect(
       (await call('viewer', 'POST', '/folders', { parentId: project.rootFolderId, name: 'Mimari' }))
         .status,
@@ -258,12 +347,17 @@ describe('klasörler', () => {
     ).toBe(404);
   });
 
-  it('klasör yetkisi görüntüleyiciyi o klasör ve altında yükseltir, başka yerde değil', async () => {
-    await db.folderGrant.create({
-      data: { folderId: mimariId, userId: idOf('viewer'), role: 'editor' },
+  it('alt klasörde yetki yükseltilir: o klasör ve altında, başka yerde değil', async () => {
+    await db.folderPermission.create({
+      data: {
+        folderId: mimariId,
+        principalType: 'member',
+        principalId: idOf('viewer'),
+        level: 'upload',
+      },
     });
     const root = await call('viewer', 'GET', `/folders/${project.rootFolderId}`);
-    expect(root.body.folders.find((f: { id: string }) => f.id === mimariId).myRole).toBe('editor');
+    expect(root.body.folders.find((f: { id: string }) => f.id === mimariId).myLevel).toBe('upload');
 
     expect(
       (
@@ -279,10 +373,62 @@ describe('klasörler', () => {
     ).toBe(403);
   });
 
-  it('üyelikten çıkarılınca klasör yetkisi de geçersiz olur', async () => {
-    await call('creator', 'DELETE', `/projects/${project.id}/members/${userId.viewer}`);
-    expect((await call('viewer', 'GET', `/folders/${mimariId}`)).status).toBe(404);
-    expect(await db.folderGrant.count({ where: { userId: idOf('viewer') } })).toBe(0);
+  it('rol, şirket ve "tüm üyeler" girdileri uygulanır; görünmeyen klasör listede yok ve 404', async () => {
+    // outsider: yetkisiz üye; yalnızca yolda kalan kök görünür, içeriği görünmez
+    await call('creator', 'POST', `/projects/${project.id}/members`, {
+      email: `outsider-${run}@int.test`,
+    });
+    const statik = await call('creator', 'POST', '/folders', {
+      parentId: project.rootFolderId,
+      name: 'Statik',
+    });
+    const gizli = await call('creator', 'POST', '/folders', {
+      parentId: project.rootFolderId,
+      name: 'Gizli',
+    });
+    await db.folderPermission.create({
+      data: { folderId: statik.body.id, principalType: 'all', principalId: 'all', level: 'view' },
+    });
+    const root = await call('outsider', 'GET', `/folders/${project.rootFolderId}`);
+    expect(root.status).toBe(200);
+    expect(root.body.folder.myLevel).toBe('none');
+    expect(root.body.documents).toEqual([]);
+    expect(root.body.folders.map((f: { name: string }) => f.name)).toEqual(['Statik']);
+    expect((await call('outsider', 'GET', `/folders/${gizli.body.id}`)).status).toBe(404);
+    // Yolda kalan klasör görünür (404 değil) ama seviyesi olmadığı için yazamaz (403)
+    expect(
+      (await call('outsider', 'POST', '/folders', { parentId: project.rootFolderId, name: 'Q' }))
+        .status,
+    ).toBe(403);
+
+    // Rol (editor'un rolü) ve şirket girdileri
+    await db.folderPermission.createMany({
+      data: [
+        {
+          folderId: gizli.body.id,
+          principalType: 'role',
+          principalId: roleIds[1] as string,
+          level: 'manage',
+        },
+        {
+          folderId: statik.body.id,
+          principalType: 'company',
+          principalId: companyId,
+          level: 'manage',
+        },
+      ],
+    });
+    const asEditor = await call('editor', 'GET', `/folders/${project.rootFolderId}`);
+    const levelOf = (name: string) =>
+      asEditor.body.folders.find((f: { name: string }) => f.name === name).myLevel;
+    expect([levelOf('Gizli'), levelOf('Statik'), levelOf('Mimari')]).toEqual([
+      'manage',
+      'manage',
+      'edit',
+    ]);
+    // viewer'ın rolü ve şirketi yok: Gizli görünmez değil (kökte download) ama manage almaz
+    const asViewer = await call('viewer', 'GET', `/folders/${gizli.body.id}`);
+    expect(asViewer.body.folder.myLevel).toBe('download');
   });
 });
 
@@ -292,7 +438,7 @@ describe('arşivleme', () => {
     const id = res.body.id as string;
     await call('creator', 'POST', `/projects/${id}/members`, {
       email: `editor-${run}@int.test`,
-      role: 'editor',
+      rootLevel: 'edit',
     });
     expect((await call('editor', 'DELETE', `/projects/${id}`)).status).toBe(403);
 
@@ -316,7 +462,7 @@ describe('işlem kaydı', () => {
     for (const a of [
       'project.create',
       'member.add',
-      'member.role',
+      'member.update',
       'member.remove',
       'folder.create',
     ]) {

@@ -95,11 +95,11 @@ beforeAll(async () => {
     .body;
   await call('admin', 'POST', `/projects/${project.id}/members`, {
     email: `editor-${run}@up.test`,
-    role: 'editor',
+    rootLevel: 'edit',
   });
   await call('admin', 'POST', `/projects/${project.id}/members`, {
     email: `viewer-${run}@up.test`,
-    role: 'viewer',
+    rootLevel: 'download',
   });
 });
 
@@ -269,6 +269,18 @@ describe('yükleme ve sürümleme', () => {
     expect(
       (await call('outsider', 'GET', `/versions/${doc.latestVersion.id}/download`)).status,
     ).toBe(404);
+  });
+
+  it('"Yalnızca görüntüle" seviyesi görüntüler ama indiremez (ADR 0010)', async () => {
+    const where = { principalType: 'member' as const, principalId: userId.viewer ?? '' };
+    await db.folderPermission.updateMany({ where, data: { level: 'view' } });
+    try {
+      const v = doc.latestVersion.id;
+      expect((await call('viewer', 'GET', `/versions/${v}/view-url`)).status).toBe(200);
+      expect((await call('viewer', 'GET', `/versions/${v}/download`)).status).toBe(403);
+    } finally {
+      await db.folderPermission.updateMany({ where, data: { level: 'download' } });
+    }
   });
 
   it('eşzamanlı iki yükleme aynı yeni adı kullanırsa sürüm 1 ve 2 olur', async () => {

@@ -1,4 +1,10 @@
-import { addMemberSchema, memberSchema, updateMemberSchema, type Member } from '@cde/shared';
+import {
+  addMemberSchema,
+  memberSchema,
+  sortByName,
+  updateMemberSchema,
+  type Member,
+} from '@cde/shared';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -9,7 +15,9 @@ import { conflict, HttpError, notFound } from '../http/errors.js';
 import type { UserStore } from './me.js';
 
 const memberSelect = {
-  role: true,
+  isAdmin: true,
+  company: { select: { id: true, name: true } },
+  roles: { select: { role: { select: { id: true, name: true } } } },
   user: { select: { id: true, username: true, name: true, email: true } },
 } as const;
 
@@ -19,22 +27,41 @@ function toMember(m: Prisma.ProjectMemberGetPayload<{ select: typeof memberSelec
     username: m.user.username,
     name: m.user.name,
     email: m.user.email,
-    role: m.role,
+    isAdmin: m.isAdmin,
+    company: m.company,
+    roles: sortByName(m.roles.map((r) => r.role)),
   };
 }
 
 const projectParams = z.object({ projectId: z.uuid() });
 const memberParams = z.object({ projectId: z.uuid(), userId: z.uuid() });
 
-/** Son yöneticinin rolü düşürülemez veya projeden çıkarılamaz. */
+/** Son proje yöneticisi yöneticilikten çıkarılamaz veya projeden çıkarılamaz. */
 async function assertNotLastAdmin(tx: Prisma.TransactionClient, projectId: string, userId: string) {
   const target = await tx.projectMember.findUnique({
     where: { projectId_userId: { projectId, userId } },
   });
   if (!target) throw notFound('Üye');
-  if (target.role !== 'admin') return;
-  const admins = await tx.projectMember.count({ where: { projectId, role: 'admin' } });
+  if (!target.isAdmin) return;
+  const admins = await tx.projectMember.count({ where: { projectId, isAdmin: true } });
   if (admins <= 1) throw new HttpError(409, 'last_admin', 'Projenin son yöneticisi kaldırılamaz');
+}
+
+/** Şirket ve rollerin kurum listesinde var olduğunu doğrular. */
+async function assertRefs(
+  tx: Prisma.TransactionClient,
+  companyId: string | null | undefined,
+  roleIds: string[] | undefined,
+) {
+  if (companyId && !(await tx.company.findUnique({ where: { id: companyId } }))) {
+    throw new HttpError(400, 'invalid_company', 'Şirket bulunamadı');
+  }
+  if (roleIds?.length) {
+    const unique = [...new Set(roleIds)];
+    if ((await tx.role.count({ where: { id: { in: unique } } })) !== unique.length) {
+      throw new HttpError(400, 'invalid_role', 'Rol bulunamadı');
+    }
+  }
 }
 
 export function memberRoutes(db: PrismaClient, users: UserStore) {
@@ -62,9 +89,10 @@ export function memberRoutes(db: PrismaClient, users: UserStore) {
       async (request, reply) => {
         const actor = await getActor(request, users);
         const { projectId } = request.params;
+        const { email, isAdmin, companyId, roleIds, rootLevel } = request.body;
         await requireProjectAccess(db, actor, projectId, 'member.manage');
         const user = await db.user.findFirst({
-          where: { email: { equals: request.body.email, mode: 'insensitive' } },
+          where: { email: { equals: email, mode: 'insensitive' } },
           select: { id: true },
         });
         if (!user) {
@@ -80,17 +108,39 @@ export function memberRoutes(db: PrismaClient, users: UserStore) {
         if (existing) throw conflict('Kullanıcı zaten projenin üyesi');
 
         const member = await db.$transaction(async (tx) => {
+          await assertRefs(tx, companyId, roleIds);
           const m = await tx.projectMember.create({
-            data: { projectId, userId: user.id, role: request.body.role },
+            data: {
+              projectId,
+              userId: user.id,
+              isAdmin,
+              companyId,
+              roles: { create: [...new Set(roleIds)].map((roleId) => ({ roleId })) },
+            },
             select: memberSelect,
           });
+          // Kolaylık: kök klasörde kişiye seviye (ADR 0010 §5); verilmezse hiçbir klasörü görmez
+          if (rootLevel && !isAdmin) {
+            const root = await tx.folder.findFirstOrThrow({
+              where: { projectId, parentId: null },
+              select: { id: true },
+            });
+            await tx.folderPermission.create({
+              data: {
+                folderId: root.id,
+                principalType: 'member',
+                principalId: user.id,
+                level: rootLevel,
+              },
+            });
+          }
           await audit(tx, {
             projectId,
             actorId: actor.id,
             action: 'member.add',
             entityType: 'user',
             entityId: user.id,
-            data: { role: request.body.role },
+            data: { isAdmin, companyId, roleIds, rootLevel: rootLevel ?? null },
           });
           return m;
         });
@@ -106,25 +156,34 @@ export function memberRoutes(db: PrismaClient, users: UserStore) {
       async (request) => {
         const actor = await getActor(request, users);
         const { projectId, userId } = request.params;
+        const { isAdmin, companyId, roleIds } = request.body;
         await requireProjectAccess(db, actor, projectId, 'member.manage');
         return db.$transaction(async (tx) => {
-          if (request.body.role !== 'admin') await assertNotLastAdmin(tx, projectId, userId);
-          const m = await tx.projectMember
-            .update({
-              where: { projectId_userId: { projectId, userId } },
-              data: { role: request.body.role },
-              select: memberSelect,
-            })
-            .catch(() => {
-              throw notFound('Üye');
+          if (isAdmin === false) await assertNotLastAdmin(tx, projectId, userId);
+          await assertRefs(tx, companyId, roleIds);
+          const where = { projectId_userId: { projectId, userId } };
+          if (!(await tx.projectMember.findUnique({ where }))) throw notFound('Üye');
+          if (roleIds) {
+            await tx.projectMemberRole.deleteMany({ where: { projectId, userId } });
+            await tx.projectMemberRole.createMany({
+              data: [...new Set(roleIds)].map((roleId) => ({ projectId, userId, roleId })),
             });
+          }
+          const m = await tx.projectMember.update({
+            where,
+            data: {
+              ...(isAdmin !== undefined && { isAdmin }),
+              ...(companyId !== undefined && { companyId }),
+            },
+            select: memberSelect,
+          });
           await audit(tx, {
             projectId,
             actorId: actor.id,
-            action: 'member.role',
+            action: 'member.update',
             entityType: 'user',
             entityId: userId,
-            data: { role: request.body.role },
+            data: request.body,
           });
           return toMember(m);
         });
@@ -141,7 +200,10 @@ export function memberRoutes(db: PrismaClient, users: UserStore) {
         await db.$transaction(async (tx) => {
           await assertNotLastAdmin(tx, projectId, userId);
           await tx.projectMember.delete({ where: { projectId_userId: { projectId, userId } } });
-          await tx.folderGrant.deleteMany({ where: { userId, folder: { projectId } } });
+          // Kişiye verilmiş klasör yetkileri de kalkar (yeniden eklenirse sıfırdan başlar)
+          await tx.folderPermission.deleteMany({
+            where: { principalType: 'member', principalId: userId, folder: { projectId } },
+          });
           await audit(tx, {
             projectId,
             actorId: actor.id,

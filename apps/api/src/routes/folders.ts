@@ -1,11 +1,12 @@
 import {
+  canFolder,
   createFolderSchema,
   folderContentsSchema,
   folderSchema,
   searchKey,
   sortByName,
   type Folder,
-  type ProjectRole,
+  type FolderLevel,
 } from '@cde/shared';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
@@ -19,13 +20,13 @@ import type { UserStore } from './me.js';
 
 function toFolder(
   f: { id: string; parentId: string | null; name: string; createdAt: Date },
-  myRole: ProjectRole,
+  myLevel: FolderLevel,
 ): Folder {
   return {
     id: f.id,
     parentId: f.parentId,
     name: f.name,
-    myRole,
+    myLevel,
     createdAt: f.createdAt.toISOString(),
   };
 }
@@ -45,33 +46,24 @@ export function folderRoutes(db: PrismaClient, users: UserStore) {
       async (request) => {
         const actor = await getActor(request, users);
         const access = await requireFolderAccess(db, actor, request.params.folderId, 'folder.read');
-        // Türkçe sıralama veritabanında değil uygulamada (DB collation bayt sırası)
+        // Türkçe sıralama veritabanında değil uygulamada (DB collation bayt sırası).
+        // Görünmeyen alt klasörler listelenmez; yalnızca yolda kalan klasörün içeriği gösterilmez.
         const children = sortByName(
-          await db.folder.findMany({ where: { parentId: access.folder.id } }),
-        );
-        // Alt klasörlerdeki ek yetkiler bu listede yansıtılır
-        const grants = await db.folderGrant.findMany({
-          where: { userId: actor.id, folderId: { in: children.map((c) => c.id) } },
-        });
-        const grantOf = new Map(grants.map((g) => [g.folderId, g.role]));
-        const rank = { viewer: 0, editor: 1, admin: 2 } as const;
-        return {
-          folder: toFolder(access.folder, access.role),
-          path: access.path,
-          folders: children.map((c) => {
-            const g = grantOf.get(c.id);
-            return toFolder(c, g && rank[g] > rank[access.role] ? g : access.role);
-          }),
-          documents: sortByName(
-            (
-              await db.document.findMany({
-                where: { folderId: access.folder.id, deletedAt: null },
-                include: documentInclude,
-              })
-            )
-              .map(toDocument)
-              .filter((d) => d !== null),
+          (await db.folder.findMany({ where: { parentId: access.folder.id } })).filter((c) =>
+            access.traversable.has(c.id),
           ),
+        );
+        const documents = canFolder(access.level, 'document.read')
+          ? await db.document.findMany({
+              where: { folderId: access.folder.id, deletedAt: null },
+              include: documentInclude,
+            })
+          : [];
+        return {
+          folder: toFolder(access.folder, access.level),
+          path: access.path,
+          folders: children.map((c) => toFolder(c, access.levels.get(c.id) ?? 'none')),
+          documents: sortByName(documents.map(toDocument).filter((d) => d !== null)),
         };
       },
     );
@@ -111,7 +103,7 @@ export function folderRoutes(db: PrismaClient, users: UserStore) {
           });
           return f;
         });
-        return reply.code(201).send(toFolder(folder, parent.role));
+        return reply.code(201).send(toFolder(folder, parent.level));
       },
     );
   };

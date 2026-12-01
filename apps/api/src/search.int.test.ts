@@ -66,11 +66,11 @@ beforeAll(async () => {
   project = (await call('admin', 'POST', '/projects', { name: 'Arama', code: `SE-${run}` })).body;
   await call('admin', 'POST', `/projects/${project.id}/members`, {
     email: `editor-${run}@se.test`,
-    role: 'editor',
+    rootLevel: 'edit',
   });
   await call('admin', 'POST', `/projects/${project.id}/members`, {
     email: `viewer-${run}@se.test`,
-    role: 'viewer',
+    rootLevel: 'download',
   });
   const statik = (
     await call('editor', 'POST', '/folders', { parentId: project.rootFolderId, name: 'Statik' })
@@ -164,5 +164,31 @@ describe('arama', () => {
     });
     expect((await search('viewer', { q: 'x', type: 'exe' })).status).toBe(400);
     expect((await search('outsider', { q: 'celik' })).status).toBe(404);
+  });
+
+  it('yalnızca görüntüleme yetkisi olan klasörler aranır (ADR 0010)', async () => {
+    await call('admin', 'POST', `/projects/${project.id}/members`, {
+      email: `outsider-${run}@se.test`,
+    });
+    // Yetkisiz üye: hiçbir şey bulamaz
+    expect(docNames((await search('outsider', { q: 'celik' })).body)).toEqual([]);
+    expect((await search('outsider', { q: 'statik' })).body.folders).toEqual([]);
+
+    // Statik'te Görüntüle: Statik altı bulunur, kökteki belgeler bulunmaz
+    const statik = await db.folder.findFirstOrThrow({
+      where: { projectId: project.id, name: 'Statik' },
+    });
+    await db.folderPermission.create({
+      data: {
+        folderId: statik.id,
+        principalType: 'member',
+        principalId: userId.outsider ?? '',
+        level: 'view',
+      },
+    });
+    expect(docNames((await search('outsider', { q: 'celik' })).body)).toHaveLength(2);
+    expect(docNames((await search('outsider', { q: 'yalitim' })).body)).toEqual([]);
+    const folders = (await search('outsider', { q: 'celik' })).body.folders;
+    expect(folders.map((f) => f.folder.myLevel)).toEqual(['view']);
   });
 });

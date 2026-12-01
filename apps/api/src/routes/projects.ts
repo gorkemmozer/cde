@@ -11,7 +11,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { getActor, requireProjectAccess } from '../access/access.js';
 import { audit } from '../access/audit.js';
-import type { PrismaClient, ProjectRole } from '@cde/db';
+import type { PrismaClient } from '@cde/db';
 import { conflict, forbidden, notFound } from '../http/errors.js';
 import type { UserStore } from './me.js';
 
@@ -35,7 +35,7 @@ function toProject(
     createdAt: Date;
     folders: { id: string }[];
   },
-  myRole: ProjectRole,
+  isAdmin: boolean,
 ): Project {
   const root = p.folders[0];
   if (!root) throw new Error(`Projenin kök klasörü yok: ${p.id}`);
@@ -45,7 +45,7 @@ function toProject(
     code: p.code,
     description: p.description,
     rootFolderId: root.id,
-    myRole,
+    isAdmin,
     createdAt: p.createdAt.toISOString(),
   };
 }
@@ -61,10 +61,10 @@ export function projectRoutes(db: PrismaClient, users: UserStore) {
         const actor = await getActor(request, users);
         const memberships = await db.projectMember.findMany({
           where: { userId: actor.id, project: { archivedAt: null } },
-          select: { role: true, project: { select: projectSelect } },
+          select: { isAdmin: true, project: { select: projectSelect } },
           orderBy: { project: { name: 'asc' } },
         });
-        return sortByName(memberships.map((m) => toProject(m.project, m.role)));
+        return sortByName(memberships.map((m) => toProject(m.project, m.isAdmin)));
       },
     );
 
@@ -86,7 +86,7 @@ export function projectRoutes(db: PrismaClient, users: UserStore) {
               code,
               description: description ?? null,
               createdById: actor.id,
-              members: { create: { userId: actor.id, role: 'admin' } },
+              members: { create: { userId: actor.id, isAdmin: true } },
               folders: {
                 create: {
                   name: ROOT_FOLDER_NAME,
@@ -107,7 +107,7 @@ export function projectRoutes(db: PrismaClient, users: UserStore) {
           });
           return p;
         });
-        return reply.code(201).send(toProject(project, 'admin'));
+        return reply.code(201).send(toProject(project, true));
       },
     );
 
@@ -116,7 +116,7 @@ export function projectRoutes(db: PrismaClient, users: UserStore) {
       { schema: { params: z.object({ projectId: z.uuid() }), response: { 200: projectSchema } } },
       async (request) => {
         const actor = await getActor(request, users);
-        const { role } = await requireProjectAccess(
+        const { isAdmin } = await requireProjectAccess(
           db,
           actor,
           request.params.projectId,
@@ -127,7 +127,7 @@ export function projectRoutes(db: PrismaClient, users: UserStore) {
           select: projectSelect,
         });
         if (!p) throw notFound('Proje');
-        return toProject(p, role);
+        return toProject(p, isAdmin);
       },
     );
 

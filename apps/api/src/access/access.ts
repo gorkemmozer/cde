@@ -1,4 +1,12 @@
-import { can, effectiveFolderRole, type ProjectAction, type ProjectRole } from '@cde/shared';
+import {
+  canFolder,
+  canProject,
+  folderLevels,
+  type FolderAction,
+  type FolderLevel,
+  type ProjectAction,
+  type Subject,
+} from '@cde/shared';
 import type { FastifyRequest } from 'fastify';
 import type { PrismaClient } from '@cde/db';
 import { requireUser } from '../auth/auth.js';
@@ -23,8 +31,32 @@ export function getActor(request: FastifyRequest, users: UserStore): Promise<Act
   return actor;
 }
 
+/** Üyeliği yetki hesabının öznesine çevirir; üye değilse veya proje arşivliyse null. */
+async function loadSubject(
+  db: PrismaClient,
+  actor: Actor,
+  projectId: string,
+): Promise<Subject | null> {
+  const member = await db.projectMember.findUnique({
+    where: { projectId_userId: { projectId, userId: actor.id } },
+    select: {
+      isAdmin: true,
+      companyId: true,
+      roles: { select: { roleId: true } },
+      project: { select: { archivedAt: true } },
+    },
+  });
+  if (!member || member.project.archivedAt) return null;
+  return {
+    isAdmin: member.isAdmin,
+    userId: actor.id,
+    companyId: member.companyId,
+    roleIds: member.roles.map((r) => r.roleId),
+  };
+}
+
 /**
- * Projede işlem yetkisini doğrular. Üye olmayan için 404 (projenin varlığı sızmaz),
+ * Projede işlem yetkisini doğrular (ADR 0010). Üye olmayan için 404 (projenin varlığı sızmaz),
  * üye ama yetkisiz için 403.
  */
 export async function requireProjectAccess(
@@ -32,59 +64,105 @@ export async function requireProjectAccess(
   actor: Actor,
   projectId: string,
   action: ProjectAction,
-): Promise<{ role: ProjectRole }> {
-  const member = await db.projectMember.findUnique({
-    where: { projectId_userId: { projectId, userId: actor.id } },
-    select: { role: true, project: { select: { archivedAt: true } } },
-  });
-  if (!member || member.project.archivedAt) throw notFound('Proje');
-  if (!can(member.role, action)) throw forbidden();
-  return { role: member.role };
+): Promise<Subject> {
+  const subject = await loadSubject(db, actor, projectId);
+  if (!subject) throw notFound('Proje');
+  if (!canProject(subject, action)) throw forbidden();
+  return subject;
 }
 
-export interface FolderAccess {
+export interface ProjectFolderLevels {
+  /** Her klasörün etkin seviyesi */
+  levels: Map<string, FolderLevel>;
+  /**
+   * Gezilebilir klasörler: seviyesi `none`'dan yüksek olanlar ve böyle bir alt klasöre giden
+   * yoldaki üst klasörler (adı görünür, içeriği görünmez – ADR 0010 §2).
+   */
+  traversable: Set<string>;
+}
+
+/** Projenin tüm klasörleri ve özneye uygulanan yetki girdileri iki sorguda okunur. */
+export async function projectFolderLevels(
+  db: PrismaClient,
+  projectId: string,
+  subject: Subject,
+): Promise<ProjectFolderLevels> {
+  const [folders, entries] = await Promise.all([
+    db.folder.findMany({ where: { projectId }, select: { id: true, parentId: true } }),
+    subject.isAdmin
+      ? Promise.resolve([])
+      : db.folderPermission.findMany({
+          where: {
+            folder: { projectId },
+            OR: [
+              { principalType: 'all' },
+              { principalType: 'member', principalId: subject.userId },
+              { principalType: 'role', principalId: { in: [...subject.roleIds] } },
+              ...(subject.companyId
+                ? [{ principalType: 'company' as const, principalId: subject.companyId }]
+                : []),
+            ],
+          },
+          select: { folderId: true, principalType: true, principalId: true, level: true },
+        }),
+  ]);
+  const levels = folderLevels(folders, entries, subject);
+  const parentOf = new Map(folders.map((f) => [f.id, f.parentId]));
+  const traversable = new Set<string>();
+  for (const [id, level] of levels) {
+    if (level === 'none') continue;
+    for (
+      let cur: string | null | undefined = id;
+      cur && !traversable.has(cur);
+      cur = parentOf.get(cur)
+    ) {
+      traversable.add(cur);
+    }
+  }
+  return { levels, traversable };
+}
+
+export interface FolderAccess extends ProjectFolderLevels {
   folder: { id: string; projectId: string; parentId: string | null; name: string; createdAt: Date };
   /** Kökten bu klasöre (dahil) */
   path: { id: string; name: string }[];
-  role: ProjectRole;
+  /** Bu klasördeki etkin seviye */
+  level: FolderLevel;
+  subject: Subject;
 }
 
-/** Klasörde işlem yetkisini doğrular; etkin rol = proje rolü + zincirdeki klasör yetkileri. */
+/**
+ * Klasörde işlem yetkisini doğrular. Görünmeyen klasör 404 (varlığı sızmaz); görünen ama seviyesi
+ * yetmeyen 403. `folder.read` gezilebilir (yolda kalan) klasörde de geçer; içerik ayrıca süzülür.
+ */
 export async function requireFolderAccess(
   db: PrismaClient,
   actor: Actor,
   folderId: string,
-  action: ProjectAction,
+  action: FolderAction,
 ): Promise<FolderAccess> {
   const folder = await db.folder.findUnique({ where: { id: folderId } });
   if (!folder) throw notFound('Klasör');
+  const subject = await loadSubject(db, actor, folder.projectId);
+  if (!subject) throw notFound('Klasör');
 
-  const member = await db.projectMember.findUnique({
-    where: { projectId_userId: { projectId: folder.projectId, userId: actor.id } },
-    select: { role: true, project: { select: { archivedAt: true } } },
-  });
-  if (!member || member.project.archivedAt) throw notFound('Klasör');
+  const access = await projectFolderLevels(db, folder.projectId, subject);
+  const level = access.levels.get(folder.id) ?? 'none';
+  if (!access.traversable.has(folder.id)) throw notFound('Klasör');
+  if (!(action === 'folder.read' || canFolder(level, action))) throw forbidden();
 
-  // Kök klasöre kadar yürü (derinlik küçük; gerekirse özyinelemeli sorguya çevrilir)
+  // Yol: kökten bu klasöre; klasörler zaten bellekte değil, yalnızca zincir okunur
   const chain = [folder];
   for (let cur = folder; cur.parentId;) {
     const parent = await db.folder.findUniqueOrThrow({ where: { id: cur.parentId } });
     chain.push(parent);
     cur = parent;
   }
-  const grants = await db.folderGrant.findMany({
-    where: { userId: actor.id, folderId: { in: chain.map((f) => f.id) } },
-    select: { role: true },
-  });
-  const role = effectiveFolderRole(
-    member.role,
-    grants.map((g) => g.role),
-  );
-  if (!role || !can(role, action)) throw forbidden();
-
   return {
+    ...access,
     folder,
     path: chain.reverse().map((f) => ({ id: f.id, name: f.name })),
-    role,
+    level,
+    subject,
   };
 }

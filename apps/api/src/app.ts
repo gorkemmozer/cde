@@ -11,6 +11,7 @@ import { uploadRoutes } from './routes/uploads.js';
 import { memberRoutes } from './routes/members.js';
 import { projectRoutes } from './routes/projects.js';
 import { searchRoutes } from './routes/search.js';
+import { directoryRoutes } from './routes/directory.js';
 import { healthRoutes, type HealthCheck } from './routes/health.js';
 import { meRoutes, type UserStore } from './routes/me.js';
 
@@ -38,6 +39,7 @@ export function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
   app.register(meRoutes(deps.users));
   app.register(projectRoutes(deps.db, deps.users));
   app.register(memberRoutes(deps.db, deps.users));
+  app.register(directoryRoutes(deps.db, deps.users));
   app.register(folderRoutes(deps.db, deps.users));
   app.register(uploadRoutes(deps));
   app.register(searchRoutes(deps.db, deps.users));

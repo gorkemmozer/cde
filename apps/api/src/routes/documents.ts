@@ -56,7 +56,7 @@ export function documentRoutes(
           },
         });
         if (!version || version.document.deletedAt) throw notFound('Sürüm');
-        await requireFolderAccess(db, actor, version.document.folderId, 'document.read');
+        await requireFolderAccess(db, actor, version.document.folderId, 'document.download');
         await db.$transaction((tx) =>
           audit(tx, {
             projectId: version.document.projectId,

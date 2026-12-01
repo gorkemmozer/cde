@@ -1,4 +1,5 @@
 import {
+  canFolder,
   FILE_TYPE_FILTERS,
   searchKey,
   searchQuerySchema,
@@ -10,7 +11,7 @@ import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { Prisma, PrismaClient } from '@cde/db';
-import { getActor, requireProjectAccess } from '../access/access.js';
+import { getActor, projectFolderLevels, requireProjectAccess } from '../access/access.js';
 import { documentInclude, toDocument } from '../files/mapping.js';
 import type { UserStore } from './me.js';
 
@@ -31,15 +32,22 @@ export function searchRoutes(db: PrismaClient, users: UserStore) {
       async (request): Promise<SearchResult> => {
         const actor = await getActor(request, users);
         const { projectId } = request.params;
-        // Bugün klasör yetkisi yalnızca yükseltir: her üye her klasörü okur. Kısıtlayıcı klasör
-        // yetkileri gelirse (dilim 1.7) sonuçlar okunabilir klasörlere göre süzülmeli.
-        const { role } = await requireProjectAccess(db, actor, projectId, 'document.read');
+        const subject = await requireProjectAccess(db, actor, projectId, 'project.read');
         const { q, type, uploadedBy, from, to } = request.query;
         const key = searchKey(q);
         const docFilters = Boolean(type || uploadedBy || from || to);
         if (!key && !docFilters) return { folders: [], documents: [], truncated: false };
 
-        const where: Prisma.DocumentWhereInput = { projectId, deletedAt: null };
+        // Yalnızca görüntüleme yetkisi olan klasörler aranır (ADR 0010: yetkisiz klasör görünmez)
+        const { levels } = await projectFolderLevels(db, projectId, subject);
+        const readable = [...levels]
+          .filter(([, level]) => canFolder(level, 'document.read'))
+          .map(([id]) => id);
+        const where: Prisma.DocumentWhereInput = {
+          projectId,
+          deletedAt: null,
+          folderId: { in: readable },
+        };
         const and: Prisma.DocumentWhereInput[] = [];
         if (key) and.push({ nameSearch: { contains: key } });
         if (type)
@@ -68,7 +76,11 @@ export function searchRoutes(db: PrismaClient, users: UserStore) {
         const folderRows =
           key && !docFilters
             ? await db.folder.findMany({
-                where: { projectId, nameSearch: { contains: key }, parentId: { not: null } },
+                where: {
+                  id: { in: readable },
+                  nameSearch: { contains: key },
+                  parentId: { not: null },
+                },
                 take: CANDIDATES,
               })
             : [];
@@ -92,7 +104,7 @@ export function searchRoutes(db: PrismaClient, users: UserStore) {
             id: f.id,
             parentId: f.parentId,
             name: f.name,
-            myRole: role,
+            myLevel: levels.get(f.id) ?? 'none',
             createdAt: f.createdAt.toISOString(),
           },
           path: pathTo(f.id),
