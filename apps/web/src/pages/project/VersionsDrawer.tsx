@@ -1,20 +1,24 @@
 import { Badge, Button, Drawer, Group, Skeleton, Stack, Table, Text } from '@mantine/core';
-import { useDocumentVersions, useDownload } from '../../api/hooks.js';
+import { useDocumentVersions, useDownload, useFileOperations } from '../../api/hooks.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
 import { DERIVATIVE_STATUS, formatBytes, formatDateTime } from '../../labels.js';
 
 export function VersionsDrawer({
   documentId,
   canDownload,
+  canMakeCurrent,
   onClose,
 }: {
   documentId: string | null;
   /** "Yalnızca görüntüle" seviyesinde indirme düğmesi gösterilmez (ADR 0010) */
   canDownload: boolean;
+  /** Önceki sürümü güncel yapma (Düzenle; kilit başkasında değilse – ADR 0011) */
+  canMakeCurrent: boolean;
   onClose: () => void;
 }) {
   const versions = useDocumentVersions(documentId);
   const download = useDownload();
+  const { makeCurrent } = useFileOperations();
 
   return (
     <Drawer
@@ -25,7 +29,7 @@ export function VersionsDrawer({
       title={versions.data?.document.name ?? 'Sürüm geçmişi'}
     >
       <Stack>
-        <ErrorAlert error={versions.error ?? download.error} />
+        <ErrorAlert error={versions.error ?? download.error ?? makeCurrent.error} />
         {versions.isPending && <Skeleton h={120} />}
         {versions.data && (
           <Table aria-label="Sürüm geçmişi">
@@ -50,6 +54,11 @@ export function VersionsDrawer({
                         </Badge>
                       )}
                     </Group>
+                    {v.restoredFromNumber !== null && (
+                      <Text size="xs" c="dimmed">
+                        v{v.restoredFromNumber} sürümünden
+                      </Text>
+                    )}
                     {v.derivatives.map((d) => (
                       <Badge
                         key={d.kind}
@@ -74,6 +83,18 @@ export function VersionsDrawer({
                         aria-label={`v${v.number} indir`}
                       >
                         İndir
+                      </Button>
+                    )}
+                    {canMakeCurrent && i > 0 && (
+                      <Button
+                        size="compact-xs"
+                        variant="subtle"
+                        ml={4}
+                        loading={makeCurrent.isPending && makeCurrent.variables === v.id}
+                        onClick={() => makeCurrent.mutate(v.id)}
+                        aria-label={`v${v.number} güncel yap`}
+                      >
+                        Güncel yap
                       </Button>
                     )}
                   </Table.Td>

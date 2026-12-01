@@ -5,6 +5,7 @@ import {
   downloadUrlSchema,
   folderContentsSchema,
   folderPermissionsSchema,
+  trashSchema,
   permissionReportSchema,
   type SetFolderPermissionInput,
   folderSchema,
@@ -397,4 +398,71 @@ export function usePermissionReport(projectId: string) {
       ),
     enabled,
   });
+}
+
+/** Klasörün "Silinenler" listesi (ADR 0011) */
+export function useTrash(folderId: string | null) {
+  const { getToken, enabled } = useToken();
+  return useQuery({
+    queryKey: ['folders', folderId ?? '', 'trash'],
+    queryFn: () => apiFetch(`/folders/${folderId}/trash`, getToken, (d) => trashSchema.parse(d)),
+    enabled: enabled && folderId !== null,
+  });
+}
+
+/** Dosya ve klasör işlemleri; her işlem klasör, sürüm ve arama önbelleğini yeniler */
+export function useFileOperations() {
+  const { getToken } = useToken();
+  const qc = useQueryClient();
+  const onSuccess = async () => {
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ['folders'] }),
+      qc.invalidateQueries({ queryKey: ['documents'] }),
+      qc.invalidateQueries({ queryKey: ['projects'] }),
+    ]);
+  };
+  const doc = (d: unknown) => documentSchema.parse(d);
+  const useOp = <I>(fn: (input: I) => Promise<unknown>) =>
+    useMutation({ mutationFn: fn, onSuccess });
+  return {
+    renameDocument: useOp(({ id, name }: { id: string; name: string }) =>
+      apiFetch(`/documents/${id}`, getToken, doc, { method: 'PATCH', body: { name } }),
+    ),
+    moveDocument: useOp(({ id, targetFolderId }: { id: string; targetFolderId: string }) =>
+      apiFetch(`/documents/${id}/move`, getToken, doc, {
+        method: 'POST',
+        body: { targetFolderId },
+      }),
+    ),
+    copyDocument: useOp(({ id, targetFolderId }: { id: string; targetFolderId: string }) =>
+      apiFetch(`/documents/${id}/copy`, getToken, doc, {
+        method: 'POST',
+        body: { targetFolderId },
+      }),
+    ),
+    deleteDocument: useOp((id: string) =>
+      apiFetch(`/documents/${id}`, getToken, none, { method: 'DELETE' }),
+    ),
+    restoreDocument: useOp((id: string) =>
+      apiFetch(`/documents/${id}/restore`, getToken, doc, { method: 'POST' }),
+    ),
+    lockDocument: useOp(({ id, locked }: { id: string; locked: boolean }) =>
+      apiFetch(`/documents/${id}/lock`, getToken, doc, { method: 'PUT', body: { locked } }),
+    ),
+    makeCurrent: useOp((versionId: string) =>
+      apiFetch(`/versions/${versionId}/make-current`, getToken, doc, { method: 'POST' }),
+    ),
+    renameFolder: useOp(({ id, name }: { id: string; name: string }) =>
+      apiFetch(`/folders/${id}`, getToken, none, { method: 'PATCH', body: { name } }),
+    ),
+    moveFolder: useOp(({ id, targetFolderId }: { id: string; targetFolderId: string }) =>
+      apiFetch(`/folders/${id}/move`, getToken, none, { method: 'POST', body: { targetFolderId } }),
+    ),
+    deleteFolder: useOp((id: string) =>
+      apiFetch(`/folders/${id}`, getToken, none, { method: 'DELETE' }),
+    ),
+    restoreFolder: useOp((id: string) =>
+      apiFetch(`/folders/${id}/restore`, getToken, none, { method: 'POST' }),
+    ),
+  };
 }

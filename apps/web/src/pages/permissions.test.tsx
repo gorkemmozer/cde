@@ -1,5 +1,5 @@
 // Yetki bazlı görünürlük (ADR 0010): düğmeler yalnızca yetkisi olana görünür.
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../routes.js';
@@ -189,6 +189,63 @@ describe('yetki bazlı görünürlük', () => {
     expect(await screen.findByRole('tab', { name: 'Yetki raporu' })).toBeInTheDocument();
     expect(await screen.findByTestId('report-Statik')).toHaveTextContent('Düzenle');
     expect(screen.getByTestId('report-Proje Dosyaları')).toHaveTextContent('—');
+  });
+
+  it('dosya menüsü seviyeye, sahipliğe ve kilide göre işlem gösterir (ADR 0011)', async () => {
+    const OTHER = '0193a5b0-0000-7000-8000-000000000099';
+    const doc = (name: string, createdById: string, lock: unknown = null) => ({
+      id: name === 'benim.pdf' ? SUB : COMPANY,
+      folderId: ROOT,
+      name,
+      createdById,
+      lock,
+      versionCount: 1,
+      latestVersion: {
+        id: '0193a5b0-0000-7000-8000-0000000000e1',
+        number: 1,
+        sizeBytes: 10,
+        contentType: 'application/pdf',
+        uploadedBy: { id: createdById, name: 'X' },
+        createdAt: '2026-11-30T10:00:00.000Z',
+        derivatives: [],
+        restoredFromNumber: null,
+      },
+    });
+    mockApi(
+      atRoot(false, [
+        200,
+        {
+          ...root('upload'),
+          documents: [
+            doc('benim.pdf', ME.id),
+            doc('onun.pdf', OTHER, {
+              by: { id: OTHER, name: 'Veli' },
+              at: '2026-11-30T10:00:00.000Z',
+            }),
+          ],
+        },
+      ]),
+    );
+    renderWithProviders(<AppRoutes />, { route: `/projects/${P}` });
+    // Açılan menünün kendi listesi (kapanan menü geçiş sırasında DOM'da kalır)
+    const items = async (name: string) => {
+      const button = await screen.findByRole('button', { name: `${name} işlemleri` });
+      await userEvent.click(button);
+      const dropdown = await waitFor(() => {
+        const el = document.getElementById(button.getAttribute('aria-controls') ?? '');
+        if (!el) throw new Error('menü açılmadı');
+        return el;
+      });
+      const list = within(dropdown)
+        .getAllByRole('menuitem', { hidden: true })
+        .map((m) => m.textContent);
+      await userEvent.keyboard('{Escape}');
+      return list;
+    };
+    expect(await items('benim.pdf')).toEqual(['Yeniden adlandır', 'Kopyala', 'Sil']);
+    expect(await items('onun.pdf')).toEqual(['Kopyala']);
+    expect(screen.getByLabelText('Kilitli: Veli')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Silinenler' })).toBeInTheDocument();
   });
 
   it('API hatası Türkçe mesajla gösterilir', async () => {

@@ -1,4 +1,12 @@
-import { canFolder, folderNameSchema, type Project } from '@cde/shared';
+import {
+  canFolder,
+  decideDocumentAction,
+  fileNameSchema,
+  folderNameSchema,
+  type DocumentItem,
+  type Folder,
+  type Project,
+} from '@cde/shared';
 import {
   Anchor,
   Badge,
@@ -18,10 +26,17 @@ import {
 import { useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router';
 import { ApiError } from '../../api/client.js';
-import { useCreateFolder, useFolder } from '../../api/hooks.js';
+import { useCreateFolder, useFileOperations, useFolder, useMe } from '../../api/hooks.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
 import { DERIVATIVE_STATUS, formatBytes, formatDate, formatDateTime } from '../../labels.js';
 import { useUploads } from '../../upload/useUploads.js';
+import {
+  DocumentMenu,
+  FolderMenu,
+  FolderPickerModal,
+  NameModal,
+  TrashDrawer,
+} from './FileActions.js';
 import { UploadPanel } from './UploadPanel.js';
 import { FolderPermissionsDrawer } from './FolderPermissionsDrawer.js';
 import { VersionsDrawer } from './VersionsDrawer.js';
@@ -34,6 +49,18 @@ export function FolderBrowser() {
   const [creating, setCreating] = useState(false);
   const [historyOf, setHistoryOf] = useState<string | null>(null);
   const [permissionsOf, setPermissionsOf] = useState<string | null>(null);
+  const [trashOpen, setTrashOpen] = useState(false);
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const ops = useFileOperations();
+  const me = useMe();
+  const userId = me.data?.id;
+  // Menüden doğrudan yapılan işlemlerin (kilit, sil) son hatası
+  const [opError, setOpError] = useState<unknown>();
+  const run = (p: Promise<unknown>) => {
+    setOpError(undefined);
+    p.catch((e: unknown) => setOpError(e));
+  };
+  const closeDialog = () => setDialog(null);
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const link = (id: string) => `/projects/${project.id}/folders/${id}`;
@@ -83,6 +110,11 @@ export function FolderBrowser() {
           )}
         </Breadcrumbs>
         <Group gap="xs">
+          {level && level !== 'none' && (
+            <Button size="xs" variant="subtle" onClick={() => setTrashOpen(true)}>
+              Silinenler
+            </Button>
+          )}
           {canFolder(level, 'folder.manage') && (
             <Button size="xs" variant="default" onClick={() => setPermissionsOf(folderId)}>
               Yetkiler
@@ -127,6 +159,7 @@ export function FolderBrowser() {
       ) : (
         <ErrorAlert error={folder.error} />
       )}
+      <ErrorAlert error={opError} />
       {level === 'none' && (
         <Text c="dimmed" size="sm">
           Bu klasörün içeriğini görme yetkiniz yok; yalnızca erişebildiğiniz alt klasörler
@@ -163,6 +196,7 @@ export function FolderBrowser() {
                 <Table.Th>Boyut</Table.Th>
                 <Table.Th>Son değişiklik</Table.Th>
                 <Table.Th>Durum</Table.Th>
+                <Table.Th w={40} />
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
@@ -177,6 +211,21 @@ export function FolderBrowser() {
                   <Table.Td />
                   <Table.Td>{formatDate(f.createdAt)}</Table.Td>
                   <Table.Td />
+                  <Table.Td>
+                    <FolderMenu
+                      folder={f}
+                      onAction={(a) => {
+                        if (a === 'delete') {
+                          if (window.confirm(`"${f.name}" klasörü ve içindekiler silinsin mi?`))
+                            run(ops.deleteFolder.mutateAsync(f.id));
+                        } else
+                          setDialog({
+                            kind: a === 'rename' ? 'renameFolder' : 'moveFolder',
+                            folder: f,
+                          });
+                      }}
+                    />
+                  </Table.Td>
                 </Table.Tr>
               ))}
               {folder.data.documents.map((d) => {
@@ -190,6 +239,17 @@ export function FolderBrowser() {
                       >
                         <Text c="blue">📄 {d.name}</Text>
                       </UnstyledButton>
+                      {d.lock && (
+                        <Text
+                          span
+                          ml={6}
+                          size="sm"
+                          title={`Kilitleyen: ${d.lock.by.name}`}
+                          aria-label={`Kilitli: ${d.lock.by.name}`}
+                        >
+                          🔒
+                        </Text>
+                      )}
                     </Table.Td>
                     <Table.Td>
                       <Badge variant="light" size="sm" tt="none">
@@ -240,6 +300,30 @@ export function FolderBrowser() {
                         ),
                       )}
                     </Table.Td>
+                    <Table.Td>
+                      <DocumentMenu
+                        doc={d}
+                        level={level}
+                        userId={userId}
+                        onAction={(a) => {
+                          if (a === 'lock' || a === 'unlock')
+                            run(ops.lockDocument.mutateAsync({ id: d.id, locked: a === 'lock' }));
+                          else if (a === 'delete') {
+                            if (
+                              window.confirm(
+                                `"${d.name}" silinsin mi? Silinenlerden geri yüklenebilir.`,
+                              )
+                            )
+                              run(ops.deleteDocument.mutateAsync(d.id));
+                          } else
+                            setDialog({
+                              kind:
+                                a === 'rename' ? 'renameDoc' : a === 'move' ? 'moveDoc' : 'copyDoc',
+                              doc: d,
+                            });
+                        }}
+                      />
+                    </Table.Td>
                   </Table.Tr>
                 );
               })}
@@ -257,10 +341,125 @@ export function FolderBrowser() {
       <VersionsDrawer
         documentId={historyOf}
         canDownload={canFolder(level, 'document.download')}
+        canMakeCurrent={(() => {
+          const d = folder.data?.documents.find((x) => x.id === historyOf);
+          return (
+            !!d &&
+            !!userId &&
+            decideDocumentAction(
+              level,
+              { createdById: d.createdById, lockedById: d.lock?.by.id ?? null },
+              userId,
+              'makeCurrent',
+            ) === 'ok'
+          );
+        })()}
         onClose={() => setHistoryOf(null)}
       />
+      <TrashDrawer
+        folderId={trashOpen ? folderId : null}
+        level={level}
+        userId={userId}
+        pending={ops.restoreDocument.isPending || ops.restoreFolder.isPending}
+        error={ops.restoreDocument.error ?? ops.restoreFolder.error}
+        onRestoreDocument={(id) => ops.restoreDocument.mutate(id)}
+        onRestoreFolder={(id) => ops.restoreFolder.mutate(id)}
+        onClose={() => setTrashOpen(false)}
+      />
+      {dialog && (
+        <OperationDialog
+          dialog={dialog}
+          folderId={folderId}
+          rootFolderId={project.rootFolderId}
+          ops={ops}
+          onClose={closeDialog}
+        />
+      )}
     </Stack>
   );
+}
+
+type Dialog =
+  | { kind: 'renameDoc' | 'moveDoc' | 'copyDoc'; doc: DocumentItem }
+  | { kind: 'renameFolder' | 'moveFolder'; folder: Folder };
+
+/** Ad veya hedef klasör isteyen işlemlerin penceresi; başarıda kapanır */
+function OperationDialog({
+  dialog,
+  folderId,
+  rootFolderId,
+  ops,
+  onClose,
+}: {
+  dialog: Dialog;
+  folderId: string;
+  rootFolderId: string;
+  ops: ReturnType<typeof useFileOperations>;
+  onClose: () => void;
+}) {
+  const done = { onSuccess: onClose };
+  switch (dialog.kind) {
+    case 'renameDoc':
+      return (
+        <NameModal
+          title="Dosyayı yeniden adlandır"
+          initial={dialog.doc.name}
+          schema={fileNameSchema}
+          pending={ops.renameDocument.isPending}
+          error={ops.renameDocument.error}
+          onSubmit={(name) => ops.renameDocument.mutate({ id: dialog.doc.id, name }, done)}
+          onClose={onClose}
+        />
+      );
+    case 'renameFolder':
+      return (
+        <NameModal
+          title="Klasörü yeniden adlandır"
+          initial={dialog.folder.name}
+          schema={folderNameSchema}
+          pending={ops.renameFolder.isPending}
+          error={ops.renameFolder.error}
+          onSubmit={(name) => ops.renameFolder.mutate({ id: dialog.folder.id, name }, done)}
+          onClose={onClose}
+        />
+      );
+    case 'moveDoc':
+    case 'copyDoc': {
+      const m = dialog.kind === 'moveDoc' ? ops.moveDocument : ops.copyDocument;
+      const verb = dialog.kind === 'moveDoc' ? 'taşı' : 'kopyala';
+      return (
+        <FolderPickerModal
+          title={`"${dialog.doc.name}" dosyasını ${verb}`}
+          actionLabel={`Buraya ${verb}`}
+          rootFolderId={rootFolderId}
+          startFolderId={folderId}
+          required="document.upload"
+          forbiddenIds={[folderId]}
+          pending={m.isPending}
+          error={m.error}
+          onPick={(targetFolderId) => m.mutate({ id: dialog.doc.id, targetFolderId }, done)}
+          onClose={onClose}
+        />
+      );
+    }
+    case 'moveFolder':
+      return (
+        <FolderPickerModal
+          title={`"${dialog.folder.name}" klasörünü taşı`}
+          actionLabel="Buraya taşı"
+          rootFolderId={rootFolderId}
+          startFolderId={folderId}
+          required="folder.create"
+          forbiddenIds={[folderId, dialog.folder.id]}
+          pending={ops.moveFolder.isPending}
+          error={ops.moveFolder.error}
+          onPick={(targetFolderId) =>
+            ops.moveFolder.mutate({ id: dialog.folder.id, targetFolderId }, done)
+          }
+          onClose={onClose}
+        />
+      );
+  }
 }
 
 function CreateFolderModal({
