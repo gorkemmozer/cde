@@ -82,6 +82,8 @@ export const versionSchema = z.object({
   uploadedBy: z.object({ id: z.uuid(), name: z.string() }),
   createdAt: z.iso.datetime(),
   derivatives: z.array(z.object({ kind: derivativeKindSchema, status: derivativeStatusSchema })),
+  /** "Önceki sürümü güncel yap" ile oluştuysa kaynak sürüm numarası */
+  restoredFromNumber: z.number().int().nullable(),
 });
 export type Version = z.infer<typeof versionSchema>;
 
@@ -89,10 +91,29 @@ export const documentSchema = z.object({
   id: z.uuid(),
   folderId: z.uuid(),
   name: z.string(),
+  createdById: z.uuid(),
+  lock: z.object({ by: z.object({ id: z.uuid(), name: z.string() }), at: z.iso.datetime() }).nullable(),
   versionCount: z.number().int(),
   latestVersion: versionSchema,
 });
 export type DocumentItem = z.infer<typeof documentSchema>;
+
+// --- Dosya işlemleri (ADR 0011) ---
+
+export const renameDocumentSchema = z.object({ name: fileNameSchema });
+export const moveSchema = z.object({ targetFolderId: z.uuid() });
+export const lockSchema = z.object({ locked: z.boolean() });
+
+const deletedBy = {
+  deletedAt: z.iso.datetime(),
+  deletedBy: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+};
+/** Klasörün "Silinenler" listesi: doğrudan bu klasörden silinmiş öğeler */
+export const trashSchema = z.object({
+  folders: z.array(z.object({ id: z.uuid(), name: z.string(), ...deletedBy })),
+  documents: z.array(documentSchema.extend(deletedBy)),
+});
+export type Trash = z.infer<typeof trashSchema>;
 
 export const documentVersionsSchema = z.object({
   document: z.object({ id: z.uuid(), name: z.string(), folderId: z.uuid() }),

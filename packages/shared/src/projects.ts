@@ -85,6 +85,7 @@ export const folderNameSchema = name.regex(
 );
 
 export const createFolderSchema = z.object({ parentId: z.uuid(), name: folderNameSchema });
+export const renameFolderSchema = z.object({ name: folderNameSchema });
 
 export const folderSchema = z.object({
   id: z.uuid(),

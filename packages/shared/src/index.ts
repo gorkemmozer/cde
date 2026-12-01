@@ -7,3 +7,4 @@ export * from './queues.js';
 export * from './sort.js';
 export * from './search.js';
 export * from './folder-permissions.js';
+export * from './document-actions.js';
