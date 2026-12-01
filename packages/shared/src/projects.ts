@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { documentSchema } from './files.js';
-import { projectRoleSchema } from './roles.js';
+import { folderLevelSchema } from './permissions.js';
 
 const name = z.string().trim().min(1, 'Ad boş olamaz').max(200);
 
@@ -24,7 +24,8 @@ export const projectSchema = z.object({
   code: z.string(),
   description: z.string().nullable(),
   rootFolderId: z.uuid(),
-  myRole: projectRoleSchema,
+  /** Proje yöneticisi mi (ADR 0010) */
+  isAdmin: z.boolean(),
   createdAt: z.iso.datetime(),
 });
 export type Project = z.infer<typeof projectSchema>;
@@ -34,15 +35,48 @@ export const memberSchema = z.object({
   username: z.string(),
   name: z.string().nullable(),
   email: z.string().nullable(),
-  role: projectRoleSchema,
+  isAdmin: z.boolean(),
+  company: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+  roles: z.array(z.object({ id: z.uuid(), name: z.string() })),
 });
 export type Member = z.infer<typeof memberSchema>;
 
+const roleIds = z.array(z.uuid()).max(50);
+
 export const addMemberSchema = z.object({
   email: z.email(),
-  role: projectRoleSchema,
+  isAdmin: z.boolean().default(false),
+  companyId: z.uuid().nullable().default(null),
+  roleIds: roleIds.default([]),
+  /** Kolaylık: eklenirken kök klasörde kişiye verilecek seviye (yoksa hiçbir klasörü görmez) */
+  rootLevel: folderLevelSchema.exclude(['none']).optional(),
 });
-export const updateMemberSchema = z.object({ role: projectRoleSchema });
+export type AddMemberInput = z.input<typeof addMemberSchema>;
+
+export const updateMemberSchema = z
+  .object({ isAdmin: z.boolean(), companyId: z.uuid().nullable(), roleIds })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, 'Değişiklik yok');
+export type UpdateMemberInput = z.infer<typeof updateMemberSchema>;
+
+/** Kurum düzeyi şirket kaydı (ADR 0010) */
+export const companySchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  trade: z.string().nullable(),
+  address: z.string().nullable(),
+});
+export type Company = z.infer<typeof companySchema>;
+export const createCompanySchema = z.object({
+  name,
+  trade: z.string().trim().max(200).optional(),
+  address: z.string().trim().max(1000).optional(),
+});
+
+/** Kurum düzeyi rol (iş unvanı) */
+export const roleSchema = z.object({ id: z.uuid(), name: z.string() });
+export type Role = z.infer<typeof roleSchema>;
+export const createRoleSchema = z.object({ name: name.max(100) });
 
 /** Klasör adı: dosya sistemi ve URL'lerde sorun çıkaracak karakterler yok. */
 export const folderNameSchema = name.regex(
@@ -56,7 +90,8 @@ export const folderSchema = z.object({
   id: z.uuid(),
   parentId: z.uuid().nullable(),
   name: z.string(),
-  myRole: projectRoleSchema,
+  /** Bu klasördeki etkin yetki seviyem */
+  myLevel: folderLevelSchema,
   createdAt: z.iso.datetime(),
 });
 export type Folder = z.infer<typeof folderSchema>;

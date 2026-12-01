@@ -1,51 +1,122 @@
 import { describe, expect, it } from 'vitest';
-import { ACTION_MIN_ROLE, can, effectiveFolderRole, type ProjectAction } from './permissions.js';
+import {
+  canFolder,
+  canProject,
+  FOLDER_ACTION_MIN_LEVEL,
+  FOLDER_LEVELS,
+  folderLevels,
+  type FolderAction,
+  type PermissionEntry,
+  type Subject,
+} from './permissions.js';
 
-const actions = Object.keys(ACTION_MIN_ROLE) as ProjectAction[];
+// Ağaç: kök → statik → celik ; kök → mimari
+const folders = [
+  { id: 'kok', parentId: null },
+  { id: 'statik', parentId: 'kok' },
+  { id: 'celik', parentId: 'statik' },
+  { id: 'mimari', parentId: 'kok' },
+];
+const ali: Subject = { isAdmin: false, userId: 'ali', roleIds: ['muhendis'], companyId: 'abc' };
+const e = (
+  folderId: string,
+  principalType: PermissionEntry['principalType'],
+  principalId: string,
+  level: PermissionEntry['level'],
+): PermissionEntry => ({
+  folderId,
+  principalType,
+  principalId,
+  level,
+});
+const levels = (entries: PermissionEntry[], s: Subject = ali) =>
+  Object.fromEntries(folderLevels(folders, entries, s));
 
-describe('can', () => {
-  it('üye olmayan hiçbir işlem yapamaz', () => {
-    for (const a of actions) {
-      expect(can(null, a)).toBe(false);
-      expect(can(undefined, a)).toBe(false);
-    }
+describe('folderLevels', () => {
+  it('varsayılan: yetki yoksa hiçbir klasör görünmez (ADR 0010 kararı)', () => {
+    expect(levels([])).toEqual({ kok: 'none', statik: 'none', celik: 'none', mimari: 'none' });
   });
 
-  it('yönetici her işlemi yapabilir', () => {
-    for (const a of actions) expect(can('admin', a)).toBe(true);
+  it('yönetici her klasörde Yönet', () => {
+    expect(new Set(Object.values(levels([], { ...ali, isAdmin: true })))).toEqual(
+      new Set(['manage']),
+    );
   });
 
-  it('görüntüleyici yalnızca okuyabilir', () => {
-    const allowed = actions.filter((a) => can('viewer', a));
-    expect(allowed.every((a) => a.endsWith('.read'))).toBe(true);
-    expect(can('viewer', 'document.upload')).toBe(false);
-    expect(can('viewer', 'folder.create')).toBe(false);
+  it('yetki alt klasörlere iner', () => {
+    expect(levels([e('statik', 'member', 'ali', 'download')])).toEqual({
+      kok: 'none',
+      statik: 'download',
+      celik: 'download',
+      mimari: 'none',
+    });
   });
 
-  it('düzenleyici yükleyip klasör açabilir ama üye yönetemez, silemez', () => {
-    expect(can('editor', 'document.upload')).toBe(true);
-    expect(can('editor', 'folder.create')).toBe(true);
-    expect(can('editor', 'member.manage')).toBe(false);
-    expect(can('editor', 'document.delete')).toBe(false);
-    expect(can('editor', 'folder.manage')).toBe(false);
+  it('alt klasörde yükseltilir, düşürülemez', () => {
+    const r = levels([
+      e('kok', 'all', 'all', 'download'),
+      e('celik', 'member', 'ali', 'edit'),
+      e('statik', 'member', 'ali', 'view'),
+    ]);
+    expect(r).toEqual({ kok: 'download', statik: 'download', celik: 'edit', mimari: 'download' });
+  });
+
+  it('kişi, rol, şirket ve tüm üyeler girdilerinin en yükseği', () => {
+    const entries = [
+      e('mimari', 'all', 'all', 'view'),
+      e('mimari', 'company', 'abc', 'download'),
+      e('mimari', 'role', 'muhendis', 'upload'),
+      e('mimari', 'member', 'ali', 'view'),
+    ];
+    expect(levels(entries).mimari).toBe('upload');
+  });
+
+  it('başkasının, başka rolün ve başka şirketin girdileri etkilemez', () => {
+    const entries = [
+      e('kok', 'member', 'veli', 'manage'),
+      e('kok', 'role', 'mimar', 'manage'),
+      e('kok', 'company', 'xyz', 'manage'),
+    ];
+    expect(levels(entries).kok).toBe('none');
+  });
+
+  it('şirketi olmayan kişiye şirket girdisi uygulanmaz', () => {
+    expect(levels([e('kok', 'company', 'abc', 'edit')], { ...ali, companyId: null }).kok).toBe(
+      'none',
+    );
   });
 });
 
-describe('effectiveFolderRole', () => {
-  it('klasör yetkisi yoksa proje rolü geçerlidir', () => {
-    expect(effectiveFolderRole('viewer', [])).toBe('viewer');
+describe('canFolder', () => {
+  const actions = Object.keys(FOLDER_ACTION_MIN_LEVEL) as FolderAction[];
+  it('Erişim yok hiçbir işlem yapamaz; Yönet hepsini yapar', () => {
+    for (const a of actions) {
+      expect(canFolder('none', a)).toBe(false);
+      expect(canFolder('manage', a)).toBe(true);
+    }
   });
 
-  it('üst klasörde verilen yetki rolü yükseltir', () => {
-    expect(effectiveFolderRole('viewer', ['editor'])).toBe('editor');
-    expect(effectiveFolderRole('viewer', ['editor', 'admin'])).toBe('admin');
+  it('seviye matrisi (ADR 0010 tablosu)', () => {
+    expect(canFolder('view', 'document.read')).toBe(true);
+    expect(canFolder('view', 'document.download')).toBe(false);
+    expect(canFolder('download', 'document.download')).toBe(true);
+    expect(canFolder('download', 'document.upload')).toBe(false);
+    expect(canFolder('upload', 'folder.create')).toBe(true);
+    expect(canFolder('upload', 'document.edit')).toBe(false);
+    expect(canFolder('edit', 'document.edit')).toBe(true);
+    expect(canFolder('edit', 'folder.manage')).toBe(false);
   });
 
-  it('klasör yetkisi rolü düşürmez', () => {
-    expect(effectiveFolderRole('admin', ['viewer'])).toBe('admin');
+  it('seviyeler sıralı ve her işlem tek seviyeye bağlı', () => {
+    expect(FOLDER_LEVELS).toEqual(['none', 'view', 'download', 'upload', 'edit', 'manage']);
   });
+});
 
-  it('proje üyesi olmayana klasör yetkisi erişim vermez', () => {
-    expect(effectiveFolderRole(null, ['admin'])).toBeNull();
+describe('canProject', () => {
+  it('üye okur; yönetmek yöneticiye özgü; üye olmayan hiçbir şey', () => {
+    expect(canProject({ isAdmin: false }, 'member.read')).toBe(true);
+    expect(canProject({ isAdmin: false }, 'member.manage')).toBe(false);
+    expect(canProject({ isAdmin: true }, 'project.manage')).toBe(true);
+    expect(canProject(null, 'project.read')).toBe(false);
   });
 });
