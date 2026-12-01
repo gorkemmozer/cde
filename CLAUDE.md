@@ -57,9 +57,14 @@ birim testleri, build) ve `integration` (docker compose, `infra:smoke`, `db:depl
 - Türev (derivative) durumları: `pending → processing → ready`, hata: son denemede `failed`;
   worker `processConvert` ile işler, takılanları `sweepPending` yeniden kuyruklar
 - Şemalar API ve web arasında paylaşılıyorsa `packages/shared` içinde tanımlanır
-- Yetki kontrolü her zaman proje üyeliği üzerinden: kurallar `packages/shared/src/permissions.ts`
-  (`can`, `effectiveFolderRole`), API'de `requireProjectAccess` / `requireFolderAccess`
-  (`apps/api/src/access`). Üye olmayana 404, üye ama yetkisize 403 (bkz. docs/adr/0008)
+- Yetki modeli ADR 0010: proje yöneticisi (`isAdmin`) + klasör seviyeleri
+  `none < view < download < upload < edit < manage`, hedef kişi/rol/şirket/tüm üyeler; alt klasöre
+  iner, orada yalnızca yükselir. Kurallar `packages/shared/src/permissions.ts` (`canProject`,
+  `canFolder`, `folderLevels`), API'de `requireProjectAccess` / `requireFolderAccess` /
+  `projectFolderLevels` (`apps/api/src/access`). Üye olmayana ve görünmeyen klasöre 404, görünen
+  ama seviyesi yetmeyene 403. Liste ve arama da görünmeyen klasörleri süzer
+- Yeni üye yetki verilmeden hiçbir klasörü görmez; şirket ve roller kurum düzeyidir
+  (`/companies`, `/roles`), üyenin projede tek şirketi, birden çok rolü olur
 - Veri değiştiren her işlem aynı transaction içinde `audit()` ile kaydedilir
 - Beklenen hatalar `HttpError` (`apps/api/src/http/errors.ts`) ile fırlatılır; mesajlar Türkçe
 - Dosyalar API üzerinden değil, S3 presigned multipart ile yüklenir (bkz. docs/adr/0009); S3 işlemleri
@@ -86,7 +91,8 @@ birim testleri, build) ve `integration` (docker compose, `infra:smoke`, `db:depl
   (audit `version.download`, `Content-Disposition: attachment`) — karıştırılmaz
 - Asenkron işlem tetikleyen kontrollü onay kutuları/anahtarlar iyimser güncellenir (önce state)
 - Mantine `Badge` metni büyük harfe çevirir; sürüm (`v2`) gibi değerlerde `tt="none"`
-- Rol bazlı arayüz öğeleri (`Yeni klasör`, `Üye ekle` …) `can(myRole, action)` ile gösterilir;
+- Yetkiye bağlı arayüz öğeleri `canFolder(folder.myLevel, action)` / `canProject(project, action)`
+  ile gösterilir (`Yeni klasör`, `İndir`, `Üye ekle` …);
   API yine de her isteği kendisi doğrular
 - Veritabanı değişikliği = Prisma migration; elle SQL yok
 - Önemli kararlar `docs/adr/` altına kısa ADR olarak yazılır

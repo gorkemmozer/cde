@@ -30,16 +30,16 @@ Durum: ✅ var · 🟡 kısmen · ⏳ yok. Faz: hangi fazda yapılacağı (`docs
 
 ### 1.2 Proje yönetimi
 
-| Özellik                                                                      | Durum | Faz | Not                                                                                                                                        |
-| ---------------------------------------------------------------------------- | ----- | --- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Proje ayarları: ad, numara, tür, adres, saat dilimi, başlangıç/bitiş, görsel | 🟡    | 2   | Şimdi ad, kod, açıklama                                                                                                                    |
-| Üye yönetimi: ekle/çıkar, rol, şirket, **araç bazlı erişim seviyesi**        | 🟡    | 2   | Şimdi tek proje rolü (admin/editor/viewer). Forma'da her araç için ayrı seviye + "rol" (iş unvanı) üzerinden toplu yetki → **ADR gerekir** |
-| Roller (iş unvanı: Mimar, Şantiye Şefi…) ve rol bazlı varsayılan yetkiler    | ⏳    | 2   | Issue/RFI/Reviews atamalarında "rol" seçilebilir                                                                                           |
-| Proje şirketleri                                                             | ⏳    | 2   |                                                                                                                                            |
-| İşlem kaydı (activity log) ekranı, filtre, dışa aktarım                      | 🟡    | 2   | Kayıt var (audit_logs), arayüz/rapor yok                                                                                                   |
-| Konumlar (locations): ağaç, içe/dışa aktarım, paftaya bağlama, QR            | ⏳    | 2   | Issue/Form konumu için                                                                                                                     |
-| E-posta bildirim ayarları (proje ve üye bazında)                             | ⏳    | 2   |                                                                                                                                            |
-| Proje şablonuna kaydetme                                                     | ⏳    | 4   |                                                                                                                                            |
+| Özellik                                                                      | Durum | Faz | Not                                                                                                               |
+| ---------------------------------------------------------------------------- | ----- | --- | ----------------------------------------------------------------------------------------------------------------- |
+| Proje ayarları: ad, numara, tür, adres, saat dilimi, başlangıç/bitiş, görsel | 🟡    | 2   | Şimdi ad, kod, açıklama                                                                                           |
+| Üye yönetimi: ekle/çıkar, rol, şirket, **araç bazlı erişim seviyesi**        | 🟡    | 2   | 1.7a ✅: yönetici bayrağı, şirket, çoklu rol (ADR 0010). Araç bazlı seviye (`ToolPermission`) ilk araçla (Issues) |
+| Roller (iş unvanı: Mimar, Şantiye Şefi…) ve rol bazlı varsayılan yetkiler    | 🟡    | 2   | 1.7a ✅: kurum rol listesi, role klasör yetkisi; Issue/RFI/Reviews atamalarında "rol" seçilebilir                 |
+| Proje şirketleri                                                             | ⏳    | 2   |                                                                                                                   |
+| İşlem kaydı (activity log) ekranı, filtre, dışa aktarım                      | 🟡    | 2   | Kayıt var (audit_logs), arayüz/rapor yok                                                                          |
+| Konumlar (locations): ağaç, içe/dışa aktarım, paftaya bağlama, QR            | ⏳    | 2   | Issue/Form konumu için                                                                                            |
+| E-posta bildirim ayarları (proje ve üye bazında)                             | ⏳    | 2   |                                                                                                                   |
+| Proje şablonuna kaydetme                                                     | ⏳    | 4   |                                                                                                                   |
 
 ---
 
@@ -48,7 +48,7 @@ Durum: ✅ var · 🟡 kısmen · ⏳ yok. Faz: hangi fazda yapılacağı (`docs
 | Özellik                                                                                                                                                                 | Durum | Faz | Not                                                                                                               |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | --- | ----------------------------------------------------------------------------------------------------------------- |
 | Klasörler, yükleme (büyük dosya, sürükle-bırak), sürümler, indirme                                                                                                      | ✅    | 1   | 1.2                                                                                                               |
-| **Klasör yetki seviyeleri:** Yalnızca görüntüle / Görüntüle+İndir / Oluştur+Yükle / Düzenle / Yönet; üye, rol veya şirkete                                              | 🟡    | 1   | Şimdi rol yükseltme (FolderGrant). Forma modeline geçiş → ADR (1.7)                                               |
+| **Klasör yetki seviyeleri:** Yalnızca görüntüle / Görüntüle+İndir / Oluştur+Yükle / Düzenle / Yönet; üye, rol veya şirkete                                              | 🟡    | 1   | 1.7a ✅ model, taşıma, görünmezlik (ADR 0010); yetki verme paneli 1.7b                                            |
 | Klasör yetki raporu                                                                                                                                                     | ⏳    | 1   |                                                                                                                   |
 | Kopyala, taşı, yeniden adlandır, sil/geri yükle (çöp kutusu), klasör yükleme                                                                                            | ⏳    | 1   | 1.7                                                                                                               |
 | Önceki sürümü güncel yap, sürüm geçmişi                                                                                                                                 | 🟡    | 1   | Geçmiş var, "güncel yap" yok                                                                                      |
@@ -143,7 +143,7 @@ Proje yöneticisinin tanımladığı **onay iş akışları** ile dosyaların in
 1. **Yetki modeli:** Bugün tek proje rolü + klasör yükseltmesi (ADR 0008). Forma'da
    (a) araç bazlı erişim (Files, Issues, RFIs… için ayrı seviye), (b) klasörde 5 seviye
    (görüntüle → yönet) ve kısıtlama, (c) yetkinin üye, **rol (iş unvanı)** veya **şirkete**
-   verilebilmesi var. → Faz 1.7'de ADR ile yeni model; `can()` buna göre genişler.
+   verilebilmesi var. → **Karar verildi: ADR 0010; 1.7a'da uygulandı** (araç seviyeleri ilk araçla).
 2. **Şirketler ve roller** birçok modülün önkoşulu (atama, ball in court, yetki) → Faz 2 başı.
 3. **Ortak iş akışı/durum altyapısı:** Issues, RFIs, Reviews, Forms, Meetings hepsinde durum
    makinesi + atanan + yorum + ek + referans + etkinlik + bildirim var → `packages/shared`'de

@@ -114,7 +114,10 @@ ToolPermission(projectId, tool, principalType, principalId?, level)
 
 - **1.7a** Şirketler, roller, üye ekranında şirket/rol; veri modeli + taşıma migration'ı;
   `effectiveFolderLevel` ve tüm mevcut uç noktaların yeni seviyelere geçmesi (davranış korunur).
-- **1.7b** Klasör yetkileri paneli, yetki raporu, görünmezlik (liste/arama/yol).
+- **1.7b** Klasör yetkileri paneli, yetki raporu.
+- Uygulama notu (1.7a): görünmezlik (liste/arama/doğrudan bağlantı = 404, yolda kalan üst
+  klasörün yalnızca adı) 1.7a'da yapıldı; "tüm üyeler" girdisi `principalId = 'all'` ile saklanır
+  (tekillik kısıtı NULL'da çalışmadığı için); `ToolPermission` ilk araçla (Issues) eklenecek.
 - **1.7c** Dosya işlemleri (yeniden adlandır, taşı, kopyala, sil/geri yükle, kilitle, sürümü güncel
   yap) yeni seviyelerle.
 

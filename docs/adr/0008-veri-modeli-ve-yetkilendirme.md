@@ -1,6 +1,6 @@
 # ADR 0008 – Veri modeli ve yetkilendirme
 
-- Durum: Kabul edildi
+- Durum: Kabul edildi; **yetkilendirme bölümü ADR 0010 ile değişti** (`FolderGrant` ve proje rolleri 1.7a'da kalktı)
 - Tarih: 2026-11-30
 
 ## Veri modeli

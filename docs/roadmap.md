@@ -19,21 +19,25 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                                             |
-| ------------------ | ------------------------------------------------------------------------------------------- |
-| Son güncelleme     | 2026-11-30                                                                                  |
-| Faz                | **Faz 1** (Files + PDF/IFC görüntüleme ve ölçü)                                             |
-| Tamamlanan         | Faz 0 (0.1–0.5), Faz 1 spike'ları, 1.1a, 1.1b, 1.2a, 1.2b, 1.3, 1.4, 1.5, 1.6               |
-| **Sıradaki dilim** | **1.7a Yetki modeli** (ADR 0010 kabul edildi): şirketler, roller, klasör seviyeleri, taşıma |
-| `main`             | CI yeşil; birim 88, entegrasyon 49, e2e 28 test                                             |
+|                    |                                                                                     |
+| ------------------ | ----------------------------------------------------------------------------------- |
+| Son güncelleme     | 2026-12-01                                                                          |
+| Faz                | **Faz 1** (Files + PDF/IFC görüntüleme ve ölçü)                                     |
+| Tamamlanan         | Faz 0 (0.1–0.5), Faz 1 spike'ları, 1.1a, 1.1b, 1.2a, 1.2b, 1.3, 1.4, 1.5, 1.6, 1.7a |
+| **Sıradaki dilim** | **1.7b** Klasör yetkileri paneli, yetki raporu                                      |
+| `main`             | CI yeşil; birim 91, entegrasyon 55, e2e 29 test                                     |
 
 ### Şu an çalışan özellikler
 
 - Keycloak ile giriş/çıkış (PKCE), tüm sayfalar korumalı
 - Proje oluşturma (yalnızca `project-creator` realm rolü), listeleme, arşivleme
-- Üye ekleme (e-posta), rol değiştirme, çıkarma; son yönetici korumalı
-- Klasör ağacı: gezinme (breadcrumb), klasör oluşturma; klasör yetkisi (yalnızca yükseltir)
-  veri modelinde ve API'de var, arayüzü yok
+- **Yetki modeli (ADR 0010):** proje yöneticisi (her klasörde Yönet) ve üyeler; üye eklerken şirket,
+  roller ve kök klasör seviyesi; kurum düzeyi şirket ve rol listeleri (proje açabilen ekler);
+  son yönetici korumalı. Klasör seviyeleri `none < view < download < upload < edit < manage`,
+  kişi/rol/şirket/tüm üyeler hedefli, alt klasöre iner ve orada yalnızca yükselir
+- Klasör ağacı: gezinme (breadcrumb), klasör oluşturma; yetkisiz klasör listede, aramada ve
+  bağlantıda görünmez (404); "Yalnızca görüntüle" seviyesinde indirme yok. Klasör yetkisi verme
+  arayüzü 1.7b'de (bugün yalnızca üye eklerken kök seviyesi)
 - **Dosya yükleme:** "Dosya yükle" düğmesi ve sürükle-bırak; dosya başına ilerleme, iptal, parça
   başına 3 deneme; S3 presigned multipart (20 GB'a kadar, 2,1 GB denendi); aynı ad = yeni sürüm
   ("yeni sürüm" uyarısı); klasörde sürüm/boyut/yükleyen/dönüştürme durumu; sürüm geçmişi
@@ -140,20 +144,20 @@ tarayıcıda açılır (ölçü gerekmez); Görüntüleyici rolü dosya yükleye
 
 #### Kod dilimleri
 
-| Dilim    | Durum           | İçerik                                                                                                                                                                 |
-| -------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1.1a     | ✅              | Veri modeli (8 tablo), `can`/`effectiveFolderRole`, proje/üye/klasör API'leri, audit (ADR 0008)                                                                        |
-| 1.1b     | ✅              | Web: proje listesi/oluşturma, klasör gezgini, üyeler, proje arşivleme; Türkçe sıralama                                                                                 |
-| 1.2a     | ✅              | Yükleme/sürümleme/indirme API'si, S3 multipart, kuyruk, `uploads` tablosu (ADR 0009)                                                                                   |
-| 1.2b     | ✅              | Web: sürükle-bırak yükleme, ilerleme, iptal, sürüm geçmişi, indirme + e2e                                                                                              |
-| 1.3      | ✅              | IFC worker: Fragments dönüştürme, türev durumu, tarama, türev URL'si; Prisma `packages/db`'ye taşındı                                                                  |
-| 1.4      | ✅              | `packages/viewer3d` + görüntüleyici sayfası (ADR 0006 ek)                                                                                                              |
-| 1.5      | ✅              | `packages/viewer2d`: PDF görüntüleme (ölçü yok), `view-url` uç noktası                                                                                                 |
-| 1.6      | ✅              | Arama: ad (Türkçe/aksansız), tür, yükleyen, tarih; klasör yolları                                                                                                      |
-| **1.7a** | ⏳ **sıradaki** | Yetki modeli (ADR 0010): şirketler, kurum rolleri, üye şirket/rol, klasör seviyeleri (`none…manage`), taşıma migration'ı, mevcut uç noktaların yeni seviyelere geçmesi |
-| 1.7b     | ⏳              | Klasör yetkileri paneli (kişi/rol/şirket/tüm üyeler), yetki raporu, görünmezlik (liste/arama/yol = 404)                                                                |
-| 1.7c     | ⏳              | Dosya işlemleri: yeniden adlandır, taşı, kopyala, sil/geri yükle (çöp kutusu), önceki sürümü güncel yap, kilitleme, klasör yükleme                                     |
-| 1.8      | ⏳              | Faz sonu güvenlik/yetki gözden geçirmesi (ayrı oturum), pilot hazırlığı                                                                                                |
+| Dilim    | Durum           | İçerik                                                                                                                                                                              |
+| -------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.1a     | ✅              | Veri modeli (8 tablo), `can`/`effectiveFolderRole`, proje/üye/klasör API'leri, audit (ADR 0008)                                                                                     |
+| 1.1b     | ✅              | Web: proje listesi/oluşturma, klasör gezgini, üyeler, proje arşivleme; Türkçe sıralama                                                                                              |
+| 1.2a     | ✅              | Yükleme/sürümleme/indirme API'si, S3 multipart, kuyruk, `uploads` tablosu (ADR 0009)                                                                                                |
+| 1.2b     | ✅              | Web: sürükle-bırak yükleme, ilerleme, iptal, sürüm geçmişi, indirme + e2e                                                                                                           |
+| 1.3      | ✅              | IFC worker: Fragments dönüştürme, türev durumu, tarama, türev URL'si; Prisma `packages/db`'ye taşındı                                                                               |
+| 1.4      | ✅              | `packages/viewer3d` + görüntüleyici sayfası (ADR 0006 ek)                                                                                                                           |
+| 1.5      | ✅              | `packages/viewer2d`: PDF görüntüleme (ölçü yok), `view-url` uç noktası                                                                                                              |
+| 1.6      | ✅              | Arama: ad (Türkçe/aksansız), tür, yükleyen, tarih; klasör yolları                                                                                                                   |
+| 1.7a     | ✅              | Yetki modeli (ADR 0010): şirketler, kurum rolleri, üye şirket/rol, klasör seviyeleri (`none…manage`), taşıma migration'ı, mevcut uç noktaların yeni seviyelere geçmesi, görünmezlik |
+| **1.7b** | ⏳ **sıradaki** | Klasör yetkileri paneli (kişi/rol/şirket/tüm üyeler; "devralındı" gösterimi), yetki raporu, yetki API'si; araç yetkisi çerçevesi (`ToolPermission`) ilk araçla                      |
+| 1.7c     | ⏳              | Dosya işlemleri: yeniden adlandır, taşı, kopyala, sil/geri yükle (çöp kutusu), önceki sürümü güncel yap, kilitleme, klasör yükleme                                                  |
+| 1.8      | ⏳              | Faz sonu güvenlik/yetki gözden geçirmesi (ayrı oturum), pilot hazırlığı                                                                                                             |
 
 **1.2a ✅ (API) – yapılanlar:** ADR 0009'daki akış; 16 MiB'den başlayan dinamik parça
 boyutu, URL'ler 100'lük partilerle; sürüm numarası tamamlanırken (eşzamanlı yarışta tekrar
@@ -197,6 +201,21 @@ resimler, zoom/kaydırma (fare tekerleği, sürükleme), ekrana sığdır, yakı
 (tile) çizme, `/Rotate` ve elle döndürme, metin arama (vurgulama), çok sayfalı paftalar.
 `packages/viewer2d` ileride DWG vektör görüntülemenin (Faz 2) de temeli olacak şekilde
 tasarlanır (ölçü/snap orada eklenecek).
+
+**1.7a ✅ yetki modeli – yapılanlar:** `packages/shared/src/permissions.ts` yeniden yazıldı:
+`FOLDER_LEVELS`, işlem → en düşük seviye tablosu (`canFolder`), `canProject` (üye / yönetici),
+`folderLevels(folders, entries, subject)` (kalıtım, yalnızca yükseltme, yönetici = `manage`).
+Tablolar: `companies`, `roles` (kurum düzeyi, `nameSearch` tekil), `project_members.is_admin` +
+`company_id`, `project_member_roles`, `folder_permissions` (`principal_id` metin; `all` için
+`'all'`). `folder_grants` ve `ProjectRole` enum'u kalktı; taşıma migration'ı veriyi ADR 0010 §7'ye
+göre aktarır. API: `requireFolderAccess` projenin klasörlerini ve özneye uyan girdileri iki
+sorguda okur; "gezilebilir" klasör (seviyesi yok ama altında erişilebilir klasör var) adını
+gösterir, içeriğini göstermez; diğer yetkisiz klasörler 404. Arama okunabilir klasörlere süzülür;
+indirme `download` ister. Yeni uç noktalar: `GET/POST /companies`, `GET/POST /roles`; üye
+uç noktaları `{isAdmin, companyId, roleIds, rootLevel}` alır. Web: üyeler ekranında şirket,
+roller, yönetici anahtarı (iyimser), kök klasör seviyesi, şirket/rol ekleme; düğmeler `myLevel`
+ve `isAdmin`'e göre; yetkisiz kökte bilgilendirme. Bilerek ertelenenler: `ToolPermission`
+(ilk araçla, Faz 2 Issues), klasör yetkileri paneli (1.7b), kendi dosyasını düzenleme (1.7c).
 
 **Spike takipleri:**
 
@@ -597,3 +616,31 @@ requestChecksumCalculation: 'WHEN_REQUIRED' })` (`apps/api/src/infra/s3.ts`, ADR
     okunabilir klasörlere göre süzmeli — kodda not var; 1.7 kabul kriteri.
 81. **Mantine `Select` için yine `getByRole('textbox')` yazıldı** (madde 24'ün tekrarı). E2E'de
     Select her zaman `combobox` rolüyle bulunur.
+
+### 5.15 Dilim 1.7a'da eklenenler
+
+82. **`pnpm db:migrate --create-only` veri kaybı uyarısında durdu:** "environment is
+    non-interactive" (sütun silme onayı istiyor). → Migration SQL'i
+    `pnpm exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script`
+    ile yeni bir `migrations/<zaman>_<ad>/migration.sql` dosyasına üretildi, sonra elle sıralandı:
+    önce yeni sütun/tablolar, sonra veri taşıma `INSERT/UPDATE`'leri, en sonda `DROP`'lar.
+    `pnpm db:check` "No difference" ile doğrulandı.
+83. **Prisma'nın `@default(uuid(7))`'si veritabanında değil client'ta üretilir;** migration'daki
+    `INSERT` kimliği kendisi vermeli → `gen_random_uuid()` (PostgreSQL 13+). Aynı klasöre iki
+    kaynaktan yetki düşerse `ON CONFLICT … DO UPDATE SET level = GREATEST(...)`: PostgreSQL enum'ları
+    tanım sırasıyla karşılaştırır, `FolderLevel` sıralı tanımlandığı için doğru çalışır. Taşıma
+    örnek veriyle (viewer + kökte admin grant → `manage`; editor + viewer grant → `edit`) denendi.
+84. **Yetkisiz klasör = 404 kuralı, alt klasöre yetkisi olan kişinin oraya gidememesine yol
+    açıyordu** (kök görünmez). → "gezilebilir" küme (`projectFolderLevels().traversable`): seviyesi
+    olan klasörler ve üstleri. Gezilebilir klasörde `folder.read` geçer ama belgeler ve görünmez
+    alt klasörler listelenmez; yazma 403. Kökte 404 alan (hiç yetkisi olmayan) üyeye arayüz
+    "henüz klasör yetkisi verilmedi" der (`FolderBrowser`, `ApiError.status === 404`).
+85. **`exactOptionalPropertyTypes` + Prisma `update`:** `{ isAdmin: undefined }` tip hatası verir.
+    → alanlar koşullu yayılır: `...(isAdmin !== undefined && { isAdmin })`.
+86. **Testing Library `getByText('Statik')` klasör satırını bulamadı:** metin "📁 Statik".
+    → `getByRole('link', { name: /Statik/ })`.
+87. **Üye yönetici anahtarı iyimser** (CLAUDE.md kuralı): TanStack `onMutate` ile önbellekteki üye
+    güncellenir, `onError` eski listeyi geri koyar, `onSettled` yeniden çeker. E2E: son yönetici
+    anahtarı kapatınca hata görünür ve anahtar yeniden açık olur.
+88. **Madde 80 kapandı:** arama artık `folderLevels` ile okunabilir klasörlere süzülüyor;
+    entegrasyon testi ve mutasyon kontrolü var.
