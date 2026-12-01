@@ -2,6 +2,7 @@ import { AppShell, Button, Group, Skeleton, Text, Title } from '@mantine/core';
 import { useAuth } from 'react-oidc-context';
 import { Outlet } from 'react-router';
 import { useMe } from '../api/hooks.js';
+import { NotificationBell } from '../components/NotificationBell.js';
 
 export function AppLayout() {
   const auth = useAuth();
@@ -13,6 +14,7 @@ export function AppLayout() {
         <Group h="100%" px="md" justify="space-between">
           <Title order={3}>CDE</Title>
           <Group>
+            {me.data && <NotificationBell />}
             {me.isPending ? (
               <Skeleton h={16} w={120} />
             ) : (

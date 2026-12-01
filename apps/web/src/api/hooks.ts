@@ -5,6 +5,12 @@ import {
   downloadUrlSchema,
   folderContentsSchema,
   folderPermissionsSchema,
+  myToolLevelsSchema,
+  notificationListSchema,
+  notificationPrefsSchema,
+  toolPermissionsSchema,
+  type SetToolPermissionInput,
+  type Tool,
   folderTreeResultSchema,
   trashSchema,
   permissionReportSchema,
@@ -478,4 +484,119 @@ export function useCreateFolderTree() {
       method: 'POST',
       body: { paths },
     });
+}
+
+// --- Araç yetkileri (ADR 0013) ---
+
+/** Kişinin projedeki araç seviyeleri (sekme ve düğmeleri göstermek için) */
+export function useMyToolLevels(projectId: string) {
+  const { getToken, enabled } = useToken();
+  return useQuery({
+    queryKey: ['projects', projectId, 'tools', 'me'],
+    queryFn: () =>
+      apiFetch(`/projects/${projectId}/tools/me`, getToken, (d) => myToolLevelsSchema.parse(d)),
+    enabled,
+  });
+}
+
+export function useToolPermissions(projectId: string, tool: Tool) {
+  const { getToken, enabled } = useToken();
+  return useQuery({
+    queryKey: ['projects', projectId, 'tools', tool, 'permissions'],
+    queryFn: () =>
+      apiFetch(`/projects/${projectId}/tools/${tool}/permissions`, getToken, (d) =>
+        toolPermissionsSchema.parse(d),
+      ),
+    enabled,
+  });
+}
+
+export function useToolPermissionMutations(projectId: string, tool: Tool) {
+  const { getToken } = useToken();
+  const qc = useQueryClient();
+  const base = `/projects/${projectId}/tools/${tool}/permissions`;
+  const onSuccess = (data: z.infer<typeof toolPermissionsSchema>) => {
+    qc.setQueryData(['projects', projectId, 'tools', tool, 'permissions'], data);
+    void qc.invalidateQueries({ queryKey: ['projects', projectId, 'tools', 'me'] });
+  };
+  return {
+    set: useMutation({
+      mutationFn: (input: SetToolPermissionInput) =>
+        apiFetch(base, getToken, (d) => toolPermissionsSchema.parse(d), {
+          method: 'PUT',
+          body: input,
+        }),
+      onSuccess,
+    }),
+    remove: useMutation({
+      mutationFn: ({ principalType, principalId }: Omit<SetToolPermissionInput, 'level'>) =>
+        apiFetch(
+          `${base}/${principalType}/${principalId}`,
+          getToken,
+          (d) => toolPermissionsSchema.parse(d),
+          { method: 'DELETE' },
+        ),
+      onSuccess,
+    }),
+  };
+}
+
+// --- Bildirimler (ADR 0013) ---
+
+const NOTIFICATION_POLL_MS = 30_000;
+
+export function useNotifications() {
+  const { getToken, enabled } = useToken();
+  return useQuery({
+    queryKey: ['notifications'],
+    queryFn: () => apiFetch('/notifications', getToken, (d) => notificationListSchema.parse(d)),
+    enabled,
+    refetchInterval: NOTIFICATION_POLL_MS,
+  });
+}
+
+export function useNotificationMutations() {
+  const { getToken } = useToken();
+  const qc = useQueryClient();
+  const onSuccess = () => qc.invalidateQueries({ queryKey: ['notifications'] });
+  return {
+    read: useMutation({
+      mutationFn: (id: string) =>
+        apiFetch(`/notifications/${id}/read`, getToken, none, { method: 'POST' }),
+      onSuccess,
+    }),
+    readAll: useMutation({
+      mutationFn: () => apiFetch('/notifications/read-all', getToken, none, { method: 'POST' }),
+      onSuccess,
+    }),
+  };
+}
+
+export function useNotificationPrefs() {
+  const { getToken, enabled } = useToken();
+  const qc = useQueryClient();
+  const query = useQuery({
+    queryKey: ['me', 'notification-preferences'],
+    queryFn: () =>
+      apiFetch('/me/notification-preferences', getToken, (d) => notificationPrefsSchema.parse(d)),
+    enabled,
+  });
+  // İyimser: anahtar isteği beklemeden değişir, hata olursa geri alınır
+  const set = useMutation({
+    mutationFn: (input: { tool: Tool; email: boolean }) =>
+      apiFetch('/me/notification-preferences', getToken, (d) => notificationPrefsSchema.parse(d), {
+        method: 'PUT',
+        body: input,
+      }),
+    onMutate: async (input) => {
+      const key = ['me', 'notification-preferences'];
+      await qc.cancelQueries({ queryKey: key });
+      const previous = qc.getQueryData<z.infer<typeof notificationPrefsSchema>>(key);
+      if (previous) qc.setQueryData(key, { ...previous, [input.tool]: { email: input.email } });
+      return { previous };
+    },
+    onError: (_e, _v, ctx) => qc.setQueryData(['me', 'notification-preferences'], ctx?.previous),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['me', 'notification-preferences'] }),
+  });
+  return { query, set };
 }
