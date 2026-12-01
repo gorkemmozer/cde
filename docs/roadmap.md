@@ -305,7 +305,35 @@ internete açık + Let's Encrypt, şirket SMTP'si, asgari yedek şimdi, CI'da ay
 - [ ] AUM-Steel modelinde ana yapıdan uzak elemanlar – Tekla'da kalmış nesneler mi?
       (kullanıcıya soruldu)
 
-### Faz 2 – DWG ve SKP dönüştürme, markup, Issues ⏳
+### Faz 2 – DWG, Issues, markup 🔄
+
+**Hedef:** DWG açılıp ölçülebiliyor; PDF/IFC/DWG üzerinde işaretleme, konuma bağlı Issue; BCF.
+**Bitti tanımı:** Örnek DWG'lerin en az %90'ı AutoCAD görünümüyle uyumlu; bir Issue BCF ile
+Revit'e aktarılıp geri alınabiliyor.
+
+**Plan kararları (2026-12-01, kullanıcı onayı):** DWG spike'ı en başta (en büyük teknik risk ve olası
+satın alma kararı). **SKP ertelendi:** SketchUp C SDK yalnızca Windows/macOS, şu an indirilemiyor ve
+geliştirici sözleşmesi istiyor; SketchUp kullanıcıları modeli IFC olarak yükler. ODA File Converter'ın
+Linux sürümü olduğu için DWG için ayrı Windows makinesi gerekmiyor (lisans: ODA Community User
+Agreement – kurum içi dönüştürme serbest görünüyor, ticari ürüne gömme yasak; hukuki teyit önerildi).
+
+| Dilim   | Durum          | İçerik                                                                                                                     |
+| ------- | -------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| **2.1** | 🔄 **sürüyor** | DWG spike: ODA File Converter (Linux) → DXF → vektör; layout, viewport, katman, tarama, yazı tipi, xref; süre/bellek → ADR |
+| 2.2     | ⏳             | Ortak kayıt altyapısı: araç yetkileri (`ToolPermission`), durum/atanan (kişi/rol/şirket)/yorum/ek/etkinlik, bildirimler    |
+| 2.3     | ⏳             | Issues çekirdeği: kategori/tip, durumlar, öncelik, atanan, termin, izleyiciler, yorum, fotoğraf; liste ve filtreler        |
+| 2.4     | ⏳             | Pinler: PDF paftada ve IFC modelde konuma bağlı Issue, kamera konumu; dosyadan Issue açma                                  |
+| 2.5     | ⏳             | 2B işaretleme: bulut, ok, metin, dikdörtgen, serbest; sürüme bağlı; işaretlemeden Issue (önce PDF, sonra DWG)              |
+| 2.6     | ⏳             | Issues ileri: özel alanlar, kök neden, şablonlar, kayıtlı filtreler, Excel/PDF dışa ve içe aktarım, taslak, sil/geri yükle |
+| 2.7     | ⏳             | BCF 3.0 içe/dışa aktarım, 3B bakış noktaları                                                                               |
+| 2.8     | ⏳             | DWG görüntüleyici: katmanlar, layout seçimi, birimli ölçü ve snap (2.1 sonucuna göre)                                      |
+| 2.9     | ⏳             | Revizyon karşılaştırma: iki PDF/DWG sürümünü renkli üst üste                                                               |
+| 2.10    | ⏳             | Files ekleri: öznitelikler, ayrıntılar paneli, klasör aboneliği, ZIP, işaretlemeli PDF, damgalar                           |
+| 2.11    | ⏳             | Yönetim: işlem kaydı ekranı/dışa aktarım, konumlar, proje ayarları, bildirim tercihleri; çıkarılan üyenin kilitleri        |
+| 2.12    | ⏳             | Faz sonu güvenlik/yetki denetimi (ayrı oturum)                                                                             |
+| SKP     | ⏸️ ertelendi   | SketchUp C SDK erişilebilir olunca Windows worker ile                                                                      |
+
+<details><summary>Fazın ilk taslağı (kapsam genişlemesi öncesi)</summary>
 
 **Hedef:** DWG ve SKP açılıp ölçülebiliyor; model ve paftalarda işaretleme, konuma bağlı Issue.
 
@@ -336,6 +364,8 @@ internete açık + Let's Encrypt, şirket SMTP'si, asgari yedek şimdi, CI'da ay
 - Issues: başlık, açıklama, tip, durum, öncelik, atanan, termin, fotoğraf, yorumlar; modelde /
   paftada pin ve kamera konumu. Liste: filtreler, Excel dışa aktarım. BCF 3.0 içe/dışa aktarım.
 - Bildirimler: uygulama içi + e-posta (yerel SMTP).
+
+</details>
 
 ### Faz 3 – Revit, RFI, Reviews, Transmittals ⏳
 
