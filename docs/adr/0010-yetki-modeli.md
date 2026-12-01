@@ -1,6 +1,6 @@
 # ADR 0010 – Yetki modeli: kim, hangi araçta, hangi klasörde, ne yapabilir
 
-- Durum: **Önerilen** (kullanıcı onayı bekleniyor)
+- Durum: **Kabul edildi** (2026-12-01, kullanıcı kararlarıyla – bkz. son bölüm)
 - Tarih: 2026-12-01
 - Yerine geçtiği: ADR 0008'in "Yetkilendirme" bölümü (veri modeli bölümü geçerli kalır)
 - Kaynak: Autodesk Forma yardımı – Project Member Folder Permission Levels, Manage Project
@@ -71,9 +71,10 @@ verilmiş girdilerin en yükseği.** Proje yöneticisi için her zaman en yükse
 ### 5. Varsayılanlar
 
 - Proje açan kişi proje yöneticisidir.
-- Yeni projede kök klasöre **`all` için `download`** girdisi eklenir: tüm üyeler her şeyi görür ve
-  indirir (bugünkü davranışla uyumlu); yönetici isterse kaldırır ve klasör bazında verir.
-- Yeni üye eklenirken yönetici şirketini ve rollerini seçer; doğrudan klasör yetkisi vermek zorunlu değildir.
+- **Yeni üye yetki verilene kadar hiçbir klasörü görmez** (Forma davranışı, kullanıcı kararı).
+  Yeni projede varsayılan klasör yetkisi yoktur; yönetici kişiye, role, şirkete veya "tüm üyeler"e
+  açıkça verir. Üye eklerken aynı ekranda kök klasör için seviye seçmek kolaylık olarak sunulur.
+- Yeni üye eklenirken yönetici şirketini ve rollerini seçer.
 
 ### 6. Veri modeli (özet)
 
@@ -88,13 +89,13 @@ ToolPermission(projectId, tool, principalType, principalId?, level)
 
 ### 7. Mevcut verinin taşınması
 
-| Bugün                                        | Yeni model                                           |
-| -------------------------------------------- | ---------------------------------------------------- |
-| Üye rolü `admin`                             | `isAdmin = true`                                     |
-| Üye rolü `editor`                            | kök klasörde kişiye `edit`                           |
-| Üye rolü `viewer`                            | kök klasörde `all → download` yeterli (ek girdi yok) |
-| `FolderGrant(role=viewer/editor/admin)`      | `FolderPermission(member, download/edit/manage)`     |
-| Proje oluşturma realm rolü `project-creator` | aynen kalır (kurum yönetimi Faz 4)                   |
+| Bugün                                        | Yeni model                                                                            |
+| -------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Üye rolü `admin`                             | `isAdmin = true`                                                                      |
+| Üye rolü `editor`                            | kök klasörde kişiye `edit`                                                            |
+| Üye rolü `viewer`                            | kök klasörde kişiye `download` (bugünkü erişim korunur; "tüm üyeler" varsayılanı yok) |
+| `FolderGrant(role=viewer/editor/admin)`      | `FolderPermission(member, download/edit/manage)`                                      |
+| Proje oluşturma realm rolü `project-creator` | aynen kalır (kurum yönetimi Faz 4)                                                    |
 
 ### 8. Uygulama
 
@@ -125,9 +126,10 @@ ToolPermission(projectId, tool, principalType, principalId?, level)
 - (−) "Düzenleyici/Görüntüleyici" proje rolleri kalkar; arayüz ve testler buna göre değişir.
 - (−) Her istekte klasör zinciri + girdiler okunur; ölçek büyürse istek başına önbellek.
 
-## Onay bekleyen sorular
+## Kullanıcı kararları (2026-12-01)
 
-1. **Varsayılan görünürlük:** yeni üyeler kök klasörde `Görüntüle + İndir` ile her şeyi görsün mü
-   (önerilen), yoksa Forma gibi hiçbir şeyi görmesin ve yönetici açıkça mı versin?
-2. **Rol listesi:** kurum düzeyinde ortak liste (önerilen) mi, her projede ayrı mı?
-3. **Bir üyenin birden çok şirketi** olabilir mi? (Önerilen: hayır, tek şirket.)
+1. **Varsayılan görünürlük:** yeni üye hiçbir şey görmez; yönetici açıkça yetki verir (Forma gibi).
+   Mevcut projelerde erişim kaybı olmaması için taşıma, bugünkü üyelere kök klasörde kişisel
+   yetki yazar.
+2. **Rol listesi:** kurum genelinde ortak liste; projede üyeye bu listeden rol atanır.
+3. **Şirket:** üyenin projede tek şirketi olur.

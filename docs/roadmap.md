@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                                                                   |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| Son güncelleme     | 2026-11-30                                                                                                        |
-| Faz                | **Faz 1** (Files + PDF/IFC görüntüleme ve ölçü)                                                                   |
-| Tamamlanan         | Faz 0 (0.1–0.5), Faz 1 spike'ları, 1.1a, 1.1b, 1.2a, 1.2b, 1.3, 1.4, 1.5, 1.6                                     |
-| **Sıradaki dilim** | **1.7 Yetki modeli ADR'si** (araç bazlı erişim, 5 klasör seviyesi, üye/rol/şirkete yetki) + klasör yetkisi API/UI |
-| `main`             | CI yeşil; birim 88, entegrasyon 49, e2e 28 test                                                                   |
+|                    |                                                                                             |
+| ------------------ | ------------------------------------------------------------------------------------------- |
+| Son güncelleme     | 2026-11-30                                                                                  |
+| Faz                | **Faz 1** (Files + PDF/IFC görüntüleme ve ölçü)                                             |
+| Tamamlanan         | Faz 0 (0.1–0.5), Faz 1 spike'ları, 1.1a, 1.1b, 1.2a, 1.2b, 1.3, 1.4, 1.5, 1.6               |
+| **Sıradaki dilim** | **1.7a Yetki modeli** (ADR 0010 kabul edildi): şirketler, roller, klasör seviyeleri, taşıma |
+| `main`             | CI yeşil; birim 88, entegrasyon 49, e2e 28 test                                             |
 
 ### Şu an çalışan özellikler
 
@@ -140,19 +140,20 @@ tarayıcıda açılır (ölçü gerekmez); Görüntüleyici rolü dosya yükleye
 
 #### Kod dilimleri
 
-| Dilim   | Durum           | İçerik                                                                                                                                         |
-| ------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1.1a    | ✅              | Veri modeli (8 tablo), `can`/`effectiveFolderRole`, proje/üye/klasör API'leri, audit (ADR 0008)                                                |
-| 1.1b    | ✅              | Web: proje listesi/oluşturma, klasör gezgini, üyeler, proje arşivleme; Türkçe sıralama                                                         |
-| 1.2a    | ✅              | Yükleme/sürümleme/indirme API'si, S3 multipart, kuyruk, `uploads` tablosu (ADR 0009)                                                           |
-| 1.2b    | ✅              | Web: sürükle-bırak yükleme, ilerleme, iptal, sürüm geçmişi, indirme + e2e                                                                      |
-| 1.3     | ✅              | IFC worker: Fragments dönüştürme, türev durumu, tarama, türev URL'si; Prisma `packages/db`'ye taşındı                                          |
-| 1.4     | ✅              | `packages/viewer3d` + görüntüleyici sayfası (ADR 0006 ek)                                                                                      |
-| 1.5     | ✅              | `packages/viewer2d`: PDF görüntüleme (ölçü yok), `view-url` uç noktası                                                                         |
-| 1.6     | ✅              | Arama: ad (Türkçe/aksansız), tür, yükleyen, tarih; klasör yolları                                                                              |
-| **1.7** | ⏳ **sıradaki** | **Yetki modeli ADR'si** (araç bazlı erişim, 5 klasör seviyesi, üye/rol/şirkete yetki – kapsam §1.2, §2) + klasör yetkisi UI/API + yetki raporu |
-| 1.7b    | ⏳              | Dosya işlemleri: yeniden adlandır, taşı, kopyala, sil/geri yükle (çöp kutusu), önceki sürümü güncel yap, kilitleme, klasör yükleme             |
-| 1.8     | ⏳              | Faz sonu güvenlik/yetki gözden geçirmesi (ayrı oturum), pilot hazırlığı                                                                        |
+| Dilim    | Durum           | İçerik                                                                                                                                                                 |
+| -------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.1a     | ✅              | Veri modeli (8 tablo), `can`/`effectiveFolderRole`, proje/üye/klasör API'leri, audit (ADR 0008)                                                                        |
+| 1.1b     | ✅              | Web: proje listesi/oluşturma, klasör gezgini, üyeler, proje arşivleme; Türkçe sıralama                                                                                 |
+| 1.2a     | ✅              | Yükleme/sürümleme/indirme API'si, S3 multipart, kuyruk, `uploads` tablosu (ADR 0009)                                                                                   |
+| 1.2b     | ✅              | Web: sürükle-bırak yükleme, ilerleme, iptal, sürüm geçmişi, indirme + e2e                                                                                              |
+| 1.3      | ✅              | IFC worker: Fragments dönüştürme, türev durumu, tarama, türev URL'si; Prisma `packages/db`'ye taşındı                                                                  |
+| 1.4      | ✅              | `packages/viewer3d` + görüntüleyici sayfası (ADR 0006 ek)                                                                                                              |
+| 1.5      | ✅              | `packages/viewer2d`: PDF görüntüleme (ölçü yok), `view-url` uç noktası                                                                                                 |
+| 1.6      | ✅              | Arama: ad (Türkçe/aksansız), tür, yükleyen, tarih; klasör yolları                                                                                                      |
+| **1.7a** | ⏳ **sıradaki** | Yetki modeli (ADR 0010): şirketler, kurum rolleri, üye şirket/rol, klasör seviyeleri (`none…manage`), taşıma migration'ı, mevcut uç noktaların yeni seviyelere geçmesi |
+| 1.7b     | ⏳              | Klasör yetkileri paneli (kişi/rol/şirket/tüm üyeler), yetki raporu, görünmezlik (liste/arama/yol = 404)                                                                |
+| 1.7c     | ⏳              | Dosya işlemleri: yeniden adlandır, taşı, kopyala, sil/geri yükle (çöp kutusu), önceki sürümü güncel yap, kilitleme, klasör yükleme                                     |
+| 1.8      | ⏳              | Faz sonu güvenlik/yetki gözden geçirmesi (ayrı oturum), pilot hazırlığı                                                                                                |
 
 **1.2a ✅ (API) – yapılanlar:** ADR 0009'daki akış; 16 MiB'den başlayan dinamik parça
 boyutu, URL'ler 100'lük partilerle; sürüm numarası tamamlanırken (eşzamanlı yarışta tekrar
