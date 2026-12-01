@@ -8,3 +8,5 @@ export * from './sort.js';
 export * from './search.js';
 export * from './folder-permissions.js';
 export * from './document-actions.js';
+export * from './tools.js';
+export * from './records.js';
