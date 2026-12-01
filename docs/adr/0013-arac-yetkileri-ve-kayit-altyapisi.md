@@ -1,6 +1,6 @@
 # ADR 0013 – Araç yetkileri, ortak kayıt altyapısı ve bildirimler
 
-- Durum: **Önerildi** (2026-12-01, dilim 2.2) – kullanıcı onayı bekleniyor
+- Durum: **Kabul edildi** (2026-12-01, kullanıcı kararıyla – varsayılan yetki yok)
 - Tamamlar: ADR 0010 §4 (araç çerçevesi ertelenmişti)
 - Kaynak: Forma yardımı – Issue Permissions, Issue Visibility by Type, Issue Watchers, Issues
   Notifications, RFI Permissions, Forms Permissions (`docs/reference/forma-toc.md`)
@@ -22,9 +22,10 @@ bir kez kurar; araca özgü alanlar o aracın diliminde eklenir.
   proje yöneticisi her araçta en üst seviyededir. Kısıtlama (düşürme) yoktur.
 - Her aracın seviyeleri `packages/shared`'de sıralı bir liste ve "işlem → en düşük seviye" tablosu
   olarak tanımlanır (klasör seviyeleriyle aynı desen). Her araçta en altta `none` bulunur.
-- **Varsayılan:** proje açılınca araç için `all` hedefine aracın varsayılan seviyesi yazılır
-  (Issues: en düşük çalışma seviyesi – Forma davranışı). Yönetici bunu `none` yapabilir; o zaman
-  araç yalnızca açıkça yetki verilenlere açıktır.
+- **Varsayılan (kullanıcı kararı): klasörlerdeki gibi yetki yok.** Yeni projede araç girdisi
+  yazılmaz; proje yöneticisi dışında kimse aracı görmez. Yönetici kişiye, role, şirkete veya "tüm
+  üyeler"e açıkça seviye verir. (Forma'da Issues herkese en düşük seviyeyle açılır; bilerek
+  ayrıldık, ADR 0010 §5 ile tutarlı.)
 - Yönetim ekranı: proje ayarlarında araç başına "Yetkiler" (klasör panelinin aynısı: hedef ekle,
   seviye seç).
 
@@ -92,8 +93,8 @@ emailedAt?)`. Üst çubukta zil + okunmamış sayısı; web 30 sn'de bir sorgula
 
 ## Dilim 2.2'nin kapsamı
 
-Araç yetkisi tablosu ve Issues seviyeleri (yalnızca yetki çekirdeği + ayar ekranı), `records` ve
-ortak alt tabloların şeması, numara verme, görünürlük ve işlem kararları (tablo tabanlı birim
+Araç yetkisi tablosu ve Issues seviyeleri (yalnızca yetki çekirdeği + ayar ekranı), `records`,
+katılımcı ve etkinlik tabloları (yorum, ek, referans tabloları onları kullanan 2.3 ile gelir), numara verme, görünürlük ve işlem kararları (tablo tabanlı birim
 testleri), bildirim tablosu, e-posta kuyruğu + worker + Mailpit, zil arayüzü. Issues'un kendi
 alanları ve ekranları 2.3'te.
 
