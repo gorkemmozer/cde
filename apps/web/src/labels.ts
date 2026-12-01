@@ -1,14 +1,8 @@
-import type { DerivativeStatus, ProjectRole } from '@cde/shared';
+import { FOLDER_LEVEL_LABELS, FOLDER_LEVELS, type DerivativeStatus } from '@cde/shared';
 
-export const ROLE_LABELS: Record<ProjectRole, string> = {
-  admin: 'Yönetici',
-  editor: 'Düzenleyici',
-  viewer: 'Görüntüleyici',
-};
-
-export const ROLE_OPTIONS = (Object.keys(ROLE_LABELS) as ProjectRole[]).map((value) => ({
+export const FOLDER_LEVEL_OPTIONS = FOLDER_LEVELS.map((value) => ({
   value,
-  label: ROLE_LABELS[value],
+  label: FOLDER_LEVEL_LABELS[value],
 }));
 
 export const formatDate = (iso: string) =>

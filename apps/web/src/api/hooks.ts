@@ -1,4 +1,5 @@
 import {
+  companySchema,
   documentSchema,
   documentVersionsSchema,
   downloadUrlSchema,
@@ -8,8 +9,13 @@ import {
   partUrlsSchema,
   meResponseSchema,
   projectSchema,
+  roleSchema,
+  type AddMemberInput,
+  type Company,
+  type Member,
+  type Role,
   type CreateProjectInput,
-  type ProjectRole,
+  type UpdateMemberInput,
   searchResultSchema,
   type SearchQuery,
   uploadSessionSchema,
@@ -40,6 +46,8 @@ export const queryKeys = {
   project: (id: string) => ['projects', id] as const,
   members: (projectId: string) => ['projects', projectId, 'members'] as const,
   folder: (id: string) => ['folders', id] as const,
+  companies: ['companies'] as const,
+  roles: ['roles'] as const,
 };
 
 export function useMe() {
@@ -128,22 +136,90 @@ export function useMemberMutations(projectId: string) {
   const base = `/projects/${projectId}/members`;
   return {
     add: useMutation({
-      mutationFn: (input: { email: string; role: ProjectRole }) =>
+      mutationFn: (input: AddMemberInput) =>
         apiFetch(base, getToken, (d) => memberSchema.parse(d), { method: 'POST', body: input }),
       onSuccess,
     }),
+    // İyimser: anahtar ve seçimler isteği beklemeden değişir; hata olursa geri alınır
     update: useMutation({
-      mutationFn: ({ userId, role }: { userId: string; role: ProjectRole }) =>
+      mutationFn: ({ userId, ...body }: UpdateMemberInput & { userId: string }) =>
         apiFetch(`${base}/${userId}`, getToken, (d) => memberSchema.parse(d), {
           method: 'PATCH',
-          body: { role },
+          body,
         }),
-      onSuccess,
+      onMutate: async ({ userId, ...body }) => {
+        const key = queryKeys.members(projectId);
+        await qc.cancelQueries({ queryKey: key });
+        const previous = qc.getQueryData<Member[]>(key);
+        const companies = qc.getQueryData<Company[]>(queryKeys.companies) ?? [];
+        const roles = qc.getQueryData<Role[]>(queryKeys.roles) ?? [];
+        qc.setQueryData<Member[]>(key, (list) =>
+          list?.map((m) =>
+            m.userId !== userId
+              ? m
+              : {
+                  ...m,
+                  isAdmin: body.isAdmin ?? m.isAdmin,
+                  company:
+                    body.companyId === undefined
+                      ? m.company
+                      : (companies.find((c) => c.id === body.companyId) ?? null),
+                  roles: body.roleIds ? roles.filter((r) => body.roleIds?.includes(r.id)) : m.roles,
+                },
+          ),
+        );
+        return { previous };
+      },
+      onError: (_e, _v, ctx) => qc.setQueryData(queryKeys.members(projectId), ctx?.previous),
+      onSettled: onSuccess,
     }),
     remove: useMutation({
       mutationFn: (userId: string) =>
         apiFetch(`${base}/${userId}`, getToken, none, { method: 'DELETE' }),
       onSuccess,
+    }),
+  };
+}
+
+/** Kurum düzeyi şirket listesi (ADR 0010) */
+export function useCompanies() {
+  const { getToken, enabled } = useToken();
+  return useQuery({
+    queryKey: queryKeys.companies,
+    queryFn: () => apiFetch('/companies', getToken, (d) => z.array(companySchema).parse(d)),
+    enabled,
+  });
+}
+
+/** Kurum düzeyi rol (iş unvanı) listesi */
+export function useRoles() {
+  const { getToken, enabled } = useToken();
+  return useQuery({
+    queryKey: queryKeys.roles,
+    queryFn: () => apiFetch('/roles', getToken, (d) => z.array(roleSchema).parse(d)),
+    enabled,
+  });
+}
+
+export function useDirectoryMutations() {
+  const { getToken } = useToken();
+  const qc = useQueryClient();
+  return {
+    addCompany: useMutation({
+      mutationFn: (name: string) =>
+        apiFetch('/companies', getToken, (d) => companySchema.parse(d), {
+          method: 'POST',
+          body: { name },
+        }),
+      onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.companies }),
+    }),
+    addRole: useMutation({
+      mutationFn: (name: string) =>
+        apiFetch('/roles', getToken, (d) => roleSchema.parse(d), {
+          method: 'POST',
+          body: { name },
+        }),
+      onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.roles }),
     }),
   };
 }

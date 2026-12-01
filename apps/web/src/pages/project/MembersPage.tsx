@@ -1,17 +1,52 @@
-import { addMemberSchema, can, type Project, type ProjectRole } from '@cde/shared';
-import { Button, Group, Select, Skeleton, Stack, Table, Text, TextInput } from '@mantine/core';
+import {
+  addMemberSchema,
+  canProject,
+  type AddMemberInput,
+  type FolderLevel,
+  type Member,
+  type Project,
+  type UpdateMemberInput,
+} from '@cde/shared';
+import {
+  Button,
+  Group,
+  MultiSelect,
+  Select,
+  Skeleton,
+  Stack,
+  Switch,
+  Table,
+  Text,
+  TextInput,
+} from '@mantine/core';
 import { useState, type FormEvent } from 'react';
 import { useOutletContext } from 'react-router';
-import { useMe, useMemberMutations, useMembers } from '../../api/hooks.js';
+import {
+  useCompanies,
+  useDirectoryMutations,
+  useMe,
+  useMemberMutations,
+  useMembers,
+  useRoles,
+} from '../../api/hooks.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
-import { ROLE_LABELS, ROLE_OPTIONS } from '../../labels.js';
+import { FOLDER_LEVEL_OPTIONS } from '../../labels.js';
+
+type Option = { value: string; label: string };
 
 export function MembersPage() {
   const project = useOutletContext<Project>();
   const members = useMembers(project.id);
   const me = useMe();
+  const companies = useCompanies();
+  const roles = useRoles();
   const m = useMemberMutations(project.id);
-  const canManage = can(project.myRole, 'member.manage');
+  const canManage = canProject(project, 'member.manage');
+  const companyOptions: Option[] = (companies.data ?? []).map((c) => ({
+    value: c.id,
+    label: c.name,
+  }));
+  const roleOptions: Option[] = (roles.data ?? []).map((r) => ({ value: r.id, label: r.name }));
   // Yalnızca son işlemin hatası gösterilir; her yeni işlem eski hatayı temizler.
   const [actionError, setActionError] = useState<unknown>();
   const act = <T,>(start: () => Promise<T>): Promise<T> => {
@@ -22,15 +57,20 @@ export function MembersPage() {
     });
   };
   const fireAndForget = (start: () => Promise<unknown>) => void act(start).catch(() => undefined);
+  const update = (u: Member, body: UpdateMemberInput) =>
+    fireAndForget(() => m.update.mutateAsync({ ...body, userId: u.userId }));
 
   return (
     <Stack>
       {canManage && (
         <AddMemberForm
+          companyOptions={companyOptions}
+          roleOptions={roleOptions}
           onAdd={(input) => act(() => m.add.mutateAsync(input))}
           pending={m.add.isPending}
         />
       )}
+      {canManage && me.data?.canCreateProjects && <DirectoryForm onError={setActionError} />}
       <ErrorAlert error={members.error ?? actionError} />
       {members.isPending && <Skeleton h={120} />}
       {members.data && (
@@ -39,7 +79,9 @@ export function MembersPage() {
             <Table.Tr>
               <Table.Th>Ad</Table.Th>
               <Table.Th>E-posta</Table.Th>
-              <Table.Th>Rol</Table.Th>
+              <Table.Th>Şirket</Table.Th>
+              <Table.Th>Roller</Table.Th>
+              <Table.Th>Proje yöneticisi</Table.Th>
               {canManage && <Table.Th />}
             </Table.Tr>
           </Table.Thead>
@@ -59,20 +101,48 @@ export function MembersPage() {
                 <Table.Td>
                   {canManage ? (
                     <Select
-                      aria-label={`${u.username} rolü`}
-                      data={ROLE_OPTIONS}
-                      value={u.role}
-                      allowDeselect={false}
-                      w={160}
-                      onChange={(role) => {
-                        if (role)
-                          fireAndForget(() =>
-                            m.update.mutateAsync({ userId: u.userId, role: role as ProjectRole }),
-                          );
-                      }}
+                      aria-label={`${u.username} şirketi`}
+                      data={companyOptions}
+                      value={u.company?.id ?? null}
+                      placeholder="Şirket yok"
+                      clearable
+                      searchable
+                      w={180}
+                      onChange={(companyId) => update(u, { companyId })}
                     />
                   ) : (
-                    ROLE_LABELS[u.role]
+                    (u.company?.name ?? '—')
+                  )}
+                </Table.Td>
+                <Table.Td>
+                  {canManage ? (
+                    <MultiSelect
+                      aria-label={`${u.username} rolleri`}
+                      data={roleOptions}
+                      value={u.roles.map((r) => r.id)}
+                      placeholder={u.roles.length ? undefined : 'Rol yok'}
+                      searchable
+                      w={240}
+                      onChange={(roleIds) => update(u, { roleIds })}
+                    />
+                  ) : (
+                    u.roles.map((r) => r.name).join(', ') || '—'
+                  )}
+                </Table.Td>
+                <Table.Td>
+                  {canManage ? (
+                    <Switch
+                      aria-label={`${u.username} proje yöneticisi`}
+                      checked={u.isAdmin}
+                      onChange={(e) => {
+                        const isAdmin = e.currentTarget.checked;
+                        update(u, { isAdmin });
+                      }}
+                    />
+                  ) : u.isAdmin ? (
+                    'Evet'
+                  ) : (
+                    '—'
                   )}
                 </Table.Td>
                 {canManage && (
@@ -100,49 +170,139 @@ export function MembersPage() {
 }
 
 function AddMemberForm({
+  companyOptions,
+  roleOptions,
   onAdd,
   pending,
 }: {
-  onAdd: (input: { email: string; role: ProjectRole }) => Promise<unknown>;
+  companyOptions: Option[];
+  roleOptions: Option[];
+  onAdd: (input: AddMemberInput) => Promise<unknown>;
   pending: boolean;
 }) {
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState<ProjectRole>('viewer');
+  const [companyId, setCompanyId] = useState<string | null>(null);
+  const [roleIds, setRoleIds] = useState<string[]>([]);
+  // ADR 0010: yeni üye yetki verilene kadar hiçbir klasörü görmez; kök seviyesi kolaylıktır
+  const [rootLevel, setRootLevel] = useState<FolderLevel>('none');
+  const [isAdmin, setIsAdmin] = useState(false);
   const [error, setError] = useState<string>();
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const parsed = addMemberSchema.safeParse({ email, role });
+    const parsed = addMemberSchema.safeParse({
+      email,
+      isAdmin,
+      companyId,
+      roleIds,
+      ...(rootLevel !== 'none' && !isAdmin && { rootLevel }),
+    });
     if (!parsed.success) return setError('Geçerli bir e-posta girin');
     setError(undefined);
     await onAdd(parsed.data)
-      .then(() => setEmail(''))
+      .then(() => {
+        setEmail('');
+        setRoleIds([]);
+      })
       .catch(() => undefined); // hata mesajı listede gösterilir
   };
 
   return (
     <form onSubmit={(e) => void submit(e)} noValidate>
-      <Group align="flex-start">
+      <Group align="flex-end">
         <TextInput
-          placeholder="E-posta"
+          label="E-posta"
           aria-label="Üye e-postası"
           value={email}
           error={error}
           onChange={(e) => setEmail(e.currentTarget.value)}
-          w={280}
+          w={240}
         />
         <Select
-          aria-label="Yeni üyenin rolü"
-          data={ROLE_OPTIONS}
-          value={role}
+          label="Şirket"
+          aria-label="Yeni üyenin şirketi"
+          data={companyOptions}
+          value={companyId}
+          onChange={setCompanyId}
+          placeholder="Seçilmedi"
+          clearable
+          searchable
+          w={180}
+        />
+        <MultiSelect
+          label="Roller"
+          aria-label="Yeni üyenin rolleri"
+          data={roleOptions}
+          value={roleIds}
+          onChange={setRoleIds}
+          searchable
+          w={220}
+        />
+        <Select
+          label="Kök klasör yetkisi"
+          aria-label="Kök klasör yetkisi"
+          data={FOLDER_LEVEL_OPTIONS}
+          value={isAdmin ? 'manage' : rootLevel}
+          disabled={isAdmin}
           allowDeselect={false}
-          onChange={(r) => r && setRole(r as ProjectRole)}
-          w={160}
+          onChange={(l) => l && setRootLevel(l as FolderLevel)}
+          w={180}
+        />
+        <Switch
+          label="Proje yöneticisi"
+          checked={isAdmin}
+          onChange={(e) => {
+            const checked = e.currentTarget.checked;
+            setIsAdmin(checked);
+          }}
+          mb={8}
         />
         <Button type="submit" loading={pending}>
           Üye ekle
         </Button>
       </Group>
     </form>
+  );
+}
+
+/** Kurum listelerine şirket/rol ekleme (proje açabilenler; kurum yönetimi Faz 4'te) */
+function DirectoryForm({ onError }: { onError: (e: unknown) => void }) {
+  const d = useDirectoryMutations();
+  const [company, setCompany] = useState('');
+  const [role, setRole] = useState('');
+  const add = (mutate: (n: string) => Promise<unknown>, name: string, reset: () => void) => {
+    if (!name.trim()) return;
+    onError(undefined);
+    mutate(name.trim()).then(reset, onError);
+  };
+  return (
+    <Group align="flex-end">
+      <TextInput
+        label="Yeni şirket"
+        value={company}
+        onChange={(e) => setCompany(e.currentTarget.value)}
+        w={200}
+      />
+      <Button
+        variant="default"
+        loading={d.addCompany.isPending}
+        onClick={() => add(d.addCompany.mutateAsync, company, () => setCompany(''))}
+      >
+        Şirket ekle
+      </Button>
+      <TextInput
+        label="Yeni rol"
+        value={role}
+        onChange={(e) => setRole(e.currentTarget.value)}
+        w={200}
+      />
+      <Button
+        variant="default"
+        loading={d.addRole.isPending}
+        onClick={() => add(d.addRole.mutateAsync, role, () => setRole(''))}
+      >
+        Rol ekle
+      </Button>
+    </Group>
   );
 }

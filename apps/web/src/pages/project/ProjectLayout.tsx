@@ -1,4 +1,4 @@
-import { can } from '@cde/shared';
+import { canProject } from '@cde/shared';
 import {
   Anchor,
   Badge,
@@ -15,7 +15,6 @@ import {
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import { useArchiveProject, useProject } from '../../api/hooks.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
-import { ROLE_LABELS } from '../../labels.js';
 
 export function ProjectLayout() {
   const { projectId = '' } = useParams();
@@ -50,8 +49,8 @@ export function ProjectLayout() {
           <Group gap="sm">
             <Title order={2}>{project.data.name}</Title>
             <Text c="dimmed">{project.data.code}</Text>
-            <Badge variant="light">{ROLE_LABELS[project.data.myRole]}</Badge>
-            {can(project.data.myRole, 'project.manage') && (
+            {project.data.isAdmin && <Badge variant="light">Proje yöneticisi</Badge>}
+            {canProject(project.data, 'project.manage') && (
               <Button
                 ml="auto"
                 size="xs"

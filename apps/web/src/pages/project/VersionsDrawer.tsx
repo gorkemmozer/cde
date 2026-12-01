@@ -5,9 +5,12 @@ import { DERIVATIVE_STATUS, formatBytes, formatDateTime } from '../../labels.js'
 
 export function VersionsDrawer({
   documentId,
+  canDownload,
   onClose,
 }: {
   documentId: string | null;
+  /** "Yalnızca görüntüle" seviyesinde indirme düğmesi gösterilmez (ADR 0010) */
+  canDownload: boolean;
   onClose: () => void;
 }) {
   const versions = useDocumentVersions(documentId);
@@ -62,15 +65,17 @@ export function VersionsDrawer({
                   <Table.Td>{formatDateTime(v.createdAt)}</Table.Td>
                   <Table.Td>{formatBytes(v.sizeBytes)}</Table.Td>
                   <Table.Td>
-                    <Button
-                      size="compact-xs"
-                      variant="light"
-                      loading={download.isPending && download.variables === v.id}
-                      onClick={() => download.mutate(v.id)}
-                      aria-label={`v${v.number} indir`}
-                    >
-                      İndir
-                    </Button>
+                    {canDownload && (
+                      <Button
+                        size="compact-xs"
+                        variant="light"
+                        loading={download.isPending && download.variables === v.id}
+                        onClick={() => download.mutate(v.id)}
+                        aria-label={`v${v.number} indir`}
+                      >
+                        İndir
+                      </Button>
+                    )}
                   </Table.Td>
                 </Table.Tr>
               ))}

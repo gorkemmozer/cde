@@ -14,7 +14,6 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { useMe, useProjects } from '../api/hooks.js';
 import { ErrorAlert } from '../components/ErrorAlert.js';
-import { ROLE_LABELS } from '../labels.js';
 import { CreateProjectModal } from './CreateProjectModal.js';
 
 export function ProjectsPage() {
@@ -48,9 +47,11 @@ export function ProjectsPage() {
             >
               <Group justify="space-between" mb="xs" wrap="nowrap" align="flex-start">
                 <Text fw={600}>{p.name}</Text>
-                <Badge variant="light" style={{ flexShrink: 0 }}>
-                  {ROLE_LABELS[p.myRole]}
-                </Badge>
+                {p.isAdmin && (
+                  <Badge variant="light" style={{ flexShrink: 0 }}>
+                    Proje yöneticisi
+                  </Badge>
+                )}
               </Group>
               <Text size="sm" c="dimmed">
                 {p.code}

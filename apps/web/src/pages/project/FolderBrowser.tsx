@@ -1,4 +1,4 @@
-import { can, folderNameSchema, type Project } from '@cde/shared';
+import { canFolder, folderNameSchema, type Project } from '@cde/shared';
 import {
   Anchor,
   Badge,
@@ -17,6 +17,7 @@ import {
 } from '@mantine/core';
 import { useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router';
+import { ApiError } from '../../api/client.js';
 import { useCreateFolder, useFolder } from '../../api/hooks.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
 import { DERIVATIVE_STATUS, formatBytes, formatDate, formatDateTime } from '../../labels.js';
@@ -34,8 +35,13 @@ export function FolderBrowser() {
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const link = (id: string) => `/projects/${project.id}/folders/${id}`;
-  const role = folder.data?.folder.myRole;
-  const canUpload = can(role, 'document.upload');
+  const level = folder.data?.folder.myLevel;
+  const canUpload = canFolder(level, 'document.upload');
+  // Yetkisiz klasör 404'tür (ADR 0010); kökte bu, kişiye henüz yetki verilmediği anlamına gelir
+  const noAccess =
+    folderId === project.rootFolderId &&
+    folder.error instanceof ApiError &&
+    folder.error.status === 404;
 
   const dropHandlers = canUpload
     ? {
@@ -75,7 +81,7 @@ export function FolderBrowser() {
           )}
         </Breadcrumbs>
         <Group gap="xs">
-          {can(role, 'folder.create') && (
+          {canFolder(level, 'folder.create') && (
             <Button size="xs" variant="default" onClick={() => setCreating(true)}>
               Yeni klasör
             </Button>
@@ -107,7 +113,19 @@ export function FolderBrowser() {
         onCancel={uploads.cancel}
         onClear={uploads.clearFinished}
       />
-      <ErrorAlert error={folder.error} />
+      {noAccess ? (
+        <Text c="dimmed">
+          Bu projede size henüz klasör yetkisi verilmedi. Proje yöneticinize başvurun.
+        </Text>
+      ) : (
+        <ErrorAlert error={folder.error} />
+      )}
+      {level === 'none' && (
+        <Text c="dimmed" size="sm">
+          Bu klasörün içeriğini görme yetkiniz yok; yalnızca erişebildiğiniz alt klasörler
+          listelenir.
+        </Text>
+      )}
       {folder.isPending && <Skeleton h={120} />}
 
       <Box pos="relative" mih={120} {...dropHandlers}>
@@ -124,7 +142,7 @@ export function FolderBrowser() {
             </Text>
           </Overlay>
         )}
-        {empty && (
+        {empty && level !== 'none' && (
           <Text c="dimmed">
             Bu klasör boş.{canUpload && ' Dosyaları buraya sürükleyip bırakabilirsiniz.'}
           </Text>
@@ -224,7 +242,11 @@ export function FolderBrowser() {
       </Box>
 
       <CreateFolderModal parentId={folderId} opened={creating} onClose={() => setCreating(false)} />
-      <VersionsDrawer documentId={historyOf} onClose={() => setHistoryOf(null)} />
+      <VersionsDrawer
+        documentId={historyOf}
+        canDownload={canFolder(level, 'document.download')}
+        onClose={() => setHistoryOf(null)}
+      />
     </Stack>
   );
 }
