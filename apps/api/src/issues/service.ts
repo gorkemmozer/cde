@@ -20,22 +20,28 @@ import { recordState } from '../records/service.js';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
-/** Projede kategori yoksa Türkçe varsayılanları kurar (eşzamanlı çağrıda tekrar oluşmaz) */
-export async function ensureIssueTypes(db: Db, projectId: string) {
+/**
+ * Projede kategori yoksa Türkçe varsayılanları kurar. Eşzamanlı ilk istekler proje başına
+ * transaction kilidiyle sıraya girer (biri kurarken diğeri yarım listeyi görmesin).
+ */
+export async function ensureIssueTypes(db: PrismaClient, projectId: string) {
   if (await db.issueCategory.count({ where: { projectId } })) return;
-  for (const { category, types } of DEFAULT_ISSUE_TYPES) {
-    await db.issueCategory.createMany({
-      data: [{ projectId, name: category, nameSearch: searchKey(category) }],
-      skipDuplicates: true,
-    });
-    const c = await db.issueCategory.findUniqueOrThrow({
-      where: { projectId_nameSearch: { projectId, nameSearch: searchKey(category) } },
-    });
-    await db.issueType.createMany({
-      data: types.map((name) => ({ categoryId: c.id, name, nameSearch: searchKey(name) })),
-      skipDuplicates: true,
-    });
-  }
+  await db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`issue-types:${projectId}`}))`;
+    if (await tx.issueCategory.count({ where: { projectId } })) return;
+    for (const { category, types } of DEFAULT_ISSUE_TYPES) {
+      await tx.issueCategory.create({
+        data: {
+          projectId,
+          name: category,
+          nameSearch: searchKey(category),
+          types: {
+            create: types.map((name) => ({ name, nameSearch: searchKey(name) })),
+          },
+        },
+      });
+    }
+  });
 }
 
 export const issueInclude = {

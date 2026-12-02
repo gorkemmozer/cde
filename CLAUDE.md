@@ -128,6 +128,11 @@ Bir iş kırmızıyken dal `main`'e birleştirilmez.
   `canRecord`, `canAssignTo`), API'de `loadToolLevel`. Araç kayıtları ortak `records` tablosu +
   aracın kendi tablosu; numara/bildirim `apps/api/src/records/service.ts` (`createRecord`,
   `withRecordRetry`, `notifyRecord` aynı transaction'da, `queueEmails` commit sonrası)
+- Issues (2.3): API `apps/api/src/routes/issues.ts` + `issues/service.ts`; görünür olmayan Issue
+  (ve eki) 404 (`loadVisibleIssue`). Ekler dosya yükleme akışını kullanır: `uploads` klasör **ya da**
+  kayıt hedefler (`authorizeTarget`), tamamlanınca ek oluşur. Varsayılan tipler ilk erişimde
+  `ensureIssueTypes` ile (advisory lock) kurulur
+- `prisma migrate diff` ile üretilen migration deploy'dan önce boş olmadığı denetlenir; sonra `db:check`
 - Bildirim e-postası worker'da (`email` kuyruğu, `processEmail` idempotent); `SMTP_HOST` boşsa
   kapalı. Geliştirmede Mailpit: SMTP `localhost:1025`, gelen kutusu http://localhost:8025
 - Mantine `Popover` içeriği jsdom'da rol sorgularında gizli sayılır: testte `getByLabelText`/`getByText`
