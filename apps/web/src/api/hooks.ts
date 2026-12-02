@@ -5,6 +5,14 @@ import {
   downloadUrlSchema,
   folderContentsSchema,
   folderPermissionsSchema,
+  attachmentSchema,
+  issueCategorySchema,
+  issueDetailSchema,
+  issueListSchema,
+  issueSchema,
+  type CreateIssueInput,
+  type IssueListQuery,
+  type UpdateIssueInput,
   myToolLevelsSchema,
   notificationListSchema,
   notificationPrefsSchema,
@@ -599,4 +607,215 @@ export function useNotificationPrefs() {
     onSettled: () => qc.invalidateQueries({ queryKey: ['me', 'notification-preferences'] }),
   });
   return { query, set };
+}
+
+// --- Issues (dilim 2.3) ---
+
+export const issueKeys = {
+  types: (projectId: string) => ['projects', projectId, 'issue-types'] as const,
+  list: (projectId: string) => ['projects', projectId, 'issues'] as const,
+  detail: (id: string) => ['issues', id] as const,
+};
+
+export function useIssueTypes(projectId: string) {
+  const { getToken, enabled } = useToken();
+  return useQuery({
+    queryKey: issueKeys.types(projectId),
+    queryFn: () =>
+      apiFetch(`/projects/${projectId}/issue-types`, getToken, (d) =>
+        z.array(issueCategorySchema).parse(d),
+      ),
+    enabled,
+  });
+}
+
+export function useIssueTypeMutations(projectId: string) {
+  const { getToken } = useToken();
+  const qc = useQueryClient();
+  const parse = (d: unknown) => z.array(issueCategorySchema).parse(d);
+  const onSuccess = (data: z.infer<typeof issueCategorySchema>[]) =>
+    qc.setQueryData(issueKeys.types(projectId), data);
+  return {
+    addCategory: useMutation({
+      mutationFn: (name: string) =>
+        apiFetch(`/projects/${projectId}/issue-categories`, getToken, parse, {
+          method: 'POST',
+          body: { name },
+        }),
+      onSuccess,
+    }),
+    addType: useMutation({
+      mutationFn: ({ categoryId, name }: { categoryId: string; name: string }) =>
+        apiFetch(`/issue-categories/${categoryId}/types`, getToken, parse, {
+          method: 'POST',
+          body: { name },
+        }),
+      onSuccess,
+    }),
+    update: useMutation({
+      mutationFn: ({
+        kind,
+        id,
+        ...body
+      }: {
+        kind: 'category' | 'type';
+        id: string;
+        name?: string;
+        active?: boolean;
+      }) =>
+        apiFetch(
+          kind === 'category' ? `/issue-categories/${id}` : `/issue-types/${id}`,
+          getToken,
+          parse,
+          { method: 'PATCH', body },
+        ),
+      // İyimser: anahtar isteği beklemeden değişir, hata olursa geri alınır
+      onMutate: async ({ kind, id, active }) => {
+        const key = issueKeys.types(projectId);
+        await qc.cancelQueries({ queryKey: key });
+        const previous = qc.getQueryData<z.infer<typeof issueCategorySchema>[]>(key);
+        if (previous && active !== undefined)
+          qc.setQueryData(
+            key,
+            previous.map((c) =>
+              kind === 'category' && c.id === id
+                ? { ...c, active }
+                : {
+                    ...c,
+                    types: c.types.map((t) =>
+                      kind === 'type' && t.id === id ? { ...t, active } : t,
+                    ),
+                  },
+            ),
+          );
+        return { previous };
+      },
+      onError: (_e, _v, ctx) => qc.setQueryData(issueKeys.types(projectId), ctx?.previous),
+      onSuccess,
+    }),
+  };
+}
+
+export function useIssues(projectId: string, query: IssueListQuery) {
+  const { getToken, enabled } = useToken();
+  const params = new URLSearchParams(
+    Object.entries(query).filter(
+      (e): e is [string, string] => typeof e[1] === 'string' && e[1] !== '',
+    ),
+  );
+  return useQuery({
+    queryKey: [...issueKeys.list(projectId), params.toString()],
+    queryFn: () =>
+      apiFetch(`/projects/${projectId}/issues?${params}`, getToken, (d) =>
+        issueListSchema.parse(d),
+      ),
+    enabled,
+  });
+}
+
+export function useIssueDetail(id: string | null) {
+  const { getToken, enabled } = useToken();
+  return useQuery({
+    queryKey: issueKeys.detail(id ?? ''),
+    queryFn: () => apiFetch(`/issues/${id}`, getToken, (d) => issueDetailSchema.parse(d)),
+    enabled: enabled && id !== null,
+  });
+}
+
+export function useIssueMutations(projectId: string) {
+  const { getToken } = useToken();
+  const qc = useQueryClient();
+  const refresh = async (id?: string) => {
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: issueKeys.list(projectId) }),
+      ...(id ? [qc.invalidateQueries({ queryKey: issueKeys.detail(id) })] : []),
+      qc.invalidateQueries({ queryKey: ['notifications'] }),
+    ]);
+  };
+  return {
+    /** Liste + ayrıntı + bildirimleri yeniler (ör. ek yüklendikten sonra) */
+    refresh,
+    create: useMutation({
+      mutationFn: (input: CreateIssueInput) =>
+        apiFetch(`/projects/${projectId}/issues`, getToken, (d) => issueSchema.parse(d), {
+          method: 'POST',
+          body: input,
+        }),
+      onSuccess: (issue) => refresh(issue.id),
+    }),
+    update: useMutation({
+      mutationFn: ({ id, ...body }: UpdateIssueInput & { id: string }) =>
+        apiFetch(`/issues/${id}`, getToken, (d) => issueSchema.parse(d), {
+          method: 'PATCH',
+          body,
+        }),
+      onSuccess: (issue) => refresh(issue.id),
+    }),
+    comment: useMutation({
+      mutationFn: ({ id, body }: { id: string; body: string }) =>
+        apiFetch(`/issues/${id}/comments`, getToken, none, { method: 'POST', body: { body } }),
+      onSuccess: (_d, v) => refresh(v.id),
+    }),
+    removeAttachment: useMutation({
+      mutationFn: ({ attachmentId }: { attachmentId: string; issueId: string }) =>
+        apiFetch(`/attachments/${attachmentId}`, getToken, none, { method: 'DELETE' }),
+      onSuccess: (_d, v) => refresh(v.issueId),
+    }),
+  };
+}
+
+/** Görsel ekin kısa ömürlü önizleme adresi */
+export function useAttachmentPreview(attachmentId: string, enabledFor: boolean) {
+  const { getToken, enabled } = useToken();
+  return useQuery({
+    queryKey: ['attachments', attachmentId, 'view-url'],
+    queryFn: () =>
+      apiFetch(`/attachments/${attachmentId}/view-url`, getToken, (d) =>
+        downloadUrlSchema.parse(d),
+      ),
+    enabled: enabled && enabledFor,
+    staleTime: 4 * 60_000,
+  });
+}
+
+export function useAttachmentDownload() {
+  const { getToken } = useToken();
+  return useMutation({
+    mutationFn: async (attachmentId: string) => {
+      const { url } = await apiFetch(`/attachments/${attachmentId}/download`, getToken, (d) =>
+        downloadUrlSchema.parse(d),
+      );
+      const a = document.createElement('a');
+      a.href = url;
+      a.rel = 'noopener';
+      document.body.append(a);
+      a.click();
+      a.remove();
+    },
+  });
+}
+
+/** Issue eki yükleme bağlantıları (dosya yüklemeyle aynı akış; başlangıç Issue'ya) */
+export function useAttachmentUploaderPorts(): Omit<
+  UploaderPorts<z.infer<typeof attachmentSchema>>,
+  'putPart'
+> {
+  const { getToken } = useToken();
+  const file = useUploaderPorts();
+  return {
+    start: (issueId, body) =>
+      apiFetch(
+        `/issues/${issueId}/attachments/uploads`,
+        getToken,
+        (d) => uploadSessionSchema.parse(d),
+        { method: 'POST', body },
+      ),
+    partUrls: file.partUrls,
+    complete: (uploadId, parts) =>
+      apiFetch(`/uploads/${uploadId}/complete`, getToken, (d) => attachmentSchema.parse(d), {
+        method: 'POST',
+        body: { parts },
+      }),
+    abort: file.abort,
+  };
 }

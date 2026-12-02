@@ -13,7 +13,7 @@ import {
   Title,
 } from '@mantine/core';
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
-import { useArchiveProject, useProject } from '../../api/hooks.js';
+import { useArchiveProject, useMyToolLevels, useProject } from '../../api/hooks.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
 
 export function ProjectLayout() {
@@ -22,10 +22,12 @@ export function ProjectLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const archive = useArchiveProject();
-  const tab =
-    (['members', 'search', 'permissions', 'settings'] as const).find((t) =>
-      location.pathname.endsWith(`/${t}`),
-    ) ?? 'files';
+  const tools = useMyToolLevels(projectId);
+  const tab = location.pathname.includes('/issues')
+    ? 'issues'
+    : ((['members', 'search', 'permissions', 'settings'] as const).find((t) =>
+        location.pathname.endsWith(`/${t}`),
+      ) ?? 'files');
 
   if (project.error) {
     return (
@@ -73,6 +75,9 @@ export function ProjectLayout() {
         <Tabs value={tab} onChange={(v) => void navigate(v === 'files' ? '.' : (v ?? '.'))}>
           <Tabs.List>
             <Tabs.Tab value="files">Dosyalar</Tabs.Tab>
+            {tools.data && tools.data.issues !== 'none' && (
+              <Tabs.Tab value="issues">Issues</Tabs.Tab>
+            )}
             <Tabs.Tab value="members">Üyeler</Tabs.Tab>
             <Tabs.Tab value="search">Arama</Tabs.Tab>
             {project.data && canProject(project.data, 'member.manage') && (

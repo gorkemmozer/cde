@@ -1,13 +1,14 @@
 import type { DocumentItem, UploadSession } from '@cde/shared';
 
 /** Yükleme çekirdeğinin dış dünyası; testte sahteleriyle değiştirilir. */
-export interface UploaderPorts {
+/** Dönüş tipi hedefe göre: klasöre yükleme dosya, Issue'ya yükleme ek (`R`) */
+export interface UploaderPorts<R = DocumentItem> {
   start(
     folderId: string,
     file: { fileName: string; sizeBytes: number; contentType: string },
   ): Promise<UploadSession>;
   partUrls(uploadId: string, partNumbers: number[]): Promise<{ partNumber: number; url: string }[]>;
-  complete(uploadId: string, parts: { partNumber: number; etag: string }[]): Promise<DocumentItem>;
+  complete(uploadId: string, parts: { partNumber: number; etag: string }[]): Promise<R>;
   abort(uploadId: string): Promise<void>;
   /** Parçayı PUT eder, ETag döner; ilerlemeyi bayt olarak bildirir. */
   putPart(
@@ -50,8 +51,9 @@ const sleep = (ms: number, signal?: AbortSignal) =>
  * kadar paralel gider, URL'ler `urlBatch`'lik partilerle istenir, başarısız parça
  * `retries` kez tekrar denenir. İptalde S3 yüklemesi de iptal edilir.
  */
-export async function uploadFile(
-  ports: UploaderPorts,
+export async function uploadFile<R = DocumentItem>(
+  ports: UploaderPorts<R>,
+  /** Hedef: klasör kimliği (dosya) veya Issue kimliği (ek) – `ports.start`'a iletilir */
   folderId: string,
   file: Blob & { name: string },
   {
@@ -63,7 +65,7 @@ export async function uploadFile(
     signal,
     retryDelayMs = (a) => 1000 * 2 ** a,
   }: UploadOptions = {},
-): Promise<DocumentItem> {
+): Promise<R> {
   if (signal?.aborted) throw new UploadCanceledError();
   const session = await ports.start(folderId, {
     fileName: file.name,

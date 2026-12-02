@@ -19,7 +19,9 @@ describe('composeNotificationMail', () => {
     const m = composeNotificationMail(base, 'https://cde.ornek.com/');
     expect(m.subject).toBe('[CDE] Bulgari · Issue #12 Sızıntı: size atandı');
     expect(m.text).toContain('Ali Veli – Issue #12 "Sızıntı" size atandı.');
-    expect(m.text).toContain(`https://cde.ornek.com/projects/${base.projectId}`);
+    expect(m.text).toContain(
+      `https://cde.ornek.com/projects/${base.projectId}/issues/${base.recordId}`,
+    );
   });
 
   it('başlıktaki satır sonu konuya (e-posta başlığına) taşınmaz; HTML kaçışlanır', () => {

@@ -1,0 +1,322 @@
+import {
+  ACTIVE_ISSUE_STATUSES,
+  ISSUE_PRIORITY_LABELS,
+  ISSUE_STATUS_LABELS,
+  type Attachment,
+  type IssueDetail,
+  type IssueStatus,
+  type UpdateIssueInput,
+} from '@cde/shared';
+import {
+  Anchor,
+  Badge,
+  Button,
+  Drawer,
+  FileButton,
+  Group,
+  Image,
+  Select,
+  SimpleGrid,
+  Skeleton,
+  Stack,
+  Text,
+  Textarea,
+  Title,
+} from '@mantine/core';
+import { useState, type ReactNode } from 'react';
+import {
+  useAttachmentDownload,
+  useAttachmentPreview,
+  useAttachmentUploaderPorts,
+  useIssueDetail,
+  useIssueMutations,
+  useMe,
+} from '../../../api/hooks.js';
+import { ErrorAlert } from '../../../components/ErrorAlert.js';
+import { formatBytes, formatDateTime } from '../../../labels.js';
+import { uploadFile, xhrPutPart } from '../../../upload/uploader.js';
+import { activityText } from './activity.js';
+import { changedFields, IssueForm } from './IssueForm.js';
+import { ISSUE_STATUS_COLORS } from './labels.js';
+
+const IMAGE = /^image\/(png|jpeg|gif|webp)$/;
+
+export function IssueDrawer({
+  projectId,
+  issueId,
+  onClose,
+}: {
+  projectId: string;
+  issueId: string | null;
+  onClose: () => void;
+}) {
+  const detail = useIssueDetail(issueId);
+  const d = detail.data;
+  return (
+    <Drawer
+      opened={issueId !== null}
+      onClose={onClose}
+      position="right"
+      size="xl"
+      title={d ? `#${d.issue.number} ${d.issue.title}` : 'Issue'}
+    >
+      <ErrorAlert error={detail.error} />
+      {detail.isPending && <Skeleton h={200} />}
+      {d && <IssueBody key={d.issue.id} projectId={projectId} detail={d} />}
+    </Drawer>
+  );
+}
+
+function IssueBody({ projectId, detail }: { projectId: string; detail: IssueDetail }) {
+  const { issue } = detail;
+  const m = useIssueMutations(projectId);
+  const [editing, setEditing] = useState(false);
+  const [comment, setComment] = useState('');
+  const update = (body: UpdateIssueInput) => m.update.mutate({ id: issue.id, ...body });
+
+  if (editing) {
+    return (
+      <IssueForm
+        projectId={projectId}
+        issue={issue}
+        pending={m.update.isPending}
+        error={m.update.error}
+        onCancel={() => setEditing(false)}
+        onSubmit={(v) => {
+          const body = changedFields(issue, v);
+          if (Object.keys(body).length === 0) return setEditing(false);
+          m.update.mutate(
+            { id: issue.id, ...(body as UpdateIssueInput) },
+            { onSuccess: () => setEditing(false) },
+          );
+        }}
+      />
+    );
+  }
+
+  const statusOptions = ACTIVE_ISSUE_STATUSES.map((value) => ({
+    value,
+    label: ISSUE_STATUS_LABELS[value],
+  }));
+  return (
+    <Stack>
+      <ErrorAlert error={m.update.error ?? m.comment.error ?? m.removeAttachment.error} />
+      <Group>
+        <Select
+          aria-label="Durum"
+          data={statusOptions}
+          value={issue.status}
+          allowDeselect={false}
+          disabled={!issue.can.edit && !issue.can.publish}
+          w={180}
+          onChange={(s) => s && s !== issue.status && update({ status: s as IssueStatus })}
+        />
+        {issue.can.publish && (
+          <Button size="xs" onClick={() => update({ status: 'open' })} loading={m.update.isPending}>
+            Yayımla
+          </Button>
+        )}
+        {issue.can.edit && (
+          <Button size="xs" variant="default" ml="auto" onClick={() => setEditing(true)}>
+            Düzenle
+          </Button>
+        )}
+      </Group>
+
+      <SimpleGrid cols={2} spacing="xs" data-testid="issue-fields">
+        <Field label="Tip">
+          {issue.type.category} › {issue.type.name}
+        </Field>
+        <Field label="Durum">
+          <Badge color={ISSUE_STATUS_COLORS[issue.status]} variant="light" tt="none">
+            {ISSUE_STATUS_LABELS[issue.status]}
+          </Badge>
+        </Field>
+        <Field label="Atanan">{issue.assignee?.name ?? '—'}</Field>
+        <Field label="Öncelik">
+          {issue.priority ? ISSUE_PRIORITY_LABELS[issue.priority] : '—'}
+        </Field>
+        <Field label="Başlangıç">{issue.startDate ?? '—'}</Field>
+        <Field label="Termin">{issue.dueDate ?? '—'}</Field>
+        <Field label="İzleyiciler">{issue.watchers.map((w) => w.name).join(', ') || '—'}</Field>
+        <Field label="Konum ayrıntısı">{issue.locationDetail ?? '—'}</Field>
+        <Field label="Oluşturan">
+          {issue.createdBy.name} · {formatDateTime(issue.createdAt)}
+        </Field>
+      </SimpleGrid>
+      {issue.description && (
+        <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
+          {issue.description}
+        </Text>
+      )}
+
+      <Attachments
+        issueId={issue.id}
+        projectId={projectId}
+        attachments={detail.attachments}
+        canAdd={issue.can.edit}
+      />
+
+      <Title order={5}>Etkinlik</Title>
+      <Stack gap={6} data-testid="issue-activity">
+        {detail.activity.map((a) => (
+          <div key={a.id}>
+            <Text size="sm">
+              <b>{a.actor.name}</b> {activityText(a.kind, a.data)}
+              <Text span size="xs" c="dimmed">
+                {' '}
+                · {formatDateTime(a.createdAt)}
+              </Text>
+            </Text>
+            {a.kind === 'comment' && (
+              <Text size="sm" ml="md" style={{ whiteSpace: 'pre-wrap' }}>
+                {String(a.data.body ?? '')}
+              </Text>
+            )}
+          </div>
+        ))}
+      </Stack>
+      {issue.can.comment && (
+        <Stack gap="xs">
+          <Textarea
+            aria-label="Yorum"
+            placeholder="Yorum yazın"
+            autosize
+            minRows={2}
+            value={comment}
+            onChange={(e) => {
+              const value = e.currentTarget.value;
+              setComment(value);
+            }}
+          />
+          <Group justify="flex-end">
+            <Button
+              size="xs"
+              disabled={!comment.trim()}
+              loading={m.comment.isPending}
+              onClick={() =>
+                m.comment.mutate(
+                  { id: issue.id, body: comment.trim() },
+                  { onSuccess: () => setComment('') },
+                )
+              }
+            >
+              Yorum ekle
+            </Button>
+          </Group>
+        </Stack>
+      )}
+    </Stack>
+  );
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <Text size="xs" c="dimmed">
+        {label}
+      </Text>
+      <Text size="sm" component="div">
+        {children}
+      </Text>
+    </div>
+  );
+}
+
+function Attachments({
+  issueId,
+  projectId,
+  attachments,
+  canAdd,
+}: {
+  issueId: string;
+  projectId: string;
+  attachments: Attachment[];
+  canAdd: boolean;
+}) {
+  const ports = useAttachmentUploaderPorts();
+  const m = useIssueMutations(projectId);
+  const me = useMe();
+  const download = useAttachmentDownload();
+  const [uploading, setUploading] = useState<string[]>([]);
+  const [error, setError] = useState<unknown>();
+
+  const add = (files: File[]) => {
+    setError(undefined);
+    for (const file of files) {
+      setUploading((u) => [...u, file.name]);
+      void uploadFile({ ...ports, putPart: xhrPutPart }, issueId, file)
+        .catch((e: unknown) => setError(e))
+        .finally(() => {
+          setUploading((u) => u.filter((n) => n !== file.name));
+          // Ek listesi ve etkinlik yenilensin
+          void m.refresh(issueId);
+        });
+    }
+  };
+
+  return (
+    <Stack gap="xs">
+      <Group justify="space-between">
+        <Title order={5}>Ekler</Title>
+        {canAdd && (
+          <FileButton onChange={add} multiple>
+            {(props) => (
+              <Button size="xs" variant="light" {...props}>
+                Ek / fotoğraf ekle
+              </Button>
+            )}
+          </FileButton>
+        )}
+      </Group>
+      <ErrorAlert error={error ?? download.error} />
+      {uploading.map((n) => (
+        <Text key={n} size="xs" c="dimmed">
+          Yükleniyor: {n}
+        </Text>
+      ))}
+      {attachments.length === 0 && uploading.length === 0 && (
+        <Text size="sm" c="dimmed">
+          Ek yok.
+        </Text>
+      )}
+      <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="xs">
+        {attachments.map((a) => (
+          <Stack key={a.id} gap={2} data-testid={`attachment-${a.name}`}>
+            {IMAGE.test(a.contentType) && <Preview id={a.id} name={a.name} />}
+            <Anchor
+              size="sm"
+              component="button"
+              type="button"
+              onClick={() => download.mutate(a.id)}
+            >
+              {a.name}
+            </Anchor>
+            <Group gap={4}>
+              <Text size="xs" c="dimmed">
+                {formatBytes(a.sizeBytes)}
+              </Text>
+              {(a.createdBy.id === me.data?.id || canAdd) && (
+                <Button
+                  size="compact-xs"
+                  variant="subtle"
+                  color="red"
+                  aria-label={`${a.name} ekini sil`}
+                  onClick={() => m.removeAttachment.mutate({ attachmentId: a.id, issueId })}
+                >
+                  Sil
+                </Button>
+              )}
+            </Group>
+          </Stack>
+        ))}
+      </SimpleGrid>
+    </Stack>
+  );
+}
+
+function Preview({ id, name }: { id: string; name: string }) {
+  const url = useAttachmentPreview(id, true);
+  if (!url.data) return <Skeleton h={90} />;
+  return <Image src={url.data.url} alt={name} h={90} fit="contain" radius="sm" />;
+}

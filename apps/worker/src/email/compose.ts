@@ -25,7 +25,13 @@ export function composeNotificationMail(n: NotificationMail, appUrl: string) {
   const title = oneLine(str(d.title));
   const project = oneLine(str(d.projectName));
   const actor = oneLine(str(d.actorName));
-  const link = n.projectId ? `${appUrl.replace(/\/$/, '')}/projects/${n.projectId}` : appUrl;
+  const root = appUrl.replace(/\/$/, '');
+  // Issue bildirimi doğrudan kaydı açar
+  const link = !n.projectId
+    ? root
+    : n.recordId && str(d.tool) === 'issues'
+      ? `${root}/projects/${n.projectId}/issues/${n.recordId}`
+      : `${root}/projects/${n.projectId}`;
   const subject = oneLine(`[CDE] ${project} · ${ref} ${title}: ${what}`);
   const line = `${actor} – ${ref} "${title}" ${what}.`;
   const text = `${line}\n\nProje: ${project}\n${link}\n\nBu e-postayı bildirim tercihlerinizden kapatabilirsiniz.`;

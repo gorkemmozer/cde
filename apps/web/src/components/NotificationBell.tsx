@@ -77,7 +77,12 @@ export function NotificationBell() {
                   {...(n.readAt === null && { bg: 'var(--mantine-color-blue-0)' })}
                   onClick={() => {
                     if (n.readAt === null) m.read.mutate(n.id);
-                    if (n.projectId) void navigate(`/projects/${n.projectId}`);
+                    if (n.projectId)
+                      void navigate(
+                        n.recordId && n.data.tool === 'issues'
+                          ? `/projects/${n.projectId}/issues/${n.recordId}`
+                          : `/projects/${n.projectId}`,
+                      );
                   }}
                 >
                   <Text size="sm" fw={n.readAt === null ? 600 : 400}>

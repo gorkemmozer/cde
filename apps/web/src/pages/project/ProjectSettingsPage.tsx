@@ -8,11 +8,25 @@ import {
   type Project,
   type Tool,
 } from '@cde/shared';
-import { Badge, Button, Group, Select, Skeleton, Stack, Table, Text, Title } from '@mantine/core';
+import {
+  Badge,
+  Button,
+  Group,
+  Select,
+  Skeleton,
+  Stack,
+  Switch,
+  Table,
+  Text,
+  TextInput,
+  Title,
+} from '@mantine/core';
 import { useState } from 'react';
 import { useOutletContext } from 'react-router';
 import {
   useCompanies,
+  useIssueTypeMutations,
+  useIssueTypes,
   useMembers,
   useRoles,
   useToolPermissionMutations,
@@ -40,6 +54,100 @@ export function ProjectSettingsPage() {
         yöneticidir.
       </Text>
       <ToolPermissionsPanel projectId={project.id} tool="issues" />
+      <Title order={4} mt="lg">
+        Issue kategorileri ve tipleri
+      </Title>
+      <IssueTypesSettings projectId={project.id} />
+    </Stack>
+  );
+}
+
+function IssueTypesSettings({ projectId }: { projectId: string }) {
+  const types = useIssueTypes(projectId);
+  const m = useIssueTypeMutations(projectId);
+  const [category, setCategory] = useState('');
+  const [typeName, setTypeName] = useState<Record<string, string>>({});
+  return (
+    <Stack aria-label="Issue tipleri">
+      <ErrorAlert error={types.error ?? m.addCategory.error ?? m.addType.error ?? m.update.error} />
+      {types.isPending && <Skeleton h={80} />}
+      {types.data?.map((c) => (
+        <Stack key={c.id} gap={4} data-testid={`issue-category-${c.name}`}>
+          <Group>
+            <Text fw={600}>{c.name}</Text>
+            <Switch
+              size="xs"
+              aria-label={`${c.name} kategorisi etkin`}
+              checked={c.active}
+              onChange={(e) => {
+                const active = e.currentTarget.checked;
+                m.update.mutate({ kind: 'category', id: c.id, active });
+              }}
+            />
+          </Group>
+          <Group gap="xs" ml="md">
+            {c.types.map((t) => (
+              <Switch
+                key={t.id}
+                size="xs"
+                label={t.name}
+                aria-label={`${t.name} tipi etkin`}
+                checked={t.active}
+                onChange={(e) => {
+                  const active = e.currentTarget.checked;
+                  m.update.mutate({ kind: 'type', id: t.id, active });
+                }}
+              />
+            ))}
+            <TextInput
+              size="xs"
+              aria-label={`${c.name} için yeni tip`}
+              placeholder="Yeni tip"
+              value={typeName[c.id] ?? ''}
+              onChange={(e) => {
+                const value = e.currentTarget.value;
+                setTypeName((old) => ({ ...old, [c.id]: value }));
+              }}
+              w={160}
+            />
+            <Button
+              size="compact-xs"
+              variant="default"
+              disabled={!typeName[c.id]?.trim()}
+              onClick={() =>
+                m.addType.mutate(
+                  { categoryId: c.id, name: (typeName[c.id] ?? '').trim() },
+                  { onSuccess: () => setTypeName((old) => ({ ...old, [c.id]: '' })) },
+                )
+              }
+            >
+              Tip ekle
+            </Button>
+          </Group>
+        </Stack>
+      ))}
+      <Group>
+        <TextInput
+          aria-label="Yeni kategori"
+          placeholder="Yeni kategori"
+          value={category}
+          onChange={(e) => {
+            const value = e.currentTarget.value;
+            setCategory(value);
+          }}
+          w={220}
+        />
+        <Button
+          variant="default"
+          disabled={!category.trim()}
+          loading={m.addCategory.isPending}
+          onClick={() =>
+            m.addCategory.mutate(category.trim(), { onSuccess: () => setCategory('') })
+          }
+        >
+          Kategori ekle
+        </Button>
+      </Group>
     </Stack>
   );
 }
