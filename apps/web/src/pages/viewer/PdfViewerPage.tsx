@@ -145,13 +145,15 @@ export function PdfViewerPage() {
   }, [placed, opened, versionId]);
   useEffect(() => viewerRef.current?.setPlacing(placing !== null), [placing, opened]);
 
-  // Bağlantıyla (?issue=) açıldıysa pine bir kez odaklan
-  const focused = useRef<string | null>(null);
+  // Sayfa bağlantıyla (?issue=) açıldıysa o pine yalnızca bir kez odaklanılır; sonradan
+  // açılan (oluşturulan, tıklanan) Issue görünümü kaydırmaz
+  const [linkedIssue] = useState(() => params.get('issue'));
+  const focused = useRef(false);
   useEffect(() => {
-    if (!opened || !openIssue || focused.current === openIssue) return;
-    const target = placed.find((i) => i.id === openIssue);
+    if (!opened || !linkedIssue || focused.current) return;
+    const target = placed.find((i) => i.id === linkedIssue);
     if (!target) return;
-    focused.current = openIssue;
+    focused.current = true;
     focusIssue(target);
   });
 
