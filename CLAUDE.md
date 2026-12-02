@@ -22,7 +22,8 @@ Tamamen yerel sunucuda çalışır; dış bulut servisine bağımlılık eklenme
 - `pnpm test` – Vitest birim testleri (altyapı gerektirmez)
 - `pnpm test:int` – entegrasyon testleri (`*.int.test.ts`; `infra:up` + `db:deploy` gerekir)
 - `pnpm db:migrate --name <ad>` – şema değişikliğinden yeni migration (+ client üretimi); `pnpm db:deploy` – migration'ları uygula
-- `pnpm db:check` – şema ile migration'lar uyumlu mu (CI'da çalışır)
+- `pnpm db:check` – şema ile migration'lar uyumlu mu (CI'da çalışır); `pnpm db:diff --name <ad>` – etkileşimsiz
+  migration üretimi
 - `pnpm e2e` – Playwright uçtan uca testleri (`apps/web/e2e`; altyapı + `db:deploy` gerekir,
   API, worker ve web'i kendisi başlatır; `E2E_BASE_URL=http://localhost:8080` ile Caddy üzerinden)
 - `pnpm lint && pnpm typecheck` – her commit öncesi
@@ -134,7 +135,10 @@ Bir iş kırmızıyken dal `main`'e birleştirilmez.
   `ensureIssueTypes` ile (advisory lock) kurulur
 - Oluşturma uç noktaları gövde döner (en az `{ id }`), silme `204`: `apiFetch` 204 dışını JSON okur
 - Issues arayüzü `apps/web/src/pages/project/issues/`; sekme yalnızca araç yetkisi olana görünür
-- `prisma migrate diff` ile üretilen migration deploy'dan önce boş olmadığı denetlenir; sonra `db:check`
+- Yeni migration `pnpm db:diff --name <ad>` ile (boş/erişilemezse klasör oluşmaz); gözden geçir,
+  `pnpm db:deploy && pnpm db:check`. Elle `migrate diff > dosya` yapılmaz (boş migration "uygulanır")
+- Issue yerleşimi (2.4): PDF'te sayfa + sayfa oranı (0–1, sayfanın kendi yönünde); yalnızca dosyayı
+  görebilene gösterilir (`placementHidden`). Pinler `@cde/viewer2d` `setPins`/`setPlacing`/`focus`
 - Bildirim e-postası worker'da (`email` kuyruğu, `processEmail` idempotent); `SMTP_HOST` boşsa
   kapalı. Geliştirmede Mailpit: SMTP `localhost:1025`, gelen kutusu http://localhost:8025
 - Mantine `Popover` içeriği jsdom'da rol sorgularında gizli sayılır: testte `getByLabelText`/`getByText`
