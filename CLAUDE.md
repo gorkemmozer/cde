@@ -132,6 +132,8 @@ Bir iş kırmızıyken dal `main`'e birleştirilmez.
   (ve eki) 404 (`loadVisibleIssue`). Ekler dosya yükleme akışını kullanır: `uploads` klasör **ya da**
   kayıt hedefler (`authorizeTarget`), tamamlanınca ek oluşur. Varsayılan tipler ilk erişimde
   `ensureIssueTypes` ile (advisory lock) kurulur
+- Oluşturma uç noktaları gövde döner (en az `{ id }`), silme `204`: `apiFetch` 204 dışını JSON okur
+- Issues arayüzü `apps/web/src/pages/project/issues/`; sekme yalnızca araç yetkisi olana görünür
 - `prisma migrate diff` ile üretilen migration deploy'dan önce boş olmadığı denetlenir; sonra `db:check`
 - Bildirim e-postası worker'da (`email` kuyruğu, `processEmail` idempotent); `SMTP_HOST` boşsa
   kapalı. Geliştirmede Mailpit: SMTP `localhost:1025`, gelen kutusu http://localhost:8025
