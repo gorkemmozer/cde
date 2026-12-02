@@ -1,0 +1,187 @@
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import { api, login } from './helpers.js';
+
+// Issues arayüzü (dilim 2.3b): oluşturma, ek, yorum, bildirim, durum, taslak, tip ayarları
+test.describe.configure({ mode: 'serial' });
+
+const code = `E2E-IS-${Date.now().toString(36).toUpperCase()}`;
+let project: { id: string };
+// 1×1 piksel PNG
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+async function session(browser: Browser, user: string): Promise<Page> {
+  const page = await (await browser.newContext()).newPage();
+  await login(page, user);
+  await expect(page.getByTestId('current-user')).toBeVisible();
+  return page;
+}
+
+const pick = async (page: Page, combobox: string, option: string) => {
+  await page.getByRole('combobox', { name: combobox }).click();
+  await page.getByRole('option', { name: option, exact: true }).click();
+};
+
+test.beforeAll(async ({ browser }) => {
+  for (const u of ['editor', 'viewer']) await (await session(browser, u)).context().close();
+  const admin = await session(browser, 'admin');
+  project = await api(admin, 'POST', '/projects', { name: `E2E Issues ${code}`, code });
+  const members = ['editor', 'viewer'];
+  for (const u of members)
+    await api(admin, 'POST', `/projects/${project.id}/members`, { email: `${u}@cde.local` });
+  const list = await api<{ userId: string; username: string }[]>(
+    admin,
+    'GET',
+    `/projects/${project.id}/members`,
+  );
+  const editorId = list.find((m) => m.username === 'editor')?.userId;
+  const perms = `/projects/${project.id}/tools/issues/permissions`;
+  await api(admin, 'PUT', perms, { principalType: 'all', principalId: 'all', level: 'full' });
+  await api(admin, 'PUT', perms, {
+    principalType: 'member',
+    principalId: editorId,
+    level: 'manage',
+  });
+  await admin.context().close();
+});
+
+test.afterAll(async ({ browser }) => {
+  const admin = await session(browser, 'admin');
+  await api(admin, 'DELETE', `/projects/${project.id}`);
+  await admin.context().close();
+});
+
+test('editor Issue oluşturur, fotoğraf ekler ve yorum yazar', async ({ browser }) => {
+  const page = await session(browser, 'editor');
+  await page.goto(`/projects/${project.id}`);
+  await page.getByRole('tab', { name: 'Issues' }).click();
+  await expect(page.getByText('Issue yok.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Yeni Issue' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Yeni Issue' });
+  await dialog.getByLabel('Başlık').fill('Bodrum kat ısı yalıtımı eksik');
+  await pick(page, 'Issue tipi', 'Eksik iş');
+  await pick(page, 'Atanan', 'Zeynep Görüntüleyici');
+  await pick(page, 'Öncelik', 'Yüksek');
+  await dialog.getByLabel('Termin').fill('2020-01-15');
+  await dialog.getByLabel('Açıklama').fill('Kuzey cephe, aks B-C arası.');
+  await dialog.getByRole('button', { name: 'Oluştur' }).click();
+
+  const drawer = page.getByRole('dialog', { name: '#1 Bodrum kat ısı yalıtımı eksik' });
+  await expect(drawer.getByTestId('issue-fields')).toContainText('Kalite › Eksik iş');
+  await expect(drawer.getByTestId('issue-fields')).toContainText('Zeynep Görüntüleyici');
+
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    drawer.getByRole('button', { name: 'Ek / fotoğraf ekle' }).click(),
+  ]);
+  await chooser.setFiles({ name: 'cephe.png', mimeType: 'image/png', buffer: PNG });
+  await expect(drawer.getByTestId('attachment-cephe.png')).toBeVisible();
+  await expect(drawer.getByRole('img', { name: 'cephe.png' })).toBeVisible();
+
+  await drawer.getByLabel('Yorum').fill('Yarın sabah kontrol edilecek.');
+  await drawer.getByRole('button', { name: 'Yorum ekle' }).click();
+  await expect(drawer.getByTestId('issue-activity')).toContainText('Yarın sabah kontrol edilecek.');
+  await expect(drawer.getByTestId('issue-activity')).toContainText('ek ekledi: cephe.png');
+
+  await page.keyboard.press('Escape');
+  const row = page.getByTestId('issue-1');
+  await expect(row).toContainText('Yüksek');
+  await page.getByLabel('Termini geçmiş').check();
+  await expect(row).toBeVisible();
+  await page.getByLabel('Issue ara').fill('isi yalitimi');
+  await expect(row).toBeVisible();
+  await page.getByLabel('Issue ara').fill('çatı');
+  await expect(row).toHaveCount(0);
+  await page.context().close();
+});
+
+test("atanan kişi bildirimle Issue'yu açar ve kapatır; e-posta gider", async ({ browser }) => {
+  const page = await session(browser, 'viewer');
+  await page.getByRole('button', { name: /Bildirimler \(\d+ okunmamış\)/ }).click();
+  await page
+    .getByTestId('notification')
+    .filter({ hasText: 'Bodrum kat ısı yalıtımı eksik' })
+    .first()
+    .click();
+  const drawer = page.getByRole('dialog', { name: '#1 Bodrum kat ısı yalıtımı eksik' });
+  await expect(drawer).toBeVisible();
+  await drawer.getByRole('combobox', { name: 'Durum', exact: true }).click();
+  await page.getByRole('option', { name: 'Kapalı', exact: true }).click();
+  await expect(drawer.getByTestId('issue-activity')).toContainText(
+    'durumu değiştirdi: Açık → Kapalı',
+  );
+  await page.context().close();
+
+  // Geliştirme yığınında worker Mailpit'e gönderir (prod yığınında ayrı Mailpit)
+  test.skip(!!process.env.E2E_EXTERNAL, 'Mailpit yalnızca geliştirme yığınında');
+  await expect
+    .poll(
+      async () => {
+        const res = await fetch(
+          `http://localhost:8025/api/v1/search?query=${encodeURIComponent(`to:viewer@cde.local subject:"${code}"`)}`,
+        ).catch(() => null);
+        const body = (await res?.json().catch(() => null)) as {
+          messages?: { Subject: string }[];
+        } | null;
+        return body?.messages?.map((m) => m.Subject) ?? [];
+      },
+      { timeout: 30_000 },
+    )
+    .toContainEqual(expect.stringContaining('Issue #1 Bodrum kat ısı yalıtımı eksik: size atandı'));
+});
+
+test('taslak kaydedilir, yönet+ görür, oluşturan yayımlar', async ({ browser }) => {
+  const page = await session(browser, 'viewer');
+  await page.goto(`/projects/${project.id}/issues`);
+  await page.getByRole('button', { name: 'Yeni Issue' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Yeni Issue' });
+  await dialog.getByLabel('Başlık').fill('Taslak gözlem');
+  await pick(page, 'Issue tipi', 'Gözlem');
+  await dialog.getByRole('button', { name: 'Taslak kaydet' }).click();
+  const drawer = page.getByRole('dialog', { name: '#2 Taslak gözlem' });
+  await expect(drawer.getByTestId('issue-fields')).toContainText('Taslak');
+
+  const editor = await session(browser, 'editor');
+  await editor.goto(`/projects/${project.id}/issues`);
+  await expect(editor.getByTestId('issue-2')).toBeVisible(); // yönet+ taslağı görür
+  await editor.context().close();
+
+  await drawer.getByRole('button', { name: 'Yayımla' }).click();
+  await expect(drawer.getByTestId('issue-fields')).toContainText('Açık');
+  await page.context().close();
+});
+
+test('yönetici yeni kategori ve tip ekler; pasif tip formda çıkmaz', async ({ browser }) => {
+  const page = await session(browser, 'admin');
+  await page.goto(`/projects/${project.id}/settings`);
+  await page.getByLabel('Yeni kategori').fill('Mekanik');
+  await page.getByRole('button', { name: 'Kategori ekle' }).click();
+  const mekanik = page.getByTestId('issue-category-Mekanik');
+  await mekanik.getByLabel('Mekanik için yeni tip').fill('Sızdırmazlık');
+  await mekanik.getByRole('button', { name: 'Tip ekle' }).click();
+  await expect(mekanik.getByLabel('Sızdırmazlık tipi etkin')).toBeChecked();
+
+  await page.goto(`/projects/${project.id}/issues`);
+  await page.getByRole('button', { name: 'Yeni Issue' }).click();
+  await page.getByRole('combobox', { name: 'Issue tipi' }).click();
+  await expect(page.getByRole('option', { name: 'Sızdırmazlık' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Vazgeç' }).click();
+
+  await page.goto(`/projects/${project.id}/settings`);
+  await page
+    .getByTestId('issue-category-Mekanik')
+    .getByLabel('Sızdırmazlık tipi etkin')
+    .click({ force: true });
+  await expect(
+    page.getByTestId('issue-category-Mekanik').getByLabel('Sızdırmazlık tipi etkin'),
+  ).not.toBeChecked();
+  await page.goto(`/projects/${project.id}/issues`);
+  await page.getByRole('button', { name: 'Yeni Issue' }).click();
+  await page.getByRole('combobox', { name: 'Issue tipi' }).click();
+  await expect(page.getByRole('option', { name: 'Sızdırmazlık' })).toHaveCount(0);
+  await page.context().close();
+});

@@ -665,13 +665,19 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
 
     r.post(
       '/issues/:id/comments',
-      { schema: { params: idParams, body: createCommentSchema } },
+      {
+        schema: {
+          params: idParams,
+          body: createCommentSchema,
+          response: { 201: z.object({ id: z.uuid() }) },
+        },
+      },
       async (request, reply) => {
         const actor = await getActor(request, users);
         const v = await loadVisibleIssue(db, actor, request.params.id);
         if (!canRecord(v.level, v.state, v.subject, 'comment')) throw forbidden();
         const { body } = request.body;
-        const emailIds = await db.$transaction(async (tx) => {
+        const { commentId, emailIds } = await db.$transaction(async (tx) => {
           const c = await tx.recordComment.create({
             data: { recordId: v.row.id, authorId: actor.id, body },
           });
@@ -684,15 +690,16 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
             entityId: v.row.id,
             data: { commentId: c.id },
           });
-          return notifyRecord(tx, {
+          const emailIds = await notifyRecord(tx, {
             recordId: v.row.id,
             kind: 'record.comment',
             actorId: actor.id,
             data: { excerpt: body.slice(0, 200) },
           });
+          return { commentId: c.id, emailIds };
         });
         await queueEmails(jobs, request.log, emailIds);
-        return reply.code(201).send();
+        return reply.code(201).send({ id: commentId });
       },
     );
 
