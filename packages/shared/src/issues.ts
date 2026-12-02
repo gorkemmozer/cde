@@ -1,0 +1,216 @@
+import { z } from 'zod';
+import { folderNameSchema } from './projects.js';
+import { principalTypeSchema, type Subject } from './permissions.js';
+import { canRecord, type RecordState } from './records.js';
+import { issueLevelSchema, toolAtLeast, type IssueLevel } from './tools.js';
+
+/**
+ * Issues (dilim 2.3). Ortak kayıt altyapısı ADR 0013; burada aracın kendi alanları ve kuralları.
+ */
+
+/** Forma durum kümesi. 2.3'te varsayılan açık olanlar; diğerlerini yönetici 2.6'da açar. */
+export const ISSUE_STATUSES = [
+  'draft',
+  'open',
+  'pending',
+  'in_progress',
+  'completed',
+  'in_review',
+  'not_approved',
+  'disputed',
+  'closed',
+] as const;
+export const issueStatusSchema = z.enum(ISSUE_STATUSES);
+export type IssueStatus = z.infer<typeof issueStatusSchema>;
+export const ACTIVE_ISSUE_STATUSES: readonly IssueStatus[] = [
+  'draft',
+  'open',
+  'pending',
+  'in_review',
+  'closed',
+];
+export const ISSUE_STATUS_LABELS: Record<IssueStatus, string> = {
+  draft: 'Taslak',
+  open: 'Açık',
+  pending: 'Beklemede',
+  in_progress: 'Devam ediyor',
+  completed: 'Tamamlandı',
+  in_review: 'İncelemede',
+  not_approved: 'Onaylanmadı',
+  disputed: 'İhtilaflı',
+  closed: 'Kapalı',
+};
+
+export const ISSUE_PRIORITIES = ['low', 'medium', 'high', 'critical'] as const;
+export const issuePrioritySchema = z.enum(ISSUE_PRIORITIES);
+export type IssuePriority = z.infer<typeof issuePrioritySchema>;
+export const ISSUE_PRIORITY_LABELS: Record<IssuePriority, string> = {
+  low: 'Düşük',
+  medium: 'Orta',
+  high: 'Yüksek',
+  critical: 'Kritik',
+};
+
+/** Yeni projede kurulan Türkçe kategori ve tipler (yönetici değiştirebilir) */
+export const DEFAULT_ISSUE_TYPES: readonly { category: string; types: readonly string[] }[] = [
+  { category: 'Kalite', types: ['Eksik iş', 'Hatalı uygulama', 'Hasar'] },
+  { category: 'İSG', types: ['Tehlikeli durum', 'Kural ihlali'] },
+  { category: 'Tasarım', types: ['Koordinasyon/çakışma', 'Tasarım hatası', 'Bilgi eksikliği'] },
+  { category: 'Saha', types: ['Gözlem', 'Eksikler listesi'] },
+];
+
+/**
+ * Durum değişikliği kuralı. Taslak ⇔ yayımlanmamış: taslaktan çıkmak yayımlamaktır (oluşturan
+ * veya yönet+), taslağa dönmek yayından kaldırmaktır (yönet+). Diğer geçişler düzenleme yetkisi
+ * ister; yalnızca etkin durumlara geçilir.
+ */
+export function canChangeIssueStatus(
+  level: IssueLevel,
+  r: RecordState,
+  s: Subject,
+  from: IssueStatus,
+  to: IssueStatus,
+): boolean {
+  if (from === to) return true;
+  if (!ACTIVE_ISSUE_STATUSES.includes(to)) return false;
+  const manage = toolAtLeast('issues', level, 'manage');
+  if (to === 'draft') return manage;
+  if (from === 'draft') return manage || r.createdById === s.userId;
+  return canRecord(level, r, s, 'edit');
+}
+
+// --- API şemaları ---
+
+const principalRef = z.object({
+  principalType: principalTypeSchema.exclude(['all']),
+  principalId: z.uuid(),
+});
+export type PrincipalRef = z.infer<typeof principalRef>;
+const dateOnly = z.iso.date();
+const text = (max: number) => z.string().trim().max(max);
+
+export const issueTypeSchema = z.object({
+  id: z.uuid(),
+  categoryId: z.uuid(),
+  name: z.string(),
+  active: z.boolean(),
+});
+export const issueCategorySchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  active: z.boolean(),
+  types: z.array(issueTypeSchema),
+});
+export type IssueCategory = z.infer<typeof issueCategorySchema>;
+export const issueTypeNameSchema = folderNameSchema.max(100);
+export const updateIssueTypeSchema = z
+  .object({ name: issueTypeNameSchema, active: z.boolean() })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, 'Değişiklik yok');
+
+export const createIssueSchema = z.object({
+  title: text(300).min(1, 'Başlık boş olamaz'),
+  description: text(10_000).optional(),
+  typeId: z.uuid(),
+  /** Taslak olarak kaydet; değilse `status` (varsayılan Açık) ile yayımlanır */
+  draft: z.boolean().default(false),
+  status: issueStatusSchema.exclude(['draft']).default('open'),
+  priority: issuePrioritySchema.nullable().default(null),
+  assignee: principalRef.nullable().default(null),
+  watchers: z.array(principalRef).max(100).default([]),
+  startDate: dateOnly.nullable().default(null),
+  dueDate: dateOnly.nullable().default(null),
+  locationDetail: text(500).nullable().default(null),
+});
+export type CreateIssueInput = z.input<typeof createIssueSchema>;
+
+export const updateIssueSchema = z
+  .object({
+    title: text(300).min(1, 'Başlık boş olamaz'),
+    description: text(10_000).nullable(),
+    typeId: z.uuid(),
+    status: issueStatusSchema,
+    priority: issuePrioritySchema.nullable(),
+    assignee: principalRef.nullable(),
+    watchers: z.array(principalRef).max(100),
+    startDate: dateOnly.nullable(),
+    dueDate: dateOnly.nullable(),
+    locationDetail: text(500).nullable(),
+  })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, 'Değişiklik yok');
+export type UpdateIssueInput = z.infer<typeof updateIssueSchema>;
+
+const principalOut = principalRef.extend({ name: z.string() });
+const userRef = z.object({ id: z.uuid(), name: z.string() });
+
+export const issueSchema = z.object({
+  id: z.uuid(),
+  projectId: z.uuid(),
+  number: z.number().int(),
+  title: z.string(),
+  description: z.string().nullable(),
+  status: issueStatusSchema,
+  priority: issuePrioritySchema.nullable(),
+  type: z.object({ id: z.uuid(), name: z.string(), category: z.string() }),
+  assignee: principalOut.nullable(),
+  watchers: z.array(principalOut),
+  startDate: dateOnly.nullable(),
+  dueDate: dateOnly.nullable(),
+  locationDetail: z.string().nullable(),
+  createdBy: userRef,
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  publishedAt: z.iso.datetime().nullable(),
+  /** Bu kişinin yapabilecekleri (arayüz için; API yine her isteği denetler) */
+  can: z.object({ edit: z.boolean(), comment: z.boolean(), publish: z.boolean() }),
+});
+export type Issue = z.infer<typeof issueSchema>;
+
+export const issueListQuerySchema = z.object({
+  status: z
+    .string()
+    .optional()
+    .transform((v) => (v ? v.split(',') : []))
+    .pipe(z.array(issueStatusSchema)),
+  typeId: z.uuid().optional(),
+  assignedToMe: z.enum(['true', 'false']).optional(),
+  overdue: z.enum(['true', 'false']).optional(),
+  q: z.string().trim().max(200).optional(),
+});
+export type IssueListQuery = z.input<typeof issueListQuerySchema>;
+export const issueListSchema = z.object({
+  items: z.array(issueSchema),
+  /** Kişinin araçtaki seviyesi (oluştur düğmesi vb.) */
+  myLevel: issueLevelSchema,
+});
+
+export const createCommentSchema = z.object({ body: text(10_000).min(1, 'Yorum boş olamaz') });
+
+export const attachmentSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  sizeBytes: z.number().int(),
+  contentType: z.string(),
+  createdBy: userRef,
+  createdAt: z.iso.datetime(),
+});
+export type Attachment = z.infer<typeof attachmentSchema>;
+
+/** Kayıt akışı: etkinlik + yorum, zaman sırasıyla */
+export const activityItemSchema = z.object({
+  id: z.string(),
+  kind: z.string(),
+  actor: userRef,
+  createdAt: z.iso.datetime(),
+  data: z.record(z.string(), z.unknown()),
+});
+export const issueDetailSchema = z.object({
+  issue: issueSchema,
+  attachments: z.array(attachmentSchema),
+  activity: z.array(activityItemSchema),
+});
+export type IssueDetail = z.infer<typeof issueDetailSchema>;
+
+/** Ek yükleme (Issue'ya); dosya yükleme akışının aynısı (ADR 0009) */
+export const MAX_ATTACHMENT_BYTES = 200 * 1024 * 1024;

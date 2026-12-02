@@ -11,3 +11,4 @@ export * from './document-actions.js';
 export * from './tools.js';
 export * from './records.js';
 export * from './notifications.js';
+export * from './issues.js';
