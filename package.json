@@ -22,7 +22,8 @@
     "db:migrate": "pnpm --filter @cde/db db:migrate --",
     "db:deploy": "pnpm --filter @cde/db db:deploy",
     "e2e": "turbo run e2e",
-    "db:check": "pnpm --filter @cde/db db:check"
+    "db:check": "pnpm --filter @cde/db db:check",
+    "db:diff": "pnpm --filter @cde/db db:diff --"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

@@ -108,6 +108,27 @@ export const updateIssueTypeSchema = z
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'Değişiklik yok');
 
+/**
+ * Yerleşim (dilim 2.4): Issue başına bir dosya sürümünde bir nokta. PDF'te sayfa + sayfa oranı
+ * (0–1, sayfanın kendi yönünde); 3B (2.4b) ayrı tür olarak eklenecek.
+ */
+const ratio = z.number().min(0).max(1);
+export const pdfPlacementInputSchema = z.object({
+  kind: z.literal('pdf'),
+  versionId: z.uuid(),
+  page: z.number().int().min(1),
+  x: ratio,
+  y: ratio,
+});
+export const placementInputSchema = z.discriminatedUnion('kind', [pdfPlacementInputSchema]);
+export type PlacementInput = z.infer<typeof placementInputSchema>;
+export const placementSchema = pdfPlacementInputSchema.extend({
+  documentId: z.uuid(),
+  documentName: z.string(),
+  versionNumber: z.number().int(),
+});
+export type Placement = z.infer<typeof placementSchema>;
+
 export const createIssueSchema = z.object({
   title: text(300).min(1, 'Başlık boş olamaz'),
   description: text(10_000).optional(),
@@ -121,6 +142,7 @@ export const createIssueSchema = z.object({
   startDate: dateOnly.nullable().default(null),
   dueDate: dateOnly.nullable().default(null),
   locationDetail: text(500).nullable().default(null),
+  placement: placementInputSchema.nullable().default(null),
 });
 export type CreateIssueInput = z.input<typeof createIssueSchema>;
 
@@ -136,6 +158,7 @@ export const updateIssueSchema = z
     startDate: dateOnly.nullable(),
     dueDate: dateOnly.nullable(),
     locationDetail: text(500).nullable(),
+    placement: placementInputSchema.nullable(),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'Değişiklik yok');
@@ -162,6 +185,9 @@ export const issueSchema = z.object({
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   publishedAt: z.iso.datetime().nullable(),
+  /** Görebildiği dosyadaysa yerleşim; dosyayı göremiyorsa null ve `placementHidden` */
+  placement: placementSchema.nullable(),
+  placementHidden: z.boolean(),
   /** Bu kişinin yapabilecekleri (arayüz için; API yine her isteği denetler) */
   can: z.object({ edit: z.boolean(), comment: z.boolean(), publish: z.boolean() }),
 });
@@ -214,3 +240,11 @@ export type IssueDetail = z.infer<typeof issueDetailSchema>;
 
 /** Ek yükleme (Issue'ya); dosya yükleme akışının aynısı (ADR 0009) */
 export const MAX_ATTACHMENT_BYTES = 200 * 1024 * 1024;
+
+/** Bir dosyanın (tüm sürümleri) Issue'ları – görüntüleyicide pinler (dilim 2.4) */
+export const fileIssuesSchema = z.object({
+  items: z.array(issueSchema),
+  /** Bu dosyada Issue açabilir mi (araç seviyesi + dosyayı görme) */
+  canCreate: z.boolean(),
+});
+export type FileIssues = z.infer<typeof fileIssuesSchema>;

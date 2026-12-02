@@ -237,12 +237,13 @@ model Document {
   lockedById  String?   @map("locked_by_id") @db.Uuid
   lockedAt    DateTime? @map("locked_at")
 
-  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  folder    Folder    @relation(fields: [folderId], references: [id], onDelete: Cascade)
-  createdBy User      @relation(fields: [createdById], references: [id])
-  deletedBy User?     @relation("DocumentDelete", fields: [deletedById], references: [id], onDelete: SetNull)
-  lockedBy  User?     @relation("DocumentLock", fields: [lockedById], references: [id], onDelete: SetNull)
-  versions  Version[]
+  project         Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  folder          Folder           @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  createdBy       User             @relation(fields: [createdById], references: [id])
+  deletedBy       User?            @relation("DocumentDelete", fields: [deletedById], references: [id], onDelete: SetNull)
+  lockedBy        User?            @relation("DocumentLock", fields: [lockedById], references: [id], onDelete: SetNull)
+  versions        Version[]
+  issuePlacements IssuePlacement[]
 
   @@unique([folderId, name])
   @@index([projectId])
@@ -263,12 +264,13 @@ model Version {
   /// "Önceki sürümü güncel yap" ile oluştuysa kaynak sürüm
   restoredFromId String?  @map("restored_from_id") @db.Uuid
 
-  document     Document     @relation(fields: [documentId], references: [id], onDelete: Cascade)
-  uploadedBy   User         @relation(fields: [uploadedById], references: [id])
-  restoredFrom Version?     @relation("VersionRestore", fields: [restoredFromId], references: [id], onDelete: SetNull)
-  restoredTo   Version[]    @relation("VersionRestore")
-  derivatives  Derivative[]
-  upload       Upload?
+  document        Document         @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  uploadedBy      User             @relation(fields: [uploadedById], references: [id])
+  restoredFrom    Version?         @relation("VersionRestore", fields: [restoredFromId], references: [id], onDelete: SetNull)
+  restoredTo      Version[]        @relation("VersionRestore")
+  derivatives     Derivative[]
+  upload          Upload?
+  issuePlacements IssuePlacement[]
 
   @@unique([documentId, number])
   @@map("versions")
@@ -386,6 +388,7 @@ model Record {
   attachments   RecordAttachment[]
   uploads       Upload[]
   issue         Issue?
+  placement     IssuePlacement?
 
   @@unique([projectId, tool, number])
   @@index([projectId, tool, deletedAt])
@@ -543,4 +546,25 @@ model Issue {
   @@index([typeId])
   @@index([dueDate])
   @@map("issues")
+}
+
+/// Issue'nun dosya sürümündeki yeri (dilim 2.4). PDF: sayfa + sayfa oranı (0–1, sayfanın kendi
+/// yönünde); 3B (2.4b): `data` içinde nokta, kamera ve eleman kimliği.
+model IssuePlacement {
+  recordId   String   @id @map("record_id") @db.Uuid
+  documentId String   @map("document_id") @db.Uuid
+  versionId  String   @map("version_id") @db.Uuid
+  kind       String
+  page       Int?
+  x          Float?
+  y          Float?
+  data       Json?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  record   Record   @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  version  Version  @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@index([documentId])
+  @@map("issue_placements")
 }

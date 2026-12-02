@@ -1,5 +1,6 @@
 import * as pdfjs from 'pdfjs-dist';
 import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist';
+import { rotateNorm, unrotateNorm, type Pin } from './pins.js';
 import { textRect } from './text-rect.js';
 import { fitView, pan, zoomAt, type View } from './view.js';
 
@@ -23,6 +24,12 @@ export interface PdfViewer {
   /** Tüm sayfalarda arar, ilk eşleşmeye gider; eşleşme sayısını döner */
   search(query: string): Promise<number>;
   nextMatch(): Promise<void>;
+  /** Issue pinleri (dilim 2.4a); her çağrı listeyi değiştirir */
+  setPins(pins: Pin[]): void;
+  /** Yerleştirme kipi: tıklanan nokta `onPlace` ile bildirilir (sürükleme kaydırmaya devam eder) */
+  setPlacing(on: boolean): void;
+  /** Sayfaya gidip noktayı okunur ölçekte ortalar */
+  focus(at: { page: number; x: number; y: number }): Promise<void>;
   dispose(): void;
 }
 
@@ -30,6 +37,9 @@ export interface PdfViewerOptions {
   /** `pdfjs-dist/build/pdf.worker.mjs` URL'si (Vite: `?url`) */
   workerSrc: string;
   onChange?: (state: PdfViewerState) => void;
+  onPinClick?: (id: string) => void;
+  /** Yerleştirme kipinde tıklanan nokta (sayfa oranı, döndürmesiz) */
+  onPlace?: (at: { page: number; x: number; y: number }) => void;
 }
 
 interface Match {
@@ -46,6 +56,10 @@ export function createPdfViewer(container: HTMLElement, opts: PdfViewerOptions):
   canvas.style.cssText =
     'position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab';
   container.append(canvas);
+  // Pinler tuvalin üstünde DOM öğeleri: tıklanabilir, erişilebilir (aria-label)
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:absolute;inset:0;pointer-events:none;overflow:hidden';
+  container.append(overlay);
 
   let doc: PDFDocumentProxy | null = null;
   let loading: ReturnType<typeof pdfjs.getDocument> | null = null;
@@ -57,6 +71,8 @@ export function createPdfViewer(container: HTMLElement, opts: PdfViewerOptions):
   let frame = 0;
   let matches: Match[] = [];
   let matchIndex = -1;
+  let pins: Pin[] = [];
+  let placing = false;
 
   const size = () => ({ w: container.clientWidth, h: container.clientHeight });
   const baseViewport = () => {
@@ -72,6 +88,42 @@ export function createPdfViewer(container: HTMLElement, opts: PdfViewerOptions):
     matchIndex,
   });
   const changed = () => opts.onChange?.(state());
+
+  /** Sayfa oranı → ekran pikseli (kullanıcı döndürmesi ve görünüm uygulanmış) */
+  const toScreen = (x: number, y: number) => {
+    const vp = baseViewport();
+    const [u, v] = rotateNorm(x, y, rotation);
+    return {
+      sx: u * vp.width * view.scale + view.offsetX,
+      sy: v * vp.height * view.scale + view.offsetY,
+    };
+  };
+
+  function drawPins() {
+    overlay.replaceChildren();
+    if (!page) return;
+    for (const p of pins) {
+      if (p.page !== pageNo) continue;
+      const { sx, sy } = toScreen(p.x, p.y);
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.textContent = p.label;
+      el.title = p.title ?? p.label;
+      el.setAttribute('aria-label', p.title ?? p.label);
+      el.dataset.pin = p.id;
+      // İğne: alt ucu noktayı gösterir
+      el.style.cssText =
+        `position:absolute;left:${sx}px;top:${sy}px;transform:translate(-50%,-100%);` +
+        `pointer-events:auto;min-width:24px;height:24px;padding:0 6px;border-radius:12px 12px 12px 0;` +
+        `border:2px solid #fff;background:${p.color};color:#fff;font:600 11px sans-serif;cursor:pointer;` +
+        `box-shadow:0 1px 3px rgba(0,0,0,.4);opacity:${p.dimmed ? 0.45 : 1}`;
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        opts.onPinClick?.(p.id);
+      });
+      overlay.append(el);
+    }
+  }
 
   async function draw() {
     if (!page) return;
@@ -118,6 +170,7 @@ export function createPdfViewer(container: HTMLElement, opts: PdfViewerOptions):
   }
 
   const schedule = () => {
+    drawPins();
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => void draw());
     changed();
@@ -146,8 +199,10 @@ export function createPdfViewer(container: HTMLElement, opts: PdfViewerOptions):
     schedule();
   };
   let drag: { x: number; y: number } | null = null;
+  let downAt: { x: number; y: number } | null = null;
   const onDown = (e: PointerEvent) => {
     drag = { x: e.clientX, y: e.clientY };
+    downAt = { x: e.clientX, y: e.clientY };
     canvas.setPointerCapture(e.pointerId);
     canvas.style.cursor = 'grabbing';
   };
@@ -157,9 +212,22 @@ export function createPdfViewer(container: HTMLElement, opts: PdfViewerOptions):
     drag = { x: e.clientX, y: e.clientY };
     schedule();
   };
-  const onUp = () => {
+  const cursor = () => (placing ? 'crosshair' : 'grab');
+  const onUp = (e: PointerEvent) => {
     drag = null;
-    canvas.style.cursor = 'grab';
+    canvas.style.cursor = cursor();
+    // Yerleştirme: sürüklemeden bırakılan tık sayfa üzerindeyse noktayı bildirir
+    const start = downAt;
+    downAt = null;
+    if (!placing || !page || !start) return;
+    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4) return;
+    const r = canvas.getBoundingClientRect();
+    const vp = baseViewport();
+    const u = (e.clientX - r.left - view.offsetX) / view.scale / vp.width;
+    const v = (e.clientY - r.top - view.offsetY) / view.scale / vp.height;
+    if (u < 0 || u > 1 || v < 0 || v > 1) return;
+    const [x, y] = unrotateNorm(u, v, rotation);
+    opts.onPlace?.({ page: pageNo, x, y });
   };
   canvas.addEventListener('wheel', onWheel, { passive: false });
   canvas.addEventListener('pointerdown', onDown);
@@ -229,12 +297,35 @@ export function createPdfViewer(container: HTMLElement, opts: PdfViewerOptions):
     async nextMatch() {
       if (matches.length) await showMatch((matchIndex + 1) % matches.length);
     },
+    setPins(next) {
+      pins = next;
+      drawPins();
+    },
+    setPlacing(on) {
+      placing = on;
+      canvas.style.cursor = cursor();
+    },
+    async focus(at) {
+      if (!doc) return;
+      if (at.page !== pageNo) await goToPage(at.page);
+      const vp = baseViewport();
+      const [u, v] = rotateNorm(at.x, at.y, rotation);
+      const { w, h } = size();
+      const scale = Math.max(view.scale, 1.5);
+      view = {
+        scale,
+        offsetX: w / 2 - u * vp.width * scale,
+        offsetY: h / 2 - v * vp.height * scale,
+      };
+      schedule();
+    },
     dispose() {
       cancelAnimationFrame(frame);
       task?.cancel();
       resize.disconnect();
       canvas.removeEventListener('wheel', onWheel);
       canvas.remove();
+      overlay.remove();
       void loading?.destroy();
     },
   };

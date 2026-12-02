@@ -7,6 +7,7 @@ import {
   createCommentSchema,
   createIssueSchema,
   downloadUrlSchema,
+  fileIssuesSchema,
   issueCategorySchema,
   issueDetailSchema,
   issueListQuerySchema,
@@ -33,7 +34,7 @@ import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { Prisma, PrismaClient } from '@cde/db';
-import { getActor, type Actor } from '../access/access.js';
+import { getActor, requireDocumentAccess, type Actor } from '../access/access.js';
 import { audit } from '../access/audit.js';
 import { assertPrincipal, displayName } from '../access/principals.js';
 import { forbidden, HttpError, notFound } from '../http/errors.js';
@@ -44,6 +45,7 @@ import {
   issueAccess,
   issueInclude,
   loadVisibleIssue,
+  resolvePlacement,
   toIssues,
   type IssueAccess,
 } from '../issues/service.js';
@@ -70,6 +72,15 @@ const idParams = z.object({ id: z.uuid() });
 const badRequest = (code: string, message: string) => new HttpError(400, code, message);
 const dateIn = (d: string | null | undefined) => (d ? new Date(`${d}T00:00:00Z`) : null);
 const key = (p: PrincipalRef) => `${p.principalType}:${p.principalId}`;
+/** Doğrulanmış yerleşimin tabloya yazılan alanları */
+const placementRow = (p: Awaited<ReturnType<typeof resolvePlacement>>) => ({
+  documentId: p.documentId,
+  versionId: p.versionId,
+  kind: p.kind,
+  page: p.page,
+  x: p.x,
+  y: p.y,
+});
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
 
 /** Hedef var mı ve bu seviye ona atayabilir/izleyici ekleyebilir mi (Forma: kendi şirketi kuralı) */
@@ -366,6 +377,9 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
           throw badRequest('invalid_type', 'Issue tipi bulunamadı');
         if (!type.active || !type.category.active)
           throw badRequest('inactive_type', 'Bu tip pasif; yeni Issue açılamaz');
+        const placement = b.placement
+          ? await resolvePlacement(db, actor, projectId, b.placement)
+          : null;
 
         const { id, emailIds } = await withRecordRetry(() =>
           db.$transaction(async (tx) => {
@@ -391,6 +405,10 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
                 locationDetail: b.locationDetail || null,
               },
             });
+            if (placement) {
+              const data = placementRow(placement);
+              await tx.issuePlacement.create({ data: { recordId: record.id, ...data } });
+            }
             await audit(tx, {
               projectId,
               actorId: actor.id,
@@ -528,6 +546,14 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
           (b.assignee ? key(b.assignee) : '') !==
             (currentAssignee ? key(currentAssignee as PrincipalRef) : '');
 
+        // Yeni yerleşim: dosyayı görebilmeli (göremediği dosyaya pin koyamaz)
+        const placement = b.placement
+          ? await resolvePlacement(db, actor, v.row.projectId, b.placement)
+          : b.placement;
+        const oldPlacement = v.row.placement
+          ? `${v.row.placement.document.name} v${v.row.placement.version.number} s.${v.row.placement.page ?? 1}`
+          : null;
+
         const { emailIds } = await db.$transaction(async (tx) => {
           const changes: { field: string; from: unknown; to: unknown }[] = [];
           const note = (field: string, a: unknown, c: unknown) => {
@@ -602,6 +628,27 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
               ...(b.locationDetail !== undefined && { locationDetail: b.locationDetail || null }),
             },
           });
+          if (placement !== undefined) {
+            await tx.issuePlacement.deleteMany({ where: { recordId: v.row.id } });
+            if (placement) {
+              const data = placementRow(placement);
+              await tx.issuePlacement.create({ data: { recordId: v.row.id, ...data } });
+            }
+            const old = v.row.placement;
+            const moved =
+              !old || !placement
+                ? old !== placement
+                : old.versionId !== placement.versionId ||
+                  old.page !== placement.page ||
+                  old.x !== placement.x ||
+                  old.y !== placement.y;
+            if (moved)
+              changes.push({
+                field: 'placement',
+                from: oldPlacement,
+                to: placement?.summary ?? null,
+              });
+          }
           if (assigneeChanged || b.watchers) {
             const assignee =
               b.assignee !== undefined
@@ -700,6 +747,41 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
         });
         await queueEmails(jobs, request.log, emailIds);
         return reply.code(201).send({ id: commentId });
+      },
+    );
+
+    // Görüntüleyicideki pinler: dosyanın (tüm sürümlerinin) görebildiğim Issue'ları
+    r.get(
+      '/versions/:id/issues',
+      { schema: { params: idParams, response: { 200: fileIssuesSchema } } },
+      async (request) => {
+        const actor = await getActor(request, users);
+        const version = await db.version.findUnique({
+          where: { id: request.params.id },
+          include: {
+            document: { select: { id: true, projectId: true, folderId: true, deletedAt: true } },
+          },
+        });
+        if (!version || version.document.deletedAt) throw notFound('Sürüm');
+        await requireDocumentAccess(db, actor, version.document.folderId);
+        const access = await issueAccess(db, actor, version.document.projectId);
+        const rows = await db.record.findMany({
+          where: {
+            projectId: version.document.projectId,
+            tool: 'issues',
+            deletedAt: null,
+            placement: { documentId: version.document.id },
+          },
+          include: issueInclude,
+          orderBy: { number: 'desc' },
+        });
+        const visible = rows.filter((row) =>
+          canViewRecord(access.level, recordState(row), access.subject),
+        );
+        return {
+          items: await toIssues(db, visible, access),
+          canCreate: toolAtLeast('issues', access.level, 'company'),
+        };
       },
     );
 

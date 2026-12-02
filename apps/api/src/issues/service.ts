@@ -1,9 +1,11 @@
 // Issues (dilim 2.3): erişim, eşleme ve varsayılan tipler. Ortak kayıt altyapısı: ADR 0013.
 import {
   canChangeIssueStatus,
+  canFolder,
   canRecord,
   canViewRecord,
   DEFAULT_ISSUE_TYPES,
+  isBrowserViewable,
   searchKey,
   type Issue,
   type IssueLevel,
@@ -12,10 +14,15 @@ import {
   type Subject,
 } from '@cde/shared';
 import type { Prisma, PrismaClient } from '@cde/db';
-import { requireProjectAccess, type Actor } from '../access/access.js';
+import {
+  projectFolderLevels,
+  requireDocumentAccess,
+  requireProjectAccess,
+  type Actor,
+} from '../access/access.js';
 import { displayName, principalNames } from '../access/principals.js';
 import { loadToolLevel } from '../access/tools.js';
-import { notFound } from '../http/errors.js';
+import { HttpError, notFound } from '../http/errors.js';
 import { recordState } from '../records/service.js';
 
 type Db = PrismaClient | Prisma.TransactionClient;
@@ -46,6 +53,12 @@ export async function ensureIssueTypes(db: PrismaClient, projectId: string) {
 
 export const issueInclude = {
   participants: true,
+  placement: {
+    include: {
+      document: { select: { name: true, folderId: true, deletedAt: true } },
+      version: { select: { number: true } },
+    },
+  },
   createdBy: { select: { id: true, name: true, username: true } },
   issue: { include: { type: { include: { category: { select: { name: true } } } } } },
 } as const satisfies Prisma.RecordInclude;
@@ -79,11 +92,20 @@ const dateOut = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 /** Kayıtları API biçimine çevirir; katılımcı adları tek sorguda çözülür */
 export async function toIssues(db: Db, rows: IssueRow[], access: IssueAccess): Promise<Issue[]> {
   if (rows.length === 0) return [];
+  const projectId = rows[0]?.projectId ?? '';
   const nameOf = await principalNames(
     db,
-    rows[0]?.projectId ?? '',
+    projectId,
     rows.flatMap((r) => r.participants),
   );
+  // Yerleşim yalnızca dosyayı görebilene gösterilir (klasör yetkisi, ADR 0010)
+  const folders = rows.some((r) => r.placement)
+    ? await projectFolderLevels(db as PrismaClient, projectId, access.subject)
+    : null;
+  const canSeeFolder = (folderId: string) =>
+    !!folders &&
+    !folders.hidden.has(folderId) &&
+    canFolder(folders.levels.get(folderId) ?? 'none', 'document.read');
   return rows.map((r) => {
     const issue = r.issue;
     if (!issue) throw new Error(`Issue alanları yok: ${r.id}`);
@@ -95,6 +117,9 @@ export async function toIssues(db: Db, rows: IssueRow[], access: IssueAccess): P
     });
     const assignee = r.participants.find((p) => p.kind === 'assignee');
     const status = r.status as IssueStatus;
+    const p = r.placement;
+    const placementVisible =
+      !!p && !p.document.deletedAt && canSeeFolder(p.document.folderId) && p.kind === 'pdf';
     return {
       id: r.id,
       projectId: r.projectId,
@@ -113,6 +138,20 @@ export async function toIssues(db: Db, rows: IssueRow[], access: IssueAccess): P
       createdAt: r.createdAt.toISOString(),
       updatedAt: r.updatedAt.toISOString(),
       publishedAt: r.publishedAt?.toISOString() ?? null,
+      placement:
+        p && placementVisible
+          ? {
+              kind: 'pdf' as const,
+              versionId: p.versionId,
+              page: p.page ?? 1,
+              x: p.x ?? 0,
+              y: p.y ?? 0,
+              documentId: p.documentId,
+              documentName: p.document.name,
+              versionNumber: p.version.number,
+            }
+          : null,
+      placementHidden: !!p && !placementVisible,
       can: {
         edit: canRecord(access.level, state, access.subject, 'edit'),
         comment: canRecord(access.level, state, access.subject, 'comment'),
@@ -122,4 +161,38 @@ export async function toIssues(db: Db, rows: IssueRow[], access: IssueAccess): P
       },
     };
   });
+}
+
+/**
+ * Yerleşim girdisini doğrular: sürüm bu projede, silinmemiş, tarayıcıda görüntülenebilir (PDF) ve
+ * kişi dosyayı görebiliyor. Dosyayı göremeyene 404 (varlığı sızmaz).
+ */
+export async function resolvePlacement(
+  db: PrismaClient,
+  actor: Actor,
+  projectId: string,
+  input: { kind: 'pdf'; versionId: string; page: number; x: number; y: number },
+) {
+  const version = await db.version.findUnique({
+    where: { id: input.versionId },
+    include: {
+      document: {
+        select: { id: true, name: true, projectId: true, folderId: true, deletedAt: true },
+      },
+    },
+  });
+  if (!version || version.document.deletedAt || version.document.projectId !== projectId)
+    throw notFound('Dosya');
+  await requireDocumentAccess(db, actor, version.document.folderId);
+  if (!isBrowserViewable(version.document.name))
+    throw new HttpError(400, 'not_placeable', 'Issue yalnızca PDF paftaya yerleştirilebilir');
+  return {
+    documentId: version.document.id,
+    versionId: version.id,
+    kind: input.kind,
+    page: input.page,
+    x: input.x,
+    y: input.y,
+    summary: `${version.document.name} v${version.number} s.${input.page}`,
+  };
 }
