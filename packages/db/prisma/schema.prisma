@@ -84,6 +84,8 @@ model User {
   createdRecords    Record[]                 @relation("RecordCreate")
   deletedRecords    Record[]                 @relation("RecordDelete")
   recordActivity    RecordActivity[]
+  recordComments    RecordComment[]
+  recordAttachments RecordAttachment[]
   notifications     Notification[]
   notificationPrefs NotificationPreference[]
 
@@ -107,6 +109,7 @@ model Project {
   documents       Document[]
   auditLogs       AuditLog[]
   toolPermissions ToolPermission[]
+  issueCategories IssueCategory[]
   records         Record[]
   notifications   Notification[]
 
@@ -310,25 +313,30 @@ model AuditLog {
 }
 
 /// Süren bir S3 multipart yükleme. Tamamlanınca Version oluşur; yarım kalanlar temizlenir.
+/// Hedef: klasör (dosya sürümü) **ya da** kayıt (Issue eki, dilim 2.3); tam biri dolu.
 model Upload {
-  id          String       @id @default(uuid(7)) @db.Uuid
-  folderId    String       @map("folder_id") @db.Uuid
-  fileName    String       @map("file_name")
-  sizeBytes   BigInt       @map("size_bytes")
-  contentType String       @map("content_type")
-  partSize    Int          @map("part_size")
+  id           String       @id @default(uuid(7)) @db.Uuid
+  folderId     String?      @map("folder_id") @db.Uuid
+  recordId     String?      @map("record_id") @db.Uuid
+  fileName     String       @map("file_name")
+  sizeBytes    BigInt       @map("size_bytes")
+  contentType  String       @map("content_type")
+  partSize     Int          @map("part_size")
   /// S3'ün verdiği multipart UploadId
-  s3UploadId  String       @map("s3_upload_id")
-  storageKey  String       @unique @map("storage_key")
-  status      UploadStatus @default(pending)
-  createdById String       @map("created_by_id") @db.Uuid
-  createdAt   DateTime     @default(now()) @map("created_at")
-  finishedAt  DateTime?    @map("finished_at")
-  versionId   String?      @unique @map("version_id") @db.Uuid
+  s3UploadId   String       @map("s3_upload_id")
+  storageKey   String       @unique @map("storage_key")
+  status       UploadStatus @default(pending)
+  createdById  String       @map("created_by_id") @db.Uuid
+  createdAt    DateTime     @default(now()) @map("created_at")
+  finishedAt   DateTime?    @map("finished_at")
+  versionId    String?      @unique @map("version_id") @db.Uuid
+  attachmentId String?      @unique @map("attachment_id") @db.Uuid
 
-  folder    Folder   @relation(fields: [folderId], references: [id], onDelete: Cascade)
-  createdBy User     @relation(fields: [createdById], references: [id])
-  version   Version? @relation(fields: [versionId], references: [id], onDelete: SetNull)
+  folder     Folder?           @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  record     Record?           @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  attachment RecordAttachment? @relation(fields: [attachmentId], references: [id], onDelete: SetNull)
+  createdBy  User              @relation(fields: [createdById], references: [id])
+  version    Version?          @relation(fields: [versionId], references: [id], onDelete: SetNull)
 
   @@index([status, createdAt])
   @@map("uploads")
@@ -374,6 +382,10 @@ model Record {
   participants  RecordParticipant[]
   activity      RecordActivity[]
   notifications Notification[]
+  comments      RecordComment[]
+  attachments   RecordAttachment[]
+  uploads       Upload[]
+  issue         Issue?
 
   @@unique([projectId, tool, number])
   @@index([projectId, tool, deletedAt])
@@ -445,4 +457,90 @@ model NotificationPreference {
 
   @@id([userId, tool])
   @@map("notification_preferences")
+}
+
+/// Kayıt yorumu (Issue, ileride RFI…)
+model RecordComment {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  recordId  String    @map("record_id") @db.Uuid
+  authorId  String    @map("author_id") @db.Uuid
+  body      String
+  createdAt DateTime  @default(now()) @map("created_at")
+  editedAt  DateTime? @map("edited_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  record Record @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  author User   @relation(fields: [authorId], references: [id])
+
+  @@index([recordId, createdAt])
+  @@map("record_comments")
+}
+
+/// Kayıt eki/fotoğraf; S3 nesnesi `projects/{id}/records/{recordId}/…`
+model RecordAttachment {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  recordId    String    @map("record_id") @db.Uuid
+  storageKey  String    @unique @map("storage_key")
+  name        String
+  sizeBytes   BigInt    @map("size_bytes")
+  contentType String    @map("content_type")
+  createdById String    @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at")
+  deletedAt   DateTime? @map("deleted_at")
+
+  record    Record  @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  createdBy User    @relation(fields: [createdById], references: [id])
+  upload    Upload?
+
+  @@index([recordId])
+  @@map("record_attachments")
+}
+
+/// Issue kategorisi (proje başına, yönetici tanımlı; yeni projeye Türkçe varsayılanlar)
+model IssueCategory {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  projectId  String   @map("project_id") @db.Uuid
+  name       String
+  nameSearch String   @map("name_search")
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  project Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  types   IssueType[]
+
+  @@unique([projectId, nameSearch])
+  @@map("issue_categories")
+}
+
+model IssueType {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  categoryId String   @map("category_id") @db.Uuid
+  name       String
+  nameSearch String   @map("name_search")
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  category IssueCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  issues   Issue[]
+
+  @@unique([categoryId, nameSearch])
+  @@map("issue_types")
+}
+
+/// Issue'nun kendi alanları (ortak alanlar `records`'ta: numara, başlık, durum, yayım, silinme)
+model Issue {
+  recordId       String    @id @map("record_id") @db.Uuid
+  typeId         String    @map("type_id") @db.Uuid
+  description    String?
+  priority       String?
+  startDate      DateTime? @map("start_date") @db.Date
+  dueDate        DateTime? @map("due_date") @db.Date
+  locationDetail String?   @map("location_detail")
+
+  record Record    @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  type   IssueType @relation(fields: [typeId], references: [id])
+
+  @@index([typeId])
+  @@index([dueDate])
+  @@map("issues")
 }

@@ -15,7 +15,11 @@ export async function sweepStaleUploads(
 ) {
   const stale = await db.upload.findMany({
     where: { status: 'pending', createdAt: { lt: new Date(Date.now() - olderThanMs) } },
-    include: { folder: { select: { projectId: true } } },
+    // Hedef klasör (dosya) veya kayıt (Issue eki, 2.3)
+    include: {
+      folder: { select: { projectId: true } },
+      record: { select: { projectId: true } },
+    },
     take: 200,
   });
   let closed = 0;
@@ -37,7 +41,7 @@ export async function sweepStaleUploads(
       if (count === 0) return;
       await tx.auditLog.create({
         data: {
-          projectId: u.folder.projectId,
+          projectId: u.folder?.projectId ?? u.record?.projectId ?? null,
           actorId: u.createdById,
           action: 'upload.expire',
           entityType: 'upload',
