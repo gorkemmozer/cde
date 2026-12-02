@@ -8,12 +8,15 @@ export function CreateIssueModal({
   projectId,
   opened,
   placement,
+  markupIds = [],
   onClose,
   onCreated,
 }: {
   projectId: string;
   opened: boolean;
   placement?: PlacementInput | null;
+  /** İşaretlemeden açılan Issue (dilim 2.5b): bu işaretlemeler Issue'ya bağlanır */
+  markupIds?: string[];
   onClose: () => void;
   onCreated: (issue: Issue) => void;
 }) {
@@ -25,6 +28,8 @@ export function CreateIssueModal({
           {placement.kind === 'pdf'
             ? `Paftada seçilen noktaya (sayfa ${placement.page}) yerleştirilecek.`
             : 'Modelde seçilen noktaya yerleştirilecek; şu anki görünüm de kaydedilir.'}
+          {markupIds.length > 0 &&
+            " Seçili işaretleme Issue'ya bağlanır ve yayımlanır (herkes görür)."}
         </Text>
       )}
       {opened && (
@@ -48,6 +53,7 @@ export function CreateIssueModal({
                 ...(v.description.trim() && { description: v.description.trim() }),
                 locationDetail: v.locationDetail.trim() || null,
                 placement: placement ?? null,
+                markupIds,
               },
               { onSuccess: onCreated },
             )

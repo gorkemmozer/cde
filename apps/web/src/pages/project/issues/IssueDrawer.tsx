@@ -50,6 +50,9 @@ export interface ViewerContext {
   versionId: string;
   onRelocate: (issueId: string) => void;
   onFocus: (issue: Issue) => void;
+  /** Issue'ya bağlı, görüntülenen sürümdeki işaretlemeler (dilim 2.5b) */
+  linkedMarkups?: (issueId: string) => { id: string; label: string }[];
+  onShowMarkup?: (markupId: string) => void;
 }
 
 export function IssueDrawer({
@@ -172,6 +175,14 @@ function IssueBody({
         pending={m.update.isPending}
         onUpdate={update}
       />
+      {viewer?.linkedMarkups?.(issue.id).map((mk) => (
+        <Group key={mk.id} gap="xs" data-testid="issue-markup">
+          <Text size="sm">Bağlı işaretleme: {mk.label}</Text>
+          <Button size="compact-xs" variant="subtle" onClick={() => viewer.onShowMarkup?.(mk.id)}>
+            Göster
+          </Button>
+        </Group>
+      ))}
       {issue.description && (
         <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
           {issue.description}

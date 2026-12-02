@@ -56,6 +56,7 @@ import {
   recordState,
   withRecordRetry,
 } from '../records/service.js';
+import { assertLinkableMarkups, linkMarkups } from '../markups/service.js';
 import type { UserStore } from './me.js';
 
 type Tx = Prisma.TransactionClient;
@@ -381,6 +382,14 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
         const placement = b.placement
           ? await resolvePlacement(db, actor, projectId, b.placement)
           : null;
+        if (b.markupIds.length)
+          await assertLinkableMarkups(
+            db,
+            actor,
+            placement?.level ?? 'none',
+            placement,
+            b.markupIds,
+          );
 
         const { id, emailIds } = await withRecordRetry(() =>
           db.$transaction(async (tx) => {
@@ -410,13 +419,19 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
               const data = placementRow(placement);
               await tx.issuePlacement.create({ data: { recordId: record.id, ...data } });
             }
+            await linkMarkups(tx, record.id, b.markupIds);
             await audit(tx, {
               projectId,
               actorId: actor.id,
               action: 'issue.create',
               entityType: 'record',
               entityId: record.id,
-              data: { number: record.number, title: b.title, draft: b.draft },
+              data: {
+                number: record.number,
+                title: b.title,
+                draft: b.draft,
+                ...(b.markupIds.length && { markupIds: b.markupIds }),
+              },
             });
             const emailIds = await notifyRecord(tx, {
               recordId: record.id,

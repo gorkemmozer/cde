@@ -739,7 +739,10 @@ export function useIssueMutations(projectId: string) {
       qc.invalidateQueries({ queryKey: ['notifications'] }),
       // Görüntüleyicideki pinler
       qc.invalidateQueries({
-        predicate: (q) => q.queryKey[0] === 'versions' && q.queryKey[2] === 'issues',
+        // İşaretlemeden açılan Issue işaretlemeleri de değiştirir (bağlantı, yayım)
+        predicate: (q) =>
+          q.queryKey[0] === 'versions' &&
+          (q.queryKey[2] === 'issues' || q.queryKey[2] === 'markups'),
       }),
     ]);
   };
@@ -884,6 +887,7 @@ export function useMarkupMutations(versionId: string, me: { id: string; name: st
             id: tempId,
             versionId,
             published: false,
+            issue: null,
             createdBy: me ?? { id: '', name: '' },
             createdAt: now,
             updatedAt: now,

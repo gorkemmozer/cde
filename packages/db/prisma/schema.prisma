@@ -392,6 +392,7 @@ model Record {
   uploads       Upload[]
   issue         Issue?
   placement     IssuePlacement?
+  markups       Markup[]
 
   @@unique([projectId, tool, number])
   @@index([projectId, tool, deletedAt])
@@ -585,6 +586,8 @@ model Markup {
   style       Json
   published   Boolean  @default(false)
   sourceId    String?  @map("source_id") @db.Uuid
+  /// İşaretlemeden açılan Issue (dilim 2.5b); bağlanınca yayımlanır
+  issueId     String?  @map("issue_id") @db.Uuid
   createdById String   @map("created_by_id") @db.Uuid
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
@@ -592,7 +595,9 @@ model Markup {
   document  Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
   version   Version  @relation(fields: [versionId], references: [id], onDelete: Cascade)
   createdBy User     @relation(fields: [createdById], references: [id])
+  issue     Record?  @relation(fields: [issueId], references: [id], onDelete: SetNull)
 
   @@index([versionId])
+  @@index([issueId])
   @@map("markups")
 }

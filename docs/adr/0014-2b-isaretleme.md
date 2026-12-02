@@ -31,11 +31,21 @@ yayımlanana kadar yalnızca oluşturan görür; yeni sürüm yüklenince günce
    içinde kopyalanır (`promoteMarkups`); durum ve oluşturan korunur, eskiler yerinde kalır. Issue
    pinleri farklıdır (2.4 kararı: eski sürümde kalır, soluk görünür, "Bu sürüme taşı").
 6. Her değişiklik `audit()` ile (`markup.create/update/publish/unpublish/delete`); silme kalıcıdır.
+7. **İşaretlemeden Issue (2.5b):** seçili işaretlemeden açılan Issue'nun pini işaretlemenin anlamlı
+   noktasına konur (`markupAnchor`: kutuda üst kenarın ortası, okta uç). İşaretleme `issueId` ile
+   bağlanır ve **yayımlanır** (Forma: Issue işaretlemeleri yayımlanmış sayılır) — bu yüzden `view`
+   seviyesindeki kişi de kendi taslağını Issue ile görünür kılabilir; Issue açma yetkisi gerekir.
+   Bağlanacak işaretleme aynı sürüm ve sayfada, kişinin düzenleyebildiği ve bağlanmamış olmalı
+   (`assertLinkableMarkups`; yarışta 409). Bağlı Issue bilgisi yalnızca Issue'yu görebilene döner.
+   Yeni sürüme aktarılan kopya bağlantıyı korur. Bağlandıktan sonra `view` seviyesindeki sahibi onu
+   artık düzenleyemez (yayımlanmış kendi işaretlemesi `upload` ister); gerekirse Faz 3'te gevşetilir.
+8. **Liste ve süzgeç:** tümü / yayımlanmış / taslaklarım, oluşturan, tür ve "paftada gizle"; süzgeç
+   paftadaki çizimi de süzer (Forma gibi). Liste satırı sayfaya gidip işaretlemeyi seçer.
 
 ## Sonuçlar
 
 - Pafta yeni sürümde değiştiyse aktarılan işaretleme yanlış yerde kalabilir; kullanıcı taşır ya da
   siler (Forma ile aynı).
 - DWG işaretlemesi (2.8) aynı tabloyu ve `@cde/viewer2d` katmanını kullanır.
-- Sonraya: liste/süzgeç ve işaretlemeden Issue (2.5b); kopyala/yapıştır, damga, referans ve
+- Sonraya: kopyala/yapıştır, damga, referans ve
   işaretlemeli PDF dışa aktarma (2.10); geri al/yinele, çokgen ve balon (callout).

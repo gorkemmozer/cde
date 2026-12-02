@@ -145,6 +145,9 @@ Bir iş kırmızıyken dal `main`'e birleştirilmez.
   yalnızca oluşturan görür, yönetici dahil); yeni sürüm oluşturan her yol `promoteMarkups` çağırır.
   Kalınlık/yazı boyutu sayfa noktası; araç çubuğu değeri ekran pikseli → `styleForScale`.
   `@cde/viewer2d` SVG katmanı (`data-markup`), e2e'de görünen şeklin kutusu ölçülür
+- İşaretlemeden Issue (2.5b): `createIssueSchema.markupIds` → `assertLinkableMarkups` + aynı
+  transaction'da `linkMarkups` (bağlanan yayımlanır); işaretlemenin `issue` alanı yalnızca Issue'yu
+  görebilene (`issueVisibility`). Pin `markupAnchor` noktasına
 - Bildirim e-postası worker'da (`email` kuyruğu, `processEmail` idempotent); `SMTP_HOST` boşsa
   kapalı. Geliştirmede Mailpit: SMTP `localhost:1025`, gelen kutusu http://localhost:8025
 - Mantine `Popover` içeriği jsdom'da rol sorgularında gizli sayılır: testte `getByLabelText`/`getByText`

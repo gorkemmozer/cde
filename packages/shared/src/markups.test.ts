@@ -4,6 +4,7 @@ import {
   canMarkup,
   createMarkupSchema,
   DEFAULT_MARKUP_STYLE,
+  markupAnchor,
   type MarkupAction,
 } from './markups.js';
 import type { FolderLevel } from './permissions.js';
@@ -126,5 +127,29 @@ describe('createMarkupSchema', () => {
     expect(ok({ ...DEFAULT_MARKUP_STYLE, stroke: 'red' })).toBe(false);
     expect(ok({ ...DEFAULT_MARKUP_STYLE, fill: '#ffd43b' })).toBe(true);
     expect(ok({ ...DEFAULT_MARKUP_STYLE, width: 0 })).toBe(false);
+  });
+});
+
+describe('markupAnchor', () => {
+  it('Issue pini türüne göre işaretlemenin anlamlı noktasına konur', () => {
+    const two = (kind: 'rect' | 'cloud' | 'arrow' | 'line') => ({
+      kind,
+      points: [
+        [0.2, 0.6],
+        [0.4, 0.3],
+      ] as [number, number][],
+    });
+    expect(markupAnchor(two('cloud'))).toEqual([0.30000000000000004, 0.3]);
+    expect(markupAnchor(two('arrow'))).toEqual([0.4, 0.3]);
+    expect(markupAnchor(two('line'))[1]).toBeCloseTo(0.45);
+    expect(
+      markupAnchor({
+        kind: 'pen',
+        points: [
+          [-0.2, 0.5],
+          [0.1, 0.1],
+        ],
+      }),
+    ).toEqual([0, 0.5]);
   });
 });

@@ -188,8 +188,8 @@ export async function resolvePlacement(
   });
   if (!version || version.document.deletedAt || version.document.projectId !== projectId)
     throw notFound('Dosya');
-  await requireDocumentAccess(db, actor, version.document.folderId);
-  const file = { documentId: version.document.id, versionId: version.id, kind: input.kind };
+  const { level } = await requireDocumentAccess(db, actor, version.document.folderId);
+  const file = { documentId: version.document.id, versionId: version.id, kind: input.kind, level };
   const label = `${version.document.name} v${version.number}`;
   if (input.kind === 'model') {
     // 3B yerleşim yalnızca 3B görüntülenen (Fragments türevi olan) dosyada

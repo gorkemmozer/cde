@@ -159,6 +159,8 @@ export const createIssueSchema = z.object({
   dueDate: dateOnly.nullable().default(null),
   locationDetail: text(500).nullable().default(null),
   placement: placementInputSchema.nullable().default(null),
+  /** İşaretlemeden Issue (dilim 2.5b): aynı PDF sürümü ve sayfadaki işaretlemeler bağlanır */
+  markupIds: z.array(z.uuid()).max(50).default([]),
 });
 export type CreateIssueInput = z.input<typeof createIssueSchema>;
 

@@ -1,4 +1,4 @@
-import { Badge, Button, Group, Paper, Stack, Text } from '@mantine/core';
+import { Anchor, Badge, Button, Group, Paper, Stack, Text } from '@mantine/core';
 import { MARKUP_KIND_LABELS, type Markup } from '@cde/shared';
 
 /** Seçili işaretlemenin bilgisi ve işlemleri (yayımla, yayımdan kaldır, sil) */
@@ -7,11 +7,16 @@ export function MarkupPanel({
   pending,
   onPublish,
   onDelete,
+  onCreateIssue,
+  onOpenIssue,
 }: {
   markup: Markup;
   pending: boolean;
   onPublish: (published: boolean) => void;
   onDelete: () => void;
+  /** Verilmişse "Issue oluştur" gösterilir (Issue açma yetkisi ve düzenlenebilir işaretleme) */
+  onCreateIssue?: (() => void) | undefined;
+  onOpenIssue: (issueId: string) => void;
 }) {
   const temp = markup.id.startsWith('tmp-');
   return (
@@ -28,6 +33,17 @@ export function MarkupPanel({
         <Text size="xs" c="dimmed">
           {markup.createdBy.name} · {new Date(markup.createdAt).toLocaleString('tr-TR')}
         </Text>
+        {markup.issue && (
+          <Anchor
+            component="button"
+            type="button"
+            size="sm"
+            ta="left"
+            onClick={() => markup.issue && onOpenIssue(markup.issue.id)}
+          >
+            Issue #{markup.issue.number}: {markup.issue.title}
+          </Anchor>
+        )}
         {!temp && (
           <Group gap={6}>
             {markup.can.publish && (
@@ -43,6 +59,11 @@ export function MarkupPanel({
                 onClick={() => onPublish(false)}
               >
                 Yayımdan kaldır
+              </Button>
+            )}
+            {onCreateIssue && !markup.issue && markup.can.edit && (
+              <Button size="compact-xs" variant="light" onClick={onCreateIssue}>
+                Issue oluştur
               </Button>
             )}
             {markup.can.delete && (

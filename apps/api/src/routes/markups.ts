@@ -16,7 +16,7 @@ import type { PrismaClient } from '@cde/db';
 import { getActor, requireDocumentAccess, type Actor } from '../access/access.js';
 import { audit } from '../access/audit.js';
 import { forbidden, HttpError, notFound } from '../http/errors.js';
-import { markupInclude, markupState, toMarkup } from '../markups/service.js';
+import { issueVisibility, markupInclude, markupState, toMarkup } from '../markups/service.js';
 import type { UserStore } from './me.js';
 
 const idParams = z.object({ id: z.uuid() });
@@ -72,10 +72,10 @@ export function markupRoutes(db: PrismaClient, users: UserStore) {
           include: markupInclude,
           orderBy: { createdAt: 'asc' },
         });
+        const visible = rows.filter((m) => canMarkup(level, markupState(m, actor.id), 'view'));
+        const canSeeIssue = await issueVisibility(db, actor, version.document.projectId, visible);
         return {
-          items: rows
-            .filter((m) => canMarkup(level, markupState(m, actor.id), 'view'))
-            .map((m) => toMarkup(m, level, actor.id)),
+          items: visible.map((m) => toMarkup(m, level, actor.id, canSeeIssue)),
           canCreate: canCreateMarkup(level) && isBrowserViewable(version.document.name),
         };
       },
@@ -158,7 +158,8 @@ export function markupRoutes(db: PrismaClient, users: UserStore) {
             });
           return next;
         });
-        return toMarkup(updated, level, actor.id);
+        const canSeeIssue = await issueVisibility(db, actor, projectId, [updated]);
+        return toMarkup(updated, level, actor.id, canSeeIssue);
       },
     );
 

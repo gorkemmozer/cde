@@ -15,7 +15,9 @@ import {
 import {
   ISSUE_STATUS_LABELS,
   MARKUP_KIND_LABELS,
+  markupAnchor,
   markupShapeSchema,
+  type Markup,
   type Issue,
   type IssueStatus,
   type PlacementInput,
@@ -35,6 +37,12 @@ import { ErrorAlert } from '../../components/ErrorAlert.js';
 import { CreateIssueModal } from '../project/issues/CreateIssueModal.js';
 import { IssueDrawer } from '../project/issues/IssueDrawer.js';
 import { ISSUE_STATUS_COLORS, issuePinColor } from '../project/issues/labels.js';
+import {
+  DEFAULT_MARKUP_FILTER,
+  filterMarkups,
+  MarkupList,
+  type MarkupFilter,
+} from './markups/MarkupList.js';
 import { MarkupPanel } from './markups/MarkupPanel.js';
 import {
   loadMarkupStyle,
@@ -87,6 +95,30 @@ export function PdfViewerPage() {
   const [selectedMarkupId, setSelectedMarkupId] = useState<string | null>(null);
   const markupItems = markups.data?.items;
   const selectedMarkup = markupItems?.find((m) => m.id === selectedMarkupId) ?? null;
+  const [markupListOpen, setMarkupListOpen] = useState(false);
+  const [markupFilter, setMarkupFilter] = useState<MarkupFilter>(DEFAULT_MARKUP_FILTER);
+  const meId = me.data?.id;
+  const shownMarkups = useMemo(
+    () => filterMarkups(markupItems ?? [], markupFilter, meId),
+    [markupItems, markupFilter, meId],
+  );
+  const [newMarkupIds, setNewMarkupIds] = useState<string[]>([]);
+  /** İşaretlemeden Issue: pin işaretlemenin anlamlı noktasına, işaretleme Issue'ya bağlanır */
+  const createIssueFromMarkup = (m: Markup) => {
+    const [x, y] = markupAnchor(m.shape);
+    setNewMarkupIds([m.id]);
+    setNewPlacement({ kind: 'pdf', versionId, page: m.page, x, y });
+  };
+  /** İşaretlemenin sayfasına gidip ortalar ve seçer */
+  const showMarkup = async (id: string) => {
+    const m = markupItems?.find((x) => x.id === id);
+    const v = viewerRef.current;
+    if (!m || !v) return;
+    if (markupsOpen) setMarkupTool('select');
+    const [x, y] = markupAnchor(m.shape);
+    await v.focus({ page: m.page, x, y });
+    v.selectMarkup(id);
+  };
   const changeStyle = (next: typeof markupStyle) => {
     const prev = markupStyle;
     setMarkupStyle(next);
@@ -202,7 +234,7 @@ export function PdfViewerPage() {
 
   useEffect(() => {
     viewerRef.current?.setMarkups(
-      (markupItems ?? []).map((m) => ({
+      shownMarkups.map((m) => ({
         id: m.id,
         page: m.page,
         shape: m.shape,
@@ -211,7 +243,7 @@ export function PdfViewerPage() {
         title: `${MARKUP_KIND_LABELS[m.shape.kind]} – ${m.createdBy.name}`,
       })),
     );
-  }, [markupItems, opened]);
+  }, [shownMarkups, opened]);
   // Issue yerleştirilirken işaretleme etkileşimi kapalı; araç çubuğu kapalıyken yalnızca seçim
   useEffect(() => {
     viewerRef.current?.setMarkupTool(placing ? null : markupsOpen ? markupTool : 'select');
@@ -264,7 +296,10 @@ export function PdfViewerPage() {
             <Button
               size="xs"
               variant={listOpen ? 'filled' : 'default'}
-              onClick={() => setListOpen((o) => !o)}
+              onClick={() => {
+                setListOpen((o) => !o);
+                setMarkupListOpen(false);
+              }}
             >
               Issues ({placed.length})
             </Button>
@@ -276,6 +311,18 @@ export function PdfViewerPage() {
               onClick={() => setPlacing((p) => (p ? null : 'new'))}
             >
               {placing ? 'İptal – paftada noktaya tıklayın' : 'Issue ekle'}
+            </Button>
+          )}
+          {markups.data && (
+            <Button
+              size="xs"
+              variant={markupListOpen ? 'filled' : 'default'}
+              onClick={() => {
+                setMarkupListOpen((o) => !o);
+                setListOpen(false);
+              }}
+            >
+              İşaretlemeler ({markups.data.items.length})
             </Button>
           )}
           {markups.data?.canCreate && (
@@ -401,6 +448,22 @@ export function PdfViewerPage() {
                 markupOps.update.mutate({ id: selectedMarkup.id, published })
               }
               onDelete={() => deleteMarkup(selectedMarkup.id)}
+              onCreateIssue={
+                fileIssues.data?.canCreate ? () => createIssueFromMarkup(selectedMarkup) : undefined
+              }
+              onOpenIssue={setOpenIssue}
+            />
+          </Box>
+        )}
+        {markupListOpen && (
+          <Box pos="absolute" top={8} left={8}>
+            <MarkupList
+              items={markupItems ?? []}
+              filter={markupFilter}
+              onFilter={setMarkupFilter}
+              meId={meId}
+              selectedId={selectedMarkupId}
+              onPick={(m) => void showMarkup(m.id)}
             />
           </Box>
         )}
@@ -463,9 +526,14 @@ export function PdfViewerPage() {
         projectId={projectId}
         opened={newPlacement !== null}
         placement={newPlacement}
-        onClose={() => setNewPlacement(null)}
+        markupIds={newMarkupIds}
+        onClose={() => {
+          setNewPlacement(null);
+          setNewMarkupIds([]);
+        }}
         onCreated={(issue) => {
           setNewPlacement(null);
+          setNewMarkupIds([]);
           setOpenIssue(issue.id);
         }}
       />
@@ -480,6 +548,14 @@ export function PdfViewerPage() {
             setPlacing(id);
           },
           onFocus: focusIssue,
+          linkedMarkups: (issueId) =>
+            (markupItems ?? [])
+              .filter((m) => m.issue?.id === issueId)
+              .map((m) => ({
+                id: m.id,
+                label: `${MARKUP_KIND_LABELS[m.shape.kind]} · s.${m.page}`,
+              })),
+          onShowMarkup: (id) => void showMarkup(id),
         }}
       />
     </Box>

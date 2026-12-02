@@ -64,7 +64,7 @@ test('dikdörtgen çizilir, kalıcıdır, taşınır; taslak başkasına görün
   await expect(page.getByTestId(`upload-${NAME}`)).toHaveAttribute('data-status', 'done');
   await openViewer(page);
 
-  await page.getByRole('button', { name: 'İşaretle' }).click();
+  await page.getByRole('button', { name: 'İşaretle', exact: true }).click();
   const tools = page.getByRole('toolbar', { name: 'İşaretleme araçları' });
   await tools.getByRole('button', { name: 'Renk: Mavi' }).click();
   await tools.getByRole('button', { name: 'Dikdörtgen' }).click();
@@ -89,7 +89,7 @@ test('dikdörtgen çizilir, kalıcıdır, taşınır; taslak başkasına görün
   expect(Math.abs(before.x - a.x)).toBeLessThan(4);
 
   // Seç kipinde kenarına tıklanınca seçilir; sürükleyince taşınır
-  await page.getByRole('button', { name: 'İşaretle' }).click();
+  await page.getByRole('button', { name: 'İşaretle', exact: true }).click();
   const edge = { x: before.x + 1, y: before.y + before.height / 2 };
   await page.mouse.click(edge.x, edge.y);
   const panel = page.getByTestId('markup-panel');
@@ -132,7 +132,7 @@ test('yayımlanan işaretlemeyi herkes görür; view seviyesi metin ekler ama ya
   await expect(panel).toContainText('Yayımlandı');
   await expect(panel.getByRole('button')).toHaveCount(0);
 
-  await viewer.getByRole('button', { name: 'İşaretle' }).click();
+  await viewer.getByRole('button', { name: 'İşaretle', exact: true }).click();
   await viewer.getByRole('button', { name: 'Metin' }).click();
   const box = await canvasBox(viewer);
   await viewer.mouse.click(box.x + box.width / 2 - 100, box.y + box.height / 2 + 120);

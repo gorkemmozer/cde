@@ -84,6 +84,8 @@ export const markupSchema = z.object({
   shape: markupShapeSchema,
   style: markupStyleSchema,
   published: z.boolean(),
+  /** Bağlı Issue (dilim 2.5b); yalnızca kişi o Issue'yu görebiliyorsa */
+  issue: z.object({ id: z.uuid(), number: z.number().int(), title: z.string() }).nullable(),
   createdBy: z.object({ id: z.uuid(), name: z.string() }),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
@@ -131,6 +133,27 @@ export function canMarkup(
       return mine && !published && atLeast(level, 'upload');
     case 'unpublish':
       return published && (mine ? atLeast(level, 'upload') : atLeast(level, 'edit'));
+  }
+}
+
+/**
+ * İşaretlemeden açılan Issue'nun pin noktası (sayfa oranı): kutularda üst kenarın ortası, okta uç,
+ * çizgide orta nokta, kalemde ilk nokta.
+ */
+export function markupAnchor(shape: MarkupShape): [number, number] {
+  const pts = shape.points;
+  const [a, b] = [pts[0], pts[pts.length - 1]] as [[number, number], [number, number]];
+  const clamp = (n: number) => Math.min(1, Math.max(0, n));
+  const at = (x: number, y: number): [number, number] => [clamp(x), clamp(y)];
+  switch (shape.kind) {
+    case 'arrow':
+      return at(b[0], b[1]);
+    case 'line':
+      return at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+    case 'pen':
+      return at(a[0], a[1]);
+    default:
+      return at((a[0] + b[0]) / 2, Math.min(a[1], b[1]));
   }
 }
 

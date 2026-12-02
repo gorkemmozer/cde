@@ -1,17 +1,33 @@
 import {
   canMarkup,
+  canViewRecord,
   markupShapeSchema,
   markupStyleSchema,
   type FolderLevel,
   type Markup,
 } from '@cde/shared';
-import type { Prisma } from '@cde/db';
+import type { Prisma, PrismaClient } from '@cde/db';
+import type { Actor } from '../access/access.js';
 import { displayName } from '../access/principals.js';
+import { forbidden, HttpError } from '../http/errors.js';
+import { issueAccess } from '../issues/service.js';
+import { recordState } from '../records/service.js';
 
 type Tx = Prisma.TransactionClient;
 
 export const markupInclude = {
   createdBy: { select: { id: true, name: true, username: true } },
+  issue: {
+    select: {
+      id: true,
+      number: true,
+      title: true,
+      createdById: true,
+      publishedAt: true,
+      deletedAt: true,
+      participants: { select: { kind: true, principalType: true, principalId: true } },
+    },
+  },
 } satisfies Prisma.MarkupInclude;
 
 export type MarkupRow = Prisma.MarkupGetPayload<{ include: typeof markupInclude }>;
@@ -21,8 +37,26 @@ export const markupState = (row: { published: boolean; createdById: string }, ac
   mine: row.createdById === actorId,
 });
 
-export function toMarkup(row: MarkupRow, level: FolderLevel, actorId: string): Markup {
+/** Bağlı Issue'yu kişi görebiliyor mu (Issue araç yetkisiyle); yalnızca gerekirse yüklenir */
+export async function issueVisibility(
+  db: PrismaClient,
+  actor: Actor,
+  projectId: string,
+  rows: MarkupRow[],
+): Promise<(issue: NonNullable<MarkupRow['issue']>) => boolean> {
+  if (!rows.some((r) => r.issue)) return () => false;
+  const access = await issueAccess(db, actor, projectId);
+  return (issue) => canViewRecord(access.level, recordState(issue), access.subject);
+}
+
+export function toMarkup(
+  row: MarkupRow,
+  level: FolderLevel,
+  actorId: string,
+  canSeeIssue: (issue: NonNullable<MarkupRow['issue']>) => boolean = () => false,
+): Markup {
   const state = markupState(row, actorId);
+  const issue = row.issue && canSeeIssue(row.issue) ? row.issue : null;
   return {
     id: row.id,
     versionId: row.versionId,
@@ -30,6 +64,7 @@ export function toMarkup(row: MarkupRow, level: FolderLevel, actorId: string): M
     shape: markupShapeSchema.parse(row.shape),
     style: markupStyleSchema.parse(row.style),
     published: row.published,
+    issue: issue && { id: issue.id, number: issue.number, title: issue.title },
     createdBy: { id: row.createdBy.id, name: displayName(row.createdBy) },
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -69,9 +104,52 @@ export async function promoteMarkups(
       style: m.style as Prisma.InputJsonValue,
       published: m.published,
       sourceId: m.id,
+      issueId: m.issueId,
       createdById: m.createdById,
       createdAt: m.createdAt,
     })),
   });
   return rows.length;
+}
+
+/**
+ * İşaretlemeden Issue (dilim 2.5b): bağlanacak işaretlemeler Issue'nun PDF yerleşimiyle aynı sürüm ve
+ * sayfada, kişinin düzenleyebildiği ve henüz bağlanmamış olmalı. Bağlanan işaretleme Issue ile
+ * birlikte görünür olsun diye yayımlanır (Forma: Issue işaretlemeleri yayımlanmış sayılır).
+ */
+export async function assertLinkableMarkups(
+  db: PrismaClient,
+  actor: Actor,
+  level: FolderLevel,
+  placement: { kind: string; versionId: string; page: number | null } | null,
+  ids: string[],
+) {
+  if (!ids.length) return;
+  if (placement?.kind !== 'pdf')
+    throw new HttpError(
+      400,
+      'markup_needs_placement',
+      "İşaretleme yalnızca paftaya yerleştirilen Issue'ya bağlanır",
+    );
+  const rows = await db.markup.findMany({ where: { id: { in: ids } } });
+  for (const id of ids) {
+    const m = rows.find((r) => r.id === id);
+    if (!m || !canMarkup(level, markupState(m, actor.id), 'view'))
+      throw new HttpError(400, 'invalid_markup', 'İşaretleme bulunamadı');
+    if (m.versionId !== placement.versionId || m.page !== placement.page)
+      throw new HttpError(400, 'invalid_markup', 'İşaretleme Issue ile aynı paftada olmalı');
+    if (m.issueId) throw new HttpError(409, 'markup_linked', "İşaretleme zaten bir Issue'ya bağlı");
+    if (!canMarkup(level, markupState(m, actor.id), 'edit')) throw forbidden();
+  }
+}
+
+/** Aynı transaction'da bağlar; araya giren başka bağlamada (yarış) 409 */
+export async function linkMarkups(tx: Tx, issueId: string, ids: string[]) {
+  if (!ids.length) return;
+  const { count } = await tx.markup.updateMany({
+    where: { id: { in: ids }, issueId: null },
+    data: { issueId, published: true },
+  });
+  if (count !== new Set(ids).size)
+    throw new HttpError(409, 'markup_linked', "İşaretleme zaten bir Issue'ya bağlı");
 }

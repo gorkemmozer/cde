@@ -313,3 +313,98 @@ describe('yayımdan kaldırma ve silme', () => {
     expect((await call('can', 'DELETE', `/markups/${canPublished.id}`)).status).toBe(404);
   });
 });
+
+describe('işaretlemeden Issue (2.5b)', () => {
+  let doc: DocumentItem;
+  let v: string;
+  let typeId: string;
+  let draft: Markup;
+  const issueBody = (markupIds: string[], over: Record<string, unknown> = {}) => ({
+    title: 'Bulut içindeki kapı',
+    typeId,
+    placement: { kind: 'pdf', versionId: v, page: 1, x: 0.5, y: 0.5 },
+    markupIds,
+    ...over,
+  });
+
+  beforeAll(async () => {
+    doc = await upload(folderId, 'B-201.pdf');
+    v = doc.latestVersion.id;
+    await call('admin', 'PUT', `/projects/${project.id}/tools/issues/permissions`, {
+      principalType: 'all',
+      principalId: 'all',
+      level: 'full',
+    });
+    const cats = (await call('ali', 'GET', `/projects/${project.id}/issue-types`)).body as {
+      types: { id: string }[];
+    }[];
+    typeId = cats[0]?.types[0]?.id ?? '';
+    draft = (await call('ali', 'POST', `/versions/${v}/markups`, rect())).body;
+  });
+
+  it('başkasının ya da başka sayfanın işaretlemesi bağlanamaz', async () => {
+    const other = (await call('can', 'POST', `/versions/${v}/markups`, rect())).body as Markup;
+    const res = await call('ali', 'POST', `/projects/${project.id}/issues`, issueBody([other.id]));
+    expect(res.status).toBe(400); // ali can'ın taslağını göremez
+    const page2 = (await call('ali', 'POST', `/versions/${v}/markups`, rect({ page: 2 })))
+      .body as Markup;
+    const wrong = await call(
+      'ali',
+      'POST',
+      `/projects/${project.id}/issues`,
+      issueBody([page2.id]),
+    );
+    expect(wrong.status).toBe(400);
+    const noPlacement = await call(
+      'ali',
+      'POST',
+      `/projects/${project.id}/issues`,
+      issueBody([draft.id], { placement: null }),
+    );
+    expect(noPlacement.status).toBe(400);
+    // Başarısız denemeler hiçbir şeyi bağlamadı
+    expect((await db.markup.findUnique({ where: { id: draft.id } }))?.issueId).toBeNull();
+  });
+
+  it('view seviyesi kendi taslağından Issue açar; işaretleme bağlanır ve yayımlanır', async () => {
+    const res = await call('ali', 'POST', `/projects/${project.id}/issues`, issueBody([draft.id]));
+    expect(res.status).toBe(201);
+    const linked = (await list('ali', v)).body.items.find((m) => m.id === draft.id);
+    expect(linked).toMatchObject({
+      published: true,
+      issue: { id: res.body.id, number: res.body.number, title: 'Bulut içindeki kapı' },
+    });
+    // Artık herkes görür
+    expect(ids((await list('deniz', v)).body)).toContain(draft.id);
+    const log = await db.auditLog.findFirst({
+      where: { entityId: res.body.id, action: 'issue.create' },
+    });
+    expect(log?.data).toMatchObject({ markupIds: [draft.id] });
+    // İkinci kez bağlanamaz
+    const again = await call(
+      'ali',
+      'POST',
+      `/projects/${project.id}/issues`,
+      issueBody([draft.id]),
+    );
+    expect(again.status).toBe(409);
+  });
+
+  it('Issue aracı yetkisi olmayan işaretlemeyi görür ama bağlı Issue bilgisini görmez', async () => {
+    await call('admin', 'DELETE', `/projects/${project.id}/tools/issues/permissions`, {
+      principalType: 'all',
+      principalId: 'all',
+    }).catch(() => undefined);
+    await db.toolPermission.deleteMany({ where: { projectId: project.id, tool: 'issues' } });
+    const seen = (await list('deniz', v)).body.items.find((m) => m.id === draft.id);
+    expect(seen?.published).toBe(true);
+    expect(seen?.issue).toBeNull();
+  });
+
+  it('yeni sürüme aktarılan kopya Issue bağlantısını korur', async () => {
+    const v2 = (await upload(folderId, 'B-201.pdf')).latestVersion.id;
+    const copy = await db.markup.findFirst({ where: { versionId: v2, sourceId: draft.id } });
+    expect(copy?.issueId).not.toBeNull();
+    expect(copy?.published).toBe(true);
+  });
+});
