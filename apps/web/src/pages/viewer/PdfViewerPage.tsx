@@ -1,4 +1,4 @@
-import { createPdfViewer, type PdfViewer, type PdfViewerState } from '@cde/viewer2d';
+import { createPdfViewer, styleForScale, type PdfViewer, type PdfViewerState } from '@cde/viewer2d';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.mjs?url';
 import {
   ActionIcon,
@@ -14,6 +14,8 @@ import {
 } from '@mantine/core';
 import {
   ISSUE_STATUS_LABELS,
+  MARKUP_KIND_LABELS,
+  markupShapeSchema,
   type Issue,
   type IssueStatus,
   type PlacementInput,
@@ -21,11 +23,25 @@ import {
 import { Badge, Paper, ScrollArea, Stack, UnstyledButton } from '@mantine/core';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { useFileIssues, useIssueMutations, useViewUrl } from '../../api/hooks.js';
+import {
+  useFileIssues,
+  useIssueMutations,
+  useMarkupMutations,
+  useMarkups,
+  useMe,
+  useViewUrl,
+} from '../../api/hooks.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
 import { CreateIssueModal } from '../project/issues/CreateIssueModal.js';
 import { IssueDrawer } from '../project/issues/IssueDrawer.js';
 import { ISSUE_STATUS_COLORS, issuePinColor } from '../project/issues/labels.js';
+import { MarkupPanel } from './markups/MarkupPanel.js';
+import {
+  loadMarkupStyle,
+  MarkupToolbar,
+  saveMarkupStyle,
+  type ToolChoice,
+} from './markups/MarkupToolbar.js';
 
 declare global {
   interface Window {
@@ -58,13 +74,62 @@ export function PdfViewerPage() {
     () => (fileIssues.data?.items ?? []).filter((i) => i.placement?.kind === 'pdf'),
     [fileIssues.data],
   );
+  // --- İşaretlemeler (dilim 2.5a) ---
+  const me = useMe();
+  const markups = useMarkups(versionId);
+  const markupOps = useMarkupMutations(
+    versionId,
+    me.data ? { id: me.data.id, name: me.data.name ?? me.data.username } : null,
+  );
+  const [markupsOpen, setMarkupsOpen] = useState(false);
+  const [markupTool, setMarkupTool] = useState<ToolChoice>('select');
+  const [markupStyle, setMarkupStyle] = useState(loadMarkupStyle);
+  const [selectedMarkupId, setSelectedMarkupId] = useState<string | null>(null);
+  const markupItems = markups.data?.items;
+  const selectedMarkup = markupItems?.find((m) => m.id === selectedMarkupId) ?? null;
+  const changeStyle = (next: typeof markupStyle) => {
+    const prev = markupStyle;
+    setMarkupStyle(next);
+    saveMarkupStyle(next);
+    // Hızlı stil seçimi seçili işaretlemeye de uygulanır (Forma gibi); yalnızca değişen alan,
+    // kalınlık/yazı boyutu bugünkü ölçeğe göre sayfa noktasına çevrilerek
+    if (!selectedMarkup?.can.edit) return;
+    const scaled = styleForScale(next, viewerRef.current?.state().scale ?? 1);
+    const style = { ...selectedMarkup.style };
+    if (next.stroke !== prev.stroke) style.stroke = next.stroke;
+    if (next.fill !== prev.fill) style.fill = next.fill;
+    if (next.width !== prev.width) style.width = scaled.width;
+    if (next.fontSize !== prev.fontSize) style.fontSize = scaled.fontSize;
+    markupOps.update.mutate({ id: selectedMarkup.id, style });
+  };
+  const deleteMarkup = (id: string) => {
+    setSelectedMarkupId(null);
+    markupOps.remove.mutate(id);
+  };
+
   // Görüntüleyici bir kez oluşturulur; güncel geri çağrılar ref'ten okunur
   const callbacks = useRef({
     onPinClick: (_id: string) => {},
     onPlace: (_at: { page: number; x: number; y: number }) => {},
+    onMarkupCreate: (_m: { page: number; shape: unknown; style: typeof markupStyle }) => {},
+    onMarkupChange: (_id: string, _shape: unknown) => {},
   });
   useEffect(() => {
     callbacks.current = {
+      onMarkupCreate: ({ page, shape, style }) => {
+        const parsed = markupShapeSchema.safeParse(shape);
+        if (!parsed.success) return;
+        markupOps.create.mutate({
+          tempId: `tmp-${crypto.randomUUID()}`,
+          page,
+          shape: parsed.data,
+          style,
+        });
+      },
+      onMarkupChange: (id, shape) => {
+        const parsed = markupShapeSchema.safeParse(shape);
+        if (parsed.success) markupOps.update.mutate({ id, shape: parsed.data });
+      },
       onPinClick: (id) => setOpenIssue(id),
       onPlace: (at) => {
         const placement: PlacementInput = { kind: 'pdf', versionId, ...at };
@@ -87,6 +152,9 @@ export function PdfViewerPage() {
       onChange: setState,
       onPinClick: (id) => callbacks.current.onPinClick(id),
       onPlace: (at) => callbacks.current.onPlace(at),
+      onMarkupCreate: (m) => callbacks.current.onMarkupCreate(m),
+      onMarkupChange: (id, shape) => callbacks.current.onMarkupChange(id, shape),
+      onMarkupSelect: setSelectedMarkupId,
     });
     viewerRef.current = viewer;
     if (import.meta.env.DEV) window.__cdePdf = viewer;
@@ -132,6 +200,38 @@ export function PdfViewerPage() {
   }, [placed, opened, versionId]);
   useEffect(() => viewerRef.current?.setPlacing(placing !== null), [placing, opened]);
 
+  useEffect(() => {
+    viewerRef.current?.setMarkups(
+      (markupItems ?? []).map((m) => ({
+        id: m.id,
+        page: m.page,
+        shape: m.shape,
+        style: m.style,
+        editable: m.can.edit,
+        title: `${MARKUP_KIND_LABELS[m.shape.kind]} – ${m.createdBy.name}`,
+      })),
+    );
+  }, [markupItems, opened]);
+  // Issue yerleştirilirken işaretleme etkileşimi kapalı; araç çubuğu kapalıyken yalnızca seçim
+  useEffect(() => {
+    viewerRef.current?.setMarkupTool(placing ? null : markupsOpen ? markupTool : 'select');
+  }, [placing, markupsOpen, markupTool, opened]);
+  useEffect(() => viewerRef.current?.setMarkupStyle(markupStyle), [markupStyle, opened]);
+  // Delete/Backspace seçili işaretlemeyi siler (metin alanında yazarken değil)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return;
+      if (selectedMarkup?.can.delete && !selectedMarkup.id.startsWith('tmp-')) {
+        e.preventDefault();
+        deleteMarkup(selectedMarkup.id);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   // Sayfa bağlantıyla (?issue=) açıldıysa o pine yalnızca bir kez odaklanılır; sonradan
   // açılan (oluşturulan, tıklanan) Issue görünümü kaydırmaz
   const [linkedIssue] = useState(() => params.get('issue'));
@@ -176,6 +276,16 @@ export function PdfViewerPage() {
               onClick={() => setPlacing((p) => (p ? null : 'new'))}
             >
               {placing ? 'İptal – paftada noktaya tıklayın' : 'Issue ekle'}
+            </Button>
+          )}
+          {markups.data?.canCreate && (
+            <Button
+              size="xs"
+              variant={markupsOpen ? 'filled' : 'default'}
+              aria-pressed={markupsOpen}
+              onClick={() => setMarkupsOpen((o) => !o)}
+            >
+              İşaretle
             </Button>
           )}
         </Group>
@@ -253,7 +363,16 @@ export function PdfViewerPage() {
           </Group>
         )}
       </Group>
-      <ErrorAlert error={viewUrl.error ?? loadError ?? issues.update.error} />
+      <ErrorAlert
+        error={
+          viewUrl.error ??
+          loadError ??
+          issues.update.error ??
+          markupOps.create.error ??
+          markupOps.update.error ??
+          markupOps.remove.error
+        }
+      />
       <Box pos="relative" style={{ flex: 1, minHeight: 0, overflow: 'hidden', borderRadius: 4 }}>
         <div
           ref={containerRef}
@@ -262,6 +381,28 @@ export function PdfViewerPage() {
         />
         {!state && !loadError && (
           <Loader pos="absolute" top="50%" left="50%" aria-label="PDF yükleniyor" />
+        )}
+        {markupsOpen && !placing && (
+          <Box pos="absolute" top={8} right={8}>
+            <MarkupToolbar
+              tool={markupTool}
+              onTool={setMarkupTool}
+              style={markupStyle}
+              onStyle={changeStyle}
+            />
+          </Box>
+        )}
+        {selectedMarkup && (
+          <Box pos="absolute" bottom={8} right={8}>
+            <MarkupPanel
+              markup={selectedMarkup}
+              pending={markupOps.update.isPending}
+              onPublish={(published) =>
+                markupOps.update.mutate({ id: selectedMarkup.id, published })
+              }
+              onDelete={() => deleteMarkup(selectedMarkup.id)}
+            />
+          </Box>
         )}
         {listOpen && (
           <Paper

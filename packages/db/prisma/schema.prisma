@@ -88,6 +88,7 @@ model User {
   recordAttachments RecordAttachment[]
   notifications     Notification[]
   notificationPrefs NotificationPreference[]
+  markups           Markup[]
 
   @@index([email])
   @@map("users")
@@ -244,6 +245,7 @@ model Document {
   lockedBy        User?            @relation("DocumentLock", fields: [lockedById], references: [id], onDelete: SetNull)
   versions        Version[]
   issuePlacements IssuePlacement[]
+  markups         Markup[]
 
   @@unique([folderId, name])
   @@index([projectId])
@@ -271,6 +273,7 @@ model Version {
   derivatives     Derivative[]
   upload          Upload?
   issuePlacements IssuePlacement[]
+  markups         Markup[]
 
   @@unique([documentId, number])
   @@map("versions")
@@ -567,4 +570,29 @@ model IssuePlacement {
 
   @@index([documentId])
   @@map("issue_placements")
+}
+
+/// 2B işaretleme (dilim 2.5): sürüm + sayfa; geometri sayfa oranıyla (0–1, sayfanın kendi yönünde).
+/// Yayımlanmamış işaretlemeyi yalnızca oluşturan görür. Yeni sürüm yüklenince güncel sürümdekiler
+/// kopyalanır (`sourceId` kopyalanan işaretleme).
+model Markup {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  documentId  String   @map("document_id") @db.Uuid
+  versionId   String   @map("version_id") @db.Uuid
+  page        Int
+  kind        String
+  shape       Json
+  style       Json
+  published   Boolean  @default(false)
+  sourceId    String?  @map("source_id") @db.Uuid
+  createdById String   @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  document  Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  version   Version  @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  createdBy User     @relation(fields: [createdById], references: [id])
+
+  @@index([versionId])
+  @@map("markups")
 }

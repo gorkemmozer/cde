@@ -18,6 +18,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { getActor, requireFolderAccess, type Actor } from '../access/access.js';
 import { audit } from '../access/audit.js';
+import { promoteMarkups } from '../markups/service.js';
 import { assertCanAddVersion, lockDocumentRow } from '../files/guard.js';
 import { documentInclude, toDocument } from '../files/mapping.js';
 import { Prisma, type PrismaClient } from '@cde/db';
@@ -266,6 +267,7 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
                 where: { id: upload.id },
                 data: { status: 'completed', finishedAt: new Date(), versionId: version.id },
               });
+              await promoteMarkups(tx, version);
               await audit(tx, {
                 projectId: upload.projectId,
                 actorId: actor.id,

@@ -141,6 +141,10 @@ Bir iş kırmızıyken dal `main`'e birleştirilmez.
   görebilene gösterilir (`placementHidden`). Pinler `@cde/viewer2d` `setPins`/`setPlacing`/`focus`.
   Modelde (2.4b) `data` JSON: nokta + kamera + IFC GUID; `@cde/viewer3d` `place` aracı/`onPlace`,
   `setPins` (CSS2D), `getCamera`/`setCamera`. Tuval üstü ipuçları katman olur (düzeni kaydırmaz)
+- 2B işaretleme ADR 0014: `markups` (sürüm + sayfa, sayfa oranı), kural `canMarkup` (yayımlanmamışı
+  yalnızca oluşturan görür, yönetici dahil); yeni sürüm oluşturan her yol `promoteMarkups` çağırır.
+  Kalınlık/yazı boyutu sayfa noktası; araç çubuğu değeri ekran pikseli → `styleForScale`.
+  `@cde/viewer2d` SVG katmanı (`data-markup`), e2e'de görünen şeklin kutusu ölçülür
 - Bildirim e-postası worker'da (`email` kuyruğu, `processEmail` idempotent); `SMTP_HOST` boşsa
   kapalı. Geliştirmede Mailpit: SMTP `localhost:1025`, gelen kutusu http://localhost:8025
 - Mantine `Popover` içeriği jsdom'da rol sorgularında gizli sayılır: testte `getByLabelText`/`getByText`

@@ -39,6 +39,12 @@ import {
   searchResultSchema,
   type SearchQuery,
   uploadSessionSchema,
+  markupListSchema,
+  markupSchema,
+  type CreateMarkupInput,
+  type Markup,
+  type MarkupList,
+  type UpdateMarkupInput,
 } from '@cde/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from 'react-oidc-context';
@@ -834,4 +840,86 @@ export function useFileIssues(versionId: string) {
       apiFetch(`/versions/${versionId}/issues`, getToken, (d) => fileIssuesSchema.parse(d)),
     enabled,
   });
+}
+
+// --- 2B işaretlemeler (dilim 2.5a) ---
+
+const markupKey = (versionId: string) => ['versions', versionId, 'markups'];
+
+export function useMarkups(versionId: string) {
+  const { getToken, enabled } = useToken();
+  return useQuery({
+    queryKey: markupKey(versionId),
+    queryFn: () =>
+      apiFetch(`/versions/${versionId}/markups`, getToken, (d) => markupListSchema.parse(d)),
+    enabled,
+  });
+}
+
+/**
+ * İşaretleme değişiklikleri önbelleğe hemen yazılır (iyimser): yeni çizim sunucu yanıtını
+ * beklemeden görünür, hata olursa liste sunucudan yeniden okunur.
+ */
+export function useMarkupMutations(versionId: string, me: { id: string; name: string } | null) {
+  const { getToken } = useToken();
+  const qc = useQueryClient();
+  const key = markupKey(versionId);
+  const patch = (fn: (items: Markup[]) => Markup[]) =>
+    qc.setQueryData<MarkupList>(key, (old) => (old ? { ...old, items: fn(old.items) } : old));
+  const resync = () => qc.invalidateQueries({ queryKey: key });
+  return {
+    create: useMutation({
+      mutationFn: ({ page, shape, style }: CreateMarkupInput & { tempId: string }) =>
+        apiFetch(`/versions/${versionId}/markups`, getToken, (d) => markupSchema.parse(d), {
+          method: 'POST',
+          body: { page, shape, style },
+        }),
+      onMutate: async ({ tempId, ...input }) => {
+        await qc.cancelQueries({ queryKey: key });
+        const now = new Date().toISOString();
+        patch((items) => [
+          ...items,
+          {
+            ...input,
+            id: tempId,
+            versionId,
+            published: false,
+            createdBy: me ?? { id: '', name: '' },
+            createdAt: now,
+            updatedAt: now,
+            can: { edit: false, delete: false, publish: false, unpublish: false },
+          },
+        ]);
+      },
+      onSuccess: (markup, { tempId }) =>
+        patch((items) => items.map((m) => (m.id === tempId ? markup : m))),
+      onError: () => resync(),
+    }),
+    update: useMutation({
+      mutationFn: ({ id, ...body }: UpdateMarkupInput & { id: string }) =>
+        apiFetch(`/markups/${id}`, getToken, (d) => markupSchema.parse(d), {
+          method: 'PATCH',
+          body,
+        }),
+      onMutate: ({ id, ...body }) =>
+        patch((items) =>
+          items.map((m) =>
+            m.id === id
+              ? {
+                  ...m,
+                  ...(body.shape ? { shape: body.shape } : {}),
+                  ...(body.style ? { style: body.style } : {}),
+                }
+              : m,
+          ),
+        ),
+      onSuccess: (markup) => patch((items) => items.map((m) => (m.id === markup.id ? markup : m))),
+      onError: () => resync(),
+    }),
+    remove: useMutation({
+      mutationFn: (id: string) => apiFetch(`/markups/${id}`, getToken, none, { method: 'DELETE' }),
+      onMutate: (id) => patch((items) => items.filter((m) => m.id !== id)),
+      onError: () => resync(),
+    }),
+  };
 }

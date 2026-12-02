@@ -24,6 +24,7 @@ import {
   type Actor,
 } from '../access/access.js';
 import { audit } from '../access/audit.js';
+import { promoteMarkups } from '../markups/service.js';
 import {
   assertCanAddVersion,
   assertDocumentAction,
@@ -120,6 +121,7 @@ async function addVersionFrom(
       },
     },
   });
+  await promoteMarkups(tx, version);
   return { version, toQueue };
 }
 

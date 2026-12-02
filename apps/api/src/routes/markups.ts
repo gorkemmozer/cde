@@ -1,0 +1,187 @@
+import {
+  canCreateMarkup,
+  canMarkup,
+  createMarkupSchema,
+  isBrowserViewable,
+  markupListSchema,
+  markupSchema,
+  updateMarkupSchema,
+  type MarkupAction,
+  type MarkupList,
+} from '@cde/shared';
+import type { FastifyInstance } from 'fastify';
+import type { ZodTypeProvider } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import type { PrismaClient } from '@cde/db';
+import { getActor, requireDocumentAccess, type Actor } from '../access/access.js';
+import { audit } from '../access/audit.js';
+import { forbidden, HttpError, notFound } from '../http/errors.js';
+import { markupInclude, markupState, toMarkup } from '../markups/service.js';
+import type { UserStore } from './me.js';
+
+const idParams = z.object({ id: z.uuid() });
+
+/** 2B işaretlemeler (dilim 2.5); erişim dosyanın klasör seviyesiyle (`canMarkup`) */
+export function markupRoutes(db: PrismaClient, users: UserStore) {
+  /** Sürümün dosyası görünür olmalı (yoksa 404) ve PDF olmalı */
+  async function loadVersion(actor: Actor, versionId: string) {
+    const version = await db.version.findUnique({
+      where: { id: versionId },
+      include: {
+        document: {
+          select: { id: true, name: true, projectId: true, folderId: true, deletedAt: true },
+        },
+      },
+    });
+    if (!version || version.document.deletedAt) throw notFound('Sürüm');
+    const access = await requireDocumentAccess(db, actor, version.document.folderId);
+    return { version, document: version.document, level: access.level };
+  }
+
+  /** Görünmeyen (başkasının yayımlanmamış) işaretleme 404; görünen ama yetki yetmeyen 403 */
+  async function loadMarkup(actor: Actor, id: string, action: MarkupAction) {
+    const row = await db.markup.findUnique({
+      where: { id },
+      include: {
+        ...markupInclude,
+        document: { select: { projectId: true, folderId: true, deletedAt: true } },
+      },
+    });
+    if (!row || row.document.deletedAt) throw notFound('İşaretleme');
+    const access = await requireDocumentAccess(db, actor, row.document.folderId);
+    const state = markupState(row, actor.id);
+    if (!canMarkup(access.level, state, 'view')) throw notFound('İşaretleme');
+    if (!canMarkup(access.level, state, action)) throw forbidden();
+    return { row, level: access.level, projectId: row.document.projectId };
+  }
+
+  return async (app: FastifyInstance) => {
+    const r = app.withTypeProvider<ZodTypeProvider>();
+
+    r.get(
+      '/versions/:id/markups',
+      { schema: { params: idParams, response: { 200: markupListSchema } } },
+      async (request): Promise<MarkupList> => {
+        const actor = await getActor(request, users);
+        const { version, level } = await loadVersion(actor, request.params.id);
+        const rows = await db.markup.findMany({
+          where: {
+            versionId: version.id,
+            OR: [{ published: true }, { createdById: actor.id }],
+          },
+          include: markupInclude,
+          orderBy: { createdAt: 'asc' },
+        });
+        return {
+          items: rows
+            .filter((m) => canMarkup(level, markupState(m, actor.id), 'view'))
+            .map((m) => toMarkup(m, level, actor.id)),
+          canCreate: canCreateMarkup(level) && isBrowserViewable(version.document.name),
+        };
+      },
+    );
+
+    r.post(
+      '/versions/:id/markups',
+      { schema: { params: idParams, body: createMarkupSchema, response: { 201: markupSchema } } },
+      async (request, reply) => {
+        const actor = await getActor(request, users);
+        const { version, document, level } = await loadVersion(actor, request.params.id);
+        if (!canCreateMarkup(level)) throw forbidden();
+        if (!isBrowserViewable(document.name))
+          throw new HttpError(400, 'not_markable', 'Bu dosya türünde işaretleme yapılamaz');
+        const { page, shape, style } = request.body;
+        const row = await db.$transaction(async (tx) => {
+          const created = await tx.markup.create({
+            data: {
+              documentId: document.id,
+              versionId: version.id,
+              page,
+              kind: shape.kind,
+              shape,
+              style,
+              createdById: actor.id,
+            },
+            include: markupInclude,
+          });
+          await audit(tx, {
+            projectId: document.projectId,
+            actorId: actor.id,
+            action: 'markup.create',
+            entityType: 'markup',
+            entityId: created.id,
+            data: { documentId: document.id, versionId: version.id, page, kind: shape.kind },
+          });
+          return created;
+        });
+        return reply.code(201).send(toMarkup(row, level, actor.id));
+      },
+    );
+
+    r.patch(
+      '/markups/:id',
+      { schema: { params: idParams, body: updateMarkupSchema, response: { 200: markupSchema } } },
+      async (request) => {
+        const actor = await getActor(request, users);
+        const { shape, style, published } = request.body;
+        const changesContent = shape !== undefined || style !== undefined;
+        const { row, level, projectId } = await loadMarkup(actor, request.params.id, 'view');
+        const toggles = published !== undefined && published !== row.published;
+        // İçerik düzenleme ve yayım ayrı yetkiler; ikisi birden istenirse ikisi de denetlenir
+        const state = markupState(row, actor.id);
+        if (changesContent && !canMarkup(level, state, 'edit')) throw forbidden();
+        if (toggles && !canMarkup(level, state, published ? 'publish' : 'unpublish'))
+          throw forbidden();
+        if (shape && shape.kind !== row.kind)
+          throw new HttpError(400, 'kind_mismatch', 'İşaretlemenin türü değiştirilemez');
+        const updated = await db.$transaction(async (tx) => {
+          const next = await tx.markup.update({
+            where: { id: row.id },
+            data: {
+              ...(shape ? { shape } : {}),
+              ...(style ? { style } : {}),
+              ...(toggles ? { published } : {}),
+            },
+            include: markupInclude,
+          });
+          const entry = { projectId, actorId: actor.id, entityType: 'markup', entityId: row.id };
+          if (changesContent)
+            await audit(tx, {
+              ...entry,
+              action: 'markup.update',
+              data: { shape: shape !== undefined, style: style !== undefined },
+            });
+          if (toggles)
+            await audit(tx, {
+              ...entry,
+              action: published ? 'markup.publish' : 'markup.unpublish',
+            });
+          return next;
+        });
+        return toMarkup(updated, level, actor.id);
+      },
+    );
+
+    r.delete('/markups/:id', { schema: { params: idParams } }, async (request, reply) => {
+      const actor = await getActor(request, users);
+      const { row, projectId } = await loadMarkup(actor, request.params.id, 'delete');
+      await db.$transaction(async (tx) => {
+        await tx.markup.delete({ where: { id: row.id } });
+        await audit(tx, {
+          projectId,
+          actorId: actor.id,
+          action: 'markup.delete',
+          entityType: 'markup',
+          entityId: row.id,
+          data: {
+            versionId: row.versionId,
+            page: row.page,
+            kind: row.kind,
+            published: row.published,
+          },
+        });
+      });
+      return reply.code(204).send();
+    });
+  };
+}
