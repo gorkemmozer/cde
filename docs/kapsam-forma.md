@@ -131,7 +131,7 @@ Proje yöneticisinin tanımladığı **onay iş akışları** ile dosyaların in
 | Kategori ve tipler (yönetici tanımlı), tip başına alanlar, özel alanlar, kök nedenler                                    | 🟡    | 2   | 2.3: kategori/tip, Türkçe varsayılanlar; tip başına alan, özel alan, kök neden 2.6 |
 | Durumlar (yönetici seçer): Taslak, Açık, Beklemede, Devam ediyor, Tamamlandı, İncelemede, Onaylanmadı, İhtilaflı, Kapalı | 🟡    | 2   | 2.3: Taslak/Açık/Beklemede/İncelemede/Kapalı; yöneticinin açıp kapatması 2.6       |
 | Atanan (üye/rol/şirket), izleyiciler, termin, konum, GPS, fotoğraflar, yorumlar, ekler, referanslar                      | 🟡    | 2   | 2.3: atanan, izleyici, termin, fotoğraf/ek, yorum; konum 2.11, referans 2.4        |
-| Pafta/modelde pin, işaretlemeden Issue, diğer görünümlerde bağlı pinler                                                  | ⏳    | 2   |
+| Pafta/modelde pin, işaretlemeden Issue, diğer görünümlerde bağlı pinler                                                  | 🟡    | 2   | 2.4: PDF ve IFC pinleri, kayıtlı görünüm, sürüme taşıma; işaretlemeden Issue 2.5   |
 | Tip bazlı görünürlük ve yetkiler; Issue şablonları                                                                       | ⏳    | 2   |
 | Kayıtlı/hızlı filtreler, dışa aktarma (Excel/PDF rapor), içe aktarma, **BCF** içe/dışa                                   | ⏳    | 2   |
 | Silme/geri yükleme, yayınlama/yayından kaldırma (taslak görünürlüğü)                                                     | ⏳    | 2   |

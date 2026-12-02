@@ -22,7 +22,9 @@ export function CreateIssueModal({
     <Modal opened={opened} onClose={onClose} title="Yeni Issue" size="lg">
       {placement && (
         <Text size="sm" c="dimmed" mb="sm">
-          Paftada seçilen noktaya (sayfa {placement.page}) yerleştirilecek.
+          {placement.kind === 'pdf'
+            ? `Paftada seçilen noktaya (sayfa ${placement.page}) yerleştirilecek.`
+            : 'Modelde seçilen noktaya yerleştirilecek; şu anki görünüm de kaydedilir.'}
         </Text>
       )}
       {opened && (

@@ -138,7 +138,9 @@ Bir iş kırmızıyken dal `main`'e birleştirilmez.
 - Yeni migration `pnpm db:diff --name <ad>` ile (boş/erişilemezse klasör oluşmaz); gözden geçir,
   `pnpm db:deploy && pnpm db:check`. Elle `migrate diff > dosya` yapılmaz (boş migration "uygulanır")
 - Issue yerleşimi (2.4): PDF'te sayfa + sayfa oranı (0–1, sayfanın kendi yönünde); yalnızca dosyayı
-  görebilene gösterilir (`placementHidden`). Pinler `@cde/viewer2d` `setPins`/`setPlacing`/`focus`
+  görebilene gösterilir (`placementHidden`). Pinler `@cde/viewer2d` `setPins`/`setPlacing`/`focus`.
+  Modelde (2.4b) `data` JSON: nokta + kamera + IFC GUID; `@cde/viewer3d` `place` aracı/`onPlace`,
+  `setPins` (CSS2D), `getCamera`/`setCamera`. Tuval üstü ipuçları katman olur (düzeni kaydırmaz)
 - Bildirim e-postası worker'da (`email` kuyruğu, `processEmail` idempotent); `SMTP_HOST` boşsa
   kapalı. Geliştirmede Mailpit: SMTP `localhost:1025`, gelen kutusu http://localhost:8025
 - Mantine `Popover` içeriği jsdom'da rol sorgularında gizli sayılır: testte `getByLabelText`/`getByText`

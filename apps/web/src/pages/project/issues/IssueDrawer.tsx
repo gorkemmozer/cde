@@ -4,6 +4,8 @@ import {
   ISSUE_STATUS_LABELS,
   type Attachment,
   type Issue,
+  type Placement,
+  type PlacementInput,
   type IssueDetail,
   type IssueStatus,
   type UpdateIssueInput,
@@ -236,6 +238,13 @@ function IssueBody({
   );
 }
 
+/** Aynı yerleşim, başka sürümde (konum ve kamera korunur) */
+function atVersion(p: Placement, versionId: string): PlacementInput {
+  return p.kind === 'pdf'
+    ? { kind: 'pdf', versionId, page: p.page, x: p.x, y: p.y }
+    : { kind: 'model', versionId, point: p.point, camera: p.camera, guid: p.guid };
+}
+
 function PlacementRow({
   issue,
   projectId,
@@ -272,7 +281,8 @@ function PlacementRow({
   return (
     <Group gap="xs" data-testid="issue-placement">
       <Text size="sm">
-        Yerleşim: {p.documentName} · v{p.versionNumber} · sayfa {p.page}
+        Yerleşim: {p.documentName} · v{p.versionNumber} ·{' '}
+        {p.kind === 'pdf' ? `sayfa ${p.page}` : 'model'}
       </Text>
       {viewer ? (
         <Button size="compact-xs" variant="subtle" onClick={() => viewer.onFocus(issue)}>
@@ -282,9 +292,9 @@ function PlacementRow({
         <Anchor
           size="sm"
           component={Link}
-          to={`/projects/${projectId}/pdf/${p.versionId}?issue=${issue.id}`}
+          to={`/projects/${projectId}/${p.kind === 'pdf' ? 'pdf' : 'view'}/${p.versionId}?issue=${issue.id}`}
         >
-          Paftada göster
+          {p.kind === 'pdf' ? 'Paftada göster' : 'Modelde göster'}
         </Anchor>
       )}
       {issue.can.edit && otherVersion && (
@@ -292,11 +302,7 @@ function PlacementRow({
           size="compact-xs"
           variant="light"
           loading={pending}
-          onClick={() =>
-            onUpdate({
-              placement: { kind: 'pdf', versionId: viewer.versionId, page: p.page, x: p.x, y: p.y },
-            })
-          }
+          onClick={() => onUpdate({ placement: atVersion(p, viewer.versionId) })}
         >
           Bu sürüme taşı
         </Button>

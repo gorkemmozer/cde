@@ -206,6 +206,69 @@ describe('görünürlük', () => {
   });
 });
 
+describe('3B yerleşim (dilim 2.4b)', () => {
+  const modelPin = (versionId: string, over: Record<string, unknown> = {}) => ({
+    kind: 'model',
+    versionId,
+    point: { x: 1.5, y: 2.25, z: -3 },
+    camera: { position: { x: 10, y: 10, z: 10 }, target: { x: 1.5, y: 2.25, z: -3 } },
+    guid: '3cUkl32yn9qRSPvBJVyWNo',
+    ...over,
+  });
+
+  it('IFC modelinde nokta, kamera ve eleman kimliği saklanır', async () => {
+    const res = await call('ali', 'POST', `/projects/${project.id}/issues`, {
+      title: 'Kiriş çakışması',
+      typeId,
+      placement: modelPin(model.latestVersion.id),
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.placement).toEqual({
+      kind: 'model',
+      versionId: model.latestVersion.id,
+      point: { x: 1.5, y: 2.25, z: -3 },
+      camera: { position: { x: 10, y: 10, z: 10 }, target: { x: 1.5, y: 2.25, z: -3 } },
+      guid: '3cUkl32yn9qRSPvBJVyWNo',
+      documentId: model.id,
+      documentName: 'model.ifc',
+      versionNumber: 1,
+    });
+    const pins = await call('can', 'GET', `/versions/${model.latestVersion.id}/issues`);
+    expect(pins.body.items.map((i: Issue) => i.title)).toEqual(['Kiriş çakışması']);
+  });
+
+  it("3B yerleşim PDF'e, PDF yerleşimi IFC'ye konamaz; sayı olmayan koordinat 400", async () => {
+    const make = (placement: object) =>
+      call('ali', 'POST', `/projects/${project.id}/issues`, { title: 'x', typeId, placement });
+    expect((await make(modelPin(paftaV2.latestVersion.id))).body.error).toBe('not_placeable');
+    expect((await make(pin(model.latestVersion.id))).body.error).toBe('not_placeable');
+    expect(
+      (await make(modelPin(model.latestVersion.id, { point: { x: 'a', y: 0, z: 0 } }))).status,
+    ).toBe(400);
+  });
+
+  it('kamera değişikliği yerleşim değişikliği sayılır ve etkinliğe yazılır', async () => {
+    const created = (
+      await call('ali', 'POST', `/projects/${project.id}/issues`, {
+        title: 'Kamera',
+        typeId,
+        placement: modelPin(model.latestVersion.id),
+      })
+    ).body as Issue;
+    await call('ali', 'PATCH', `/issues/${created.id}`, {
+      placement: modelPin(model.latestVersion.id, {
+        camera: { position: { x: 0, y: 5, z: 0 }, target: { x: 0, y: 0, z: 0 } },
+      }),
+    });
+    const detail = (await call('ali', 'GET', `/issues/${created.id}`)).body;
+    const acts = detail.activity.filter(
+      (a: { data: { field?: string } }) => a.data.field === 'placement',
+    );
+    expect(acts).toHaveLength(1);
+    expect(detail.issue.placement.camera.position).toEqual({ x: 0, y: 5, z: 0 });
+  });
+});
+
 describe('yerleşimi değiştirme', () => {
   it('yeni sürüme taşınır ve etkinliğe yazılır; kaldırılır; düzenleyemeyen değiştiremez', async () => {
     expect((await call('can', 'PATCH', `/issues/${issue.id}`, { placement: null })).status).toBe(

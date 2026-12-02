@@ -21,10 +21,15 @@ import {
   Text,
   Title,
 } from '@mantine/core';
-import { useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router';
-import { useDerivativeUrl } from '../../api/hooks.js';
+import { ISSUE_STATUS_LABELS, type Issue, type PlacementInput } from '@cde/shared';
+import { Badge, UnstyledButton } from '@mantine/core';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router';
+import { useDerivativeUrl, useFileIssues, useIssueMutations } from '../../api/hooks.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
+import { CreateIssueModal } from '../project/issues/CreateIssueModal.js';
+import { IssueDrawer } from '../project/issues/IssueDrawer.js';
+import { ISSUE_STATUS_COLORS, issuePinColor } from '../project/issues/labels.js';
 
 const TOOLS: { value: Tool; label: string }[] = [
   { value: 'select', label: 'Seç' },
@@ -54,6 +59,39 @@ export function ViewerPage() {
   const [tool, setTool] = useState<Tool>('select');
   const [measurements, setMeasurements] = useState<ReturnType<Viewer3d['measurements']>>([]);
 
+  // --- Issue pinleri (dilim 2.4b) ---
+  const fileIssues = useFileIssues(versionId);
+  const issues = useIssueMutations(projectId);
+  const [params, setParams] = useSearchParams();
+  const openIssue = params.get('issue');
+  const setOpenIssue = (id: string | null) => setParams(id ? { issue: id } : {}, { replace: true });
+  /** null: kapalı; 'new': yeni Issue için nokta; aksi halde konumu değişecek Issue */
+  const [placing, setPlacing] = useState<string | null>(null);
+  const [newPlacement, setNewPlacement] = useState<PlacementInput | null>(null);
+  const [listOpen, setListOpen] = useState(false);
+  const placed = useMemo(
+    () => (fileIssues.data?.items ?? []).filter((i) => i.placement?.kind === 'model'),
+    [fileIssues.data],
+  );
+  const callbacks = useRef({
+    onPinClick: (_id: string) => {},
+    onPlace: (_p: Omit<Extract<PlacementInput, { kind: 'model' }>, 'kind' | 'versionId'>) => {},
+  });
+  useEffect(() => {
+    callbacks.current = {
+      onPinClick: (id) => setOpenIssue(id),
+      onPlace: (p) => {
+        const placement: PlacementInput = { kind: 'model', versionId, ...p };
+        if (placing === 'new') setNewPlacement(placement);
+        else if (placing) issues.update.mutate({ id: placing, placement });
+        setPlacing(null);
+      },
+    };
+  });
+  const focusIssue = (i: Issue) => {
+    if (i.placement?.kind === 'model') void viewerRef.current?.setCamera(i.placement.camera);
+  };
+
   useEffect(() => {
     const url = derivative.data?.url;
     const container = containerRef.current;
@@ -62,6 +100,8 @@ export function ViewerPage() {
       workerUrl: fragmentsWorkerUrl,
       onSelect: setSelection,
       onMeasure: () => setMeasurements(viewer.measurements()),
+      onPinClick: (id) => callbacks.current.onPinClick(id),
+      onPlace: (p) => callbacks.current.onPlace(p),
     });
     viewerRef.current = viewer;
     if (import.meta.env.DEV) window.__cdeViewer = viewer;
@@ -89,6 +129,42 @@ export function ViewerPage() {
     };
   }, [derivative.data?.url, versionId]);
 
+  const ready = status === 'ready';
+  useEffect(() => {
+    if (!ready) return;
+    viewerRef.current?.setPins(
+      placed.flatMap((i) =>
+        i.placement?.kind === 'model'
+          ? [
+              {
+                id: i.id,
+                point: i.placement.point,
+                label: String(i.number),
+                color: issuePinColor(i.status),
+                dimmed: i.placement.versionId !== versionId,
+                title: `Issue #${i.number}: ${i.title}`,
+              },
+            ]
+          : [],
+      ),
+    );
+  }, [placed, ready, versionId]);
+  // Yerleştirme kipinde araç "place"; bitince kullanıcının seçtiği araca döner
+  useEffect(() => {
+    if (ready) viewerRef.current?.setTool(placing ? 'place' : tool);
+  }, [placing, ready, tool]);
+
+  // Bağlantıyla (?issue=) açıldıysa kayıtlı görünüme yalnızca bir kez gidilir
+  const [linkedIssue] = useState(() => params.get('issue'));
+  const focused = useRef(false);
+  useEffect(() => {
+    if (!ready || !linkedIssue || focused.current) return;
+    const target = placed.find((i) => i.id === linkedIssue);
+    if (!target) return;
+    focused.current = true;
+    focusIssue(target);
+  });
+
   const v = viewerRef.current;
   const changeTool = (next: Tool) => {
     setTool(next);
@@ -108,6 +184,24 @@ export function ViewerPage() {
             ← Dosyalar
           </Anchor>
           <Title order={4}>3B görüntüleyici</Title>
+          {fileIssues.data && (
+            <Button
+              size="xs"
+              variant={listOpen ? 'filled' : 'default'}
+              onClick={() => setListOpen((o) => !o)}
+            >
+              Issues ({placed.length})
+            </Button>
+          )}
+          {fileIssues.data?.canCreate && ready && (
+            <Button
+              size="xs"
+              color={placing ? 'orange' : 'blue'}
+              onClick={() => setPlacing((p) => (p ? null : 'new'))}
+            >
+              {placing ? 'İptal – modelde noktaya tıklayın' : 'Issue ekle'}
+            </Button>
+          )}
           <Text size="sm" c="dimmed" data-testid="viewer-status">
             {status === 'loading'
               ? 'Model yükleniyor…'
@@ -140,8 +234,8 @@ export function ViewerPage() {
           </Button>
         </Group>
       </Group>
-      <ErrorAlert error={derivative.error ?? loadError} />
-      {tool !== 'select' && (
+      <ErrorAlert error={derivative.error ?? loadError ?? issues.update.error} />
+      {tool !== 'select' && !placing && (
         <Text size="xs" c="dimmed">
           {tool === 'clip'
             ? 'Kesit düzlemi için modele çift tıklayın.'
@@ -173,8 +267,79 @@ export function ViewerPage() {
             data-testid="viewer-canvas"
             style={{ position: 'absolute', inset: 0 }}
           />
+          {/* Tuvalin üstünde katman: düzeni kaydırmaz (tıklanan nokta yerinde kalır) */}
+          {placing && (
+            <Paper
+              pos="absolute"
+              top={8}
+              right={8}
+              px="xs"
+              py={4}
+              shadow="sm"
+              style={{ pointerEvents: 'none' }}
+            >
+              <Text size="xs" c="orange">
+                Issue'yu yerleştirmek için modelde bir yüzeye tıklayın; şu anki görünüm de
+                kaydedilir.
+              </Text>
+            </Paper>
+          )}
           {status === 'loading' && !derivative.error && (
             <Loader pos="absolute" top="50%" left="50%" aria-label="Model yükleniyor" />
+          )}
+          {listOpen && (
+            <Paper
+              pos="absolute"
+              top={8}
+              left={8}
+              w={300}
+              shadow="md"
+              p="xs"
+              withBorder
+              aria-label="Bu dosyanın Issue'ları"
+            >
+              <ScrollArea.Autosize mah={420}>
+                <Stack gap={4}>
+                  {placed.length === 0 && (
+                    <Text size="sm" c="dimmed">
+                      Bu modelde Issue yok.
+                    </Text>
+                  )}
+                  {placed.map((i) => (
+                    <UnstyledButton
+                      key={i.id}
+                      data-testid={`file-issue-${i.number}`}
+                      onClick={() => {
+                        focusIssue(i);
+                        setOpenIssue(i.id);
+                      }}
+                    >
+                      <Group gap={6} wrap="nowrap">
+                        <Text size="sm" fw={600}>
+                          #{i.number}
+                        </Text>
+                        <Text size="sm" truncate style={{ flex: 1 }}>
+                          {i.title}
+                        </Text>
+                        <Badge
+                          size="xs"
+                          variant="light"
+                          tt="none"
+                          color={ISSUE_STATUS_COLORS[i.status]}
+                        >
+                          {ISSUE_STATUS_LABELS[i.status]}
+                        </Badge>
+                      </Group>
+                      {i.placement && i.placement.versionId !== versionId && (
+                        <Text size="xs" c="dimmed">
+                          v{i.placement.versionNumber} sürümünde konuldu
+                        </Text>
+                      )}
+                    </UnstyledButton>
+                  ))}
+                </Stack>
+              </ScrollArea.Autosize>
+            </Paper>
           )}
         </Box>
         <Paper withBorder w={300} p="xs" data-testid="properties">
@@ -212,6 +377,29 @@ export function ViewerPage() {
           </ScrollArea>
         </Paper>
       </Group>
+      <CreateIssueModal
+        projectId={projectId}
+        opened={newPlacement !== null}
+        placement={newPlacement}
+        onClose={() => setNewPlacement(null)}
+        onCreated={(issue) => {
+          setNewPlacement(null);
+          setOpenIssue(issue.id);
+        }}
+      />
+      <IssueDrawer
+        projectId={projectId}
+        issueId={openIssue}
+        onClose={() => setOpenIssue(null)}
+        viewer={{
+          versionId,
+          onRelocate: (id) => {
+            setOpenIssue(null);
+            setPlacing(id);
+          },
+          onFocus: focusIssue,
+        }}
+      />
     </Stack>
   );
 }

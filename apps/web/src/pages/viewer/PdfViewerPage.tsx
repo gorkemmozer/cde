@@ -25,20 +25,7 @@ import { useFileIssues, useIssueMutations, useViewUrl } from '../../api/hooks.js
 import { ErrorAlert } from '../../components/ErrorAlert.js';
 import { CreateIssueModal } from '../project/issues/CreateIssueModal.js';
 import { IssueDrawer } from '../project/issues/IssueDrawer.js';
-import { ISSUE_STATUS_COLORS } from '../project/issues/labels.js';
-
-/** Pin renkleri (Mantine renk adı → onaltılık; pinler DOM'da tema dışında çizilir) */
-const HEX: Record<string, string> = {
-  gray: '#868e96',
-  blue: '#228be6',
-  yellow: '#f59f00',
-  cyan: '#15aabf',
-  teal: '#12b886',
-  violet: '#7950f2',
-  red: '#fa5252',
-  orange: '#fd7e14',
-  green: '#40c057',
-};
+import { ISSUE_STATUS_COLORS, issuePinColor } from '../project/issues/labels.js';
 
 declare global {
   interface Window {
@@ -68,7 +55,7 @@ export function PdfViewerPage() {
   const [listOpen, setListOpen] = useState(false);
   // Yalnızca veri değişince yeniden hesaplanır (pinler her çizimde baştan kurulmasın)
   const placed = useMemo(
-    () => (fileIssues.data?.items ?? []).filter((i) => i.placement),
+    () => (fileIssues.data?.items ?? []).filter((i) => i.placement?.kind === 'pdf'),
     [fileIssues.data],
   );
   // Görüntüleyici bir kez oluşturulur; güncel geri çağrılar ref'ten okunur
@@ -88,7 +75,7 @@ export function PdfViewerPage() {
     };
   });
   const focusIssue = (i: Issue) => {
-    if (i.placement) void viewerRef.current?.focus(i.placement);
+    if (i.placement?.kind === 'pdf') void viewerRef.current?.focus(i.placement);
   };
 
   useEffect(() => {
@@ -125,7 +112,7 @@ export function PdfViewerPage() {
   useEffect(() => {
     viewerRef.current?.setPins(
       placed.flatMap((i) =>
-        i.placement
+        i.placement?.kind === 'pdf'
           ? [
               {
                 id: i.id,
@@ -133,7 +120,7 @@ export function PdfViewerPage() {
                 x: i.placement.x,
                 y: i.placement.y,
                 label: String(i.number),
-                color: HEX[ISSUE_STATUS_COLORS[i.status]] ?? '#228be6',
+                color: issuePinColor(i.status),
                 // Başka sürümde konmuş pin soluk (kullanıcı kararı, dilim 2.4)
                 dimmed: i.placement.versionId !== versionId,
                 title: `Issue #${i.number}: ${i.title}`,

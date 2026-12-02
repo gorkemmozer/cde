@@ -120,13 +120,29 @@ export const pdfPlacementInputSchema = z.object({
   x: ratio,
   y: ratio,
 });
-export const placementInputSchema = z.discriminatedUnion('kind', [pdfPlacementInputSchema]);
+/** 3B (dilim 2.4b): yüzeydeki dünya noktası, kayıtlı kamera, tıklanan IFC elemanı */
+const vec3 = z.object({ x: z.number().finite(), y: z.number().finite(), z: z.number().finite() });
+export const modelPlacementInputSchema = z.object({
+  kind: z.literal('model'),
+  versionId: z.uuid(),
+  point: vec3,
+  camera: z.object({ position: vec3, target: vec3 }),
+  guid: z.string().max(64).nullable(),
+});
+export const placementInputSchema = z.discriminatedUnion('kind', [
+  pdfPlacementInputSchema,
+  modelPlacementInputSchema,
+]);
 export type PlacementInput = z.infer<typeof placementInputSchema>;
-export const placementSchema = pdfPlacementInputSchema.extend({
+const placedFile = {
   documentId: z.uuid(),
   documentName: z.string(),
   versionNumber: z.number().int(),
-});
+};
+export const placementSchema = z.discriminatedUnion('kind', [
+  pdfPlacementInputSchema.extend(placedFile),
+  modelPlacementInputSchema.extend(placedFile),
+]);
 export type Placement = z.infer<typeof placementSchema>;
 
 export const createIssueSchema = z.object({

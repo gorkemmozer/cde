@@ -2,9 +2,36 @@ import * as OBC from '@thatopen/components';
 import * as OBF from '@thatopen/components-front';
 import * as FRAGS from '@thatopen/fragments';
 import * as THREE from 'three';
+import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { robustBounds } from './fit.js';
 
-export type Tool = 'select' | 'length' | 'area' | 'angle' | 'clip';
+/** `place`: tıklanan yüzeye Issue yerleştirme (dilim 2.4b) */
+export type Tool = 'select' | 'length' | 'area' | 'angle' | 'clip' | 'place';
+
+export interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+export interface CameraView {
+  position: Vec3;
+  target: Vec3;
+}
+/** Modeldeki Issue pini: dünya koordinatındaki noktaya bağlı etiket */
+export interface Pin3d {
+  id: string;
+  point: Vec3;
+  label: string;
+  color: string;
+  dimmed?: boolean;
+  title?: string;
+}
+export interface Placement3d {
+  point: Vec3;
+  camera: CameraView;
+  /** Tıklanan IFC elemanının GlobalId'si */
+  guid: string | null;
+}
 
 export interface PropertyGroup {
   name: string;
@@ -40,6 +67,11 @@ export interface Viewer3d {
   clearClips(): void;
   /** Ekran pikselindeki elemanı seçer (aracın "select" olması gerekmez) */
   pickAt(clientX: number, clientY: number): Promise<Selection | null>;
+  /** Ekran pikselindeki yüzey noktası, o anki kamera ve eleman (yerleştirme) */
+  placeAt(clientX: number, clientY: number): Promise<Placement3d | null>;
+  setPins(pins: Pin3d[]): void;
+  getCamera(): CameraView;
+  setCamera(view: CameraView): Promise<void>;
   dispose(): void;
 }
 
@@ -48,6 +80,9 @@ export interface Viewer3dOptions {
   workerUrl: string;
   onSelect?: (selection: Selection | null) => void;
   onMeasure?: () => void;
+  /** `place` aracında tıklanan nokta */
+  onPlace?: (placement: Placement3d) => void;
+  onPinClick?: (id: string) => void;
 }
 
 const SELECTION_COLOR: FRAGS.MaterialDefinition = {
@@ -183,7 +218,67 @@ export function createViewer3d(container: HTMLElement, opts: Viewer3dOptions): V
     return toSelection(model.modelId, localId, (data ?? {}) as Record<string, unknown>);
   }
 
+  const v3 = (v: THREE.Vector3): Vec3 => ({ x: v.x, y: v.y, z: v.z });
+  function getCamera(): CameraView {
+    const position = new THREE.Vector3();
+    const target = new THREE.Vector3();
+    world.camera.controls.getPosition(position);
+    world.camera.controls.getTarget(target);
+    return { position: v3(position), target: v3(target) };
+  }
+
+  async function placeAt(clientX: number, clientY: number): Promise<Placement3d | null> {
+    const hit = (await caster.castRay({ position: toNdc(clientX, clientY) })) as
+      (THREE.Intersection & { localId?: number; fragments?: FRAGS.FragmentsModel }) | null;
+    if (!hit) return null;
+    let guid: string | null = null;
+    if (hit.fragments && hit.localId !== undefined) {
+      const [data] = await hit.fragments.getItemsData([hit.localId], { attributesDefault: true });
+      guid = str(valueOf((data as Record<string, unknown> | undefined)?._guid)) || null;
+    }
+    return { point: v3(hit.point), camera: getCamera(), guid };
+  }
+
+  // Pinler: dünya noktasına bağlı CSS2D etiketleri (ölçü etiketleriyle aynı 2B katman)
+  let pinObjects: CSS2DObject[] = [];
+  function setPins(pins: Pin3d[]) {
+    for (const o of pinObjects) {
+      o.element.remove();
+      o.removeFromParent();
+    }
+    pinObjects = pins.map((p) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.textContent = p.label;
+      el.title = p.title ?? p.label;
+      el.setAttribute('aria-label', p.title ?? p.label);
+      el.dataset.pin = p.id;
+      // 2B katman tıklamayı geçirmez (pointer-events:none); pin kendi üzerinde açar.
+      // İğne: alt-orta nokta yüzeydeki noktayı gösterir
+      el.style.cssText =
+        `pointer-events:auto;min-width:24px;height:24px;` +
+        `padding:0 6px;border-radius:12px 12px 12px 0;border:2px solid #fff;background:${p.color};` +
+        `color:#fff;font:600 11px sans-serif;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.4);` +
+        `opacity:${p.dimmed ? 0.45 : 1}`;
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        opts.onPinClick?.(p.id);
+      });
+      const obj = new CSS2DObject(el);
+      // CSS2DRenderer `transform`'u her karede kendisi yazar; bağlantı noktası `center` ile:
+      // (0.5, 1) = alt-orta yüzeydeki noktada
+      obj.center.set(0.5, 1);
+      obj.position.set(p.point.x, p.point.y, p.point.z);
+      world.scene.three.add(obj);
+      return obj;
+    });
+  }
+
   const onClick = (e: MouseEvent) => {
+    if (tool === 'place') {
+      void placeAt(e.clientX, e.clientY).then((p) => p && opts.onPlace?.(p));
+      return;
+    }
     if (tool !== 'select') return;
     void pickAt(e.clientX, e.clientY).then((s) => opts.onSelect?.(s));
   };
@@ -255,7 +350,16 @@ export function createViewer3d(container: HTMLElement, opts: Viewer3dOptions): V
       clipper.deleteAll();
     },
     pickAt,
+    placeAt,
+    setPins,
+    getCamera,
+    async setCamera(view) {
+      const { position: p, target: t } = view;
+      await world.camera.controls.setLookAt(p.x, p.y, p.z, t.x, t.y, t.z, true);
+      await fragments.core.update(true);
+    },
     dispose() {
+      setPins([]);
       container.removeEventListener('click', onClick);
       container.removeEventListener('dblclick', onDblClick);
       components.dispose();

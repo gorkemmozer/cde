@@ -80,6 +80,7 @@ const placementRow = (p: Awaited<ReturnType<typeof resolvePlacement>>) => ({
   page: p.page,
   x: p.x,
   y: p.y,
+  ...(p.data && { data: p.data }),
 });
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
 
@@ -551,7 +552,8 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
           ? await resolvePlacement(db, actor, v.row.projectId, b.placement)
           : b.placement;
         const oldPlacement = v.row.placement
-          ? `${v.row.placement.document.name} v${v.row.placement.version.number} s.${v.row.placement.page ?? 1}`
+          ? `${v.row.placement.document.name} v${v.row.placement.version.number}` +
+            (v.row.placement.kind === 'model' ? ' (model)' : ` s.${v.row.placement.page ?? 1}`)
           : null;
 
         const { emailIds } = await db.$transaction(async (tx) => {
@@ -641,7 +643,8 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
                 : old.versionId !== placement.versionId ||
                   old.page !== placement.page ||
                   old.x !== placement.x ||
-                  old.y !== placement.y;
+                  old.y !== placement.y ||
+                  JSON.stringify(old.data ?? null) !== JSON.stringify(placement.data ?? null);
             if (moved)
               changes.push({
                 field: 'placement',

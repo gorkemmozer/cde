@@ -5,6 +5,10 @@ import {
   canRecord,
   canViewRecord,
   DEFAULT_ISSUE_TYPES,
+  derivativeKindsFor,
+  modelPlacementInputSchema,
+  type Placement,
+  type PlacementInput,
   isBrowserViewable,
   searchKey,
   type Issue,
@@ -118,8 +122,7 @@ export async function toIssues(db: Db, rows: IssueRow[], access: IssueAccess): P
     const assignee = r.participants.find((p) => p.kind === 'assignee');
     const status = r.status as IssueStatus;
     const p = r.placement;
-    const placementVisible =
-      !!p && !p.document.deletedAt && canSeeFolder(p.document.folderId) && p.kind === 'pdf';
+    const placementVisible = !!p && !p.document.deletedAt && canSeeFolder(p.document.folderId);
     return {
       id: r.id,
       projectId: r.projectId,
@@ -138,19 +141,7 @@ export async function toIssues(db: Db, rows: IssueRow[], access: IssueAccess): P
       createdAt: r.createdAt.toISOString(),
       updatedAt: r.updatedAt.toISOString(),
       publishedAt: r.publishedAt?.toISOString() ?? null,
-      placement:
-        p && placementVisible
-          ? {
-              kind: 'pdf' as const,
-              versionId: p.versionId,
-              page: p.page ?? 1,
-              x: p.x ?? 0,
-              y: p.y ?? 0,
-              documentId: p.documentId,
-              documentName: p.document.name,
-              versionNumber: p.version.number,
-            }
-          : null,
+      placement: p && placementVisible ? toPlacement(p) : null,
       placementHidden: !!p && !placementVisible,
       can: {
         edit: canRecord(access.level, state, access.subject, 'edit'),
@@ -163,6 +154,20 @@ export async function toIssues(db: Db, rows: IssueRow[], access: IssueAccess): P
   });
 }
 
+type PlacementRow = NonNullable<IssueRow['placement']>;
+const modelDataSchema = modelPlacementInputSchema.pick({ point: true, camera: true, guid: true });
+
+function toPlacement(p: PlacementRow): Placement {
+  const file = {
+    versionId: p.versionId,
+    documentId: p.documentId,
+    documentName: p.document.name,
+    versionNumber: p.version.number,
+  };
+  if (p.kind === 'model') return { kind: 'model', ...file, ...modelDataSchema.parse(p.data) };
+  return { kind: 'pdf', ...file, page: p.page ?? 1, x: p.x ?? 0, y: p.y ?? 0 };
+}
+
 /**
  * Yerleşim girdisini doğrular: sürüm bu projede, silinmemiş, tarayıcıda görüntülenebilir (PDF) ve
  * kişi dosyayı görebiliyor. Dosyayı göremeyene 404 (varlığı sızmaz).
@@ -171,7 +176,7 @@ export async function resolvePlacement(
   db: PrismaClient,
   actor: Actor,
   projectId: string,
-  input: { kind: 'pdf'; versionId: string; page: number; x: number; y: number },
+  input: PlacementInput,
 ) {
   const version = await db.version.findUnique({
     where: { id: input.versionId },
@@ -184,15 +189,34 @@ export async function resolvePlacement(
   if (!version || version.document.deletedAt || version.document.projectId !== projectId)
     throw notFound('Dosya');
   await requireDocumentAccess(db, actor, version.document.folderId);
+  const file = { documentId: version.document.id, versionId: version.id, kind: input.kind };
+  const label = `${version.document.name} v${version.number}`;
+  if (input.kind === 'model') {
+    // 3B yerleşim yalnızca 3B görüntülenen (Fragments türevi olan) dosyada
+    if (!derivativeKindsFor(version.document.name).includes('fragments'))
+      throw new HttpError(
+        400,
+        'not_placeable',
+        'Bu dosya 3B görüntülenemez; Issue yerleştirilemez',
+      );
+    const { point, camera, guid } = input;
+    return {
+      ...file,
+      page: null,
+      x: null,
+      y: null,
+      data: { point, camera, guid } as Prisma.InputJsonObject,
+      summary: `${label} (model${guid ? ` ${guid}` : ''})`,
+    };
+  }
   if (!isBrowserViewable(version.document.name))
     throw new HttpError(400, 'not_placeable', 'Issue yalnızca PDF paftaya yerleştirilebilir');
   return {
-    documentId: version.document.id,
-    versionId: version.id,
-    kind: input.kind,
+    ...file,
     page: input.page,
     x: input.x,
     y: input.y,
-    summary: `${version.document.name} v${version.number} s.${input.page}`,
+    data: undefined,
+    summary: `${label} s.${input.page}`,
   };
 }
