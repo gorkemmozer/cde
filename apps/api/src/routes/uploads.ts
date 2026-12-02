@@ -3,6 +3,7 @@ import {
   completeUploadSchema,
   contentTypeFor,
   derivativeKindsFor,
+  attachmentSchema,
   documentSchema,
   partCountFor,
   partSizeFor,
@@ -23,6 +24,7 @@ import { Prisma, type PrismaClient } from '@cde/db';
 import { conflict, HttpError, notFound } from '../http/errors.js';
 import type { JobQueue } from '../infra/jobs.js';
 import type { FileStorage } from '../infra/storage.js';
+import { createAttachmentFromUpload, requireAttachmentTarget } from './issues.js';
 import type { UserStore } from './me.js';
 
 const uploadParams = z.object({ uploadId: z.uuid() });
@@ -38,11 +40,34 @@ export interface UploadDeps {
 async function pendingUpload(db: PrismaClient, actor: Actor, uploadId: string) {
   const upload = await db.upload.findUnique({
     where: { id: uploadId },
-    include: { folder: { select: { projectId: true } } },
+    include: {
+      folder: { select: { projectId: true } },
+      record: { select: { projectId: true } },
+    },
   });
   if (!upload || upload.createdById !== actor.id) throw notFound('Yükleme');
   if (upload.status !== 'pending') throw conflict('Yükleme zaten tamamlandı veya iptal edildi');
-  return upload;
+  const projectId = upload.folder?.projectId ?? upload.record?.projectId;
+  if (!projectId) throw notFound('Yükleme');
+  return { ...upload, projectId };
+}
+
+/**
+ * Yükleme hedefine (klasör → dosya sürümü, kayıt → Issue eki) yazma yetkisi hâlâ var mı.
+ * Yetkisi geri alınan (veya projeden çıkarılan) kişi devam edemez.
+ */
+async function authorizeTarget(
+  db: PrismaClient,
+  actor: Actor,
+  upload: { folderId: string | null; recordId: string | null },
+) {
+  if (upload.recordId) {
+    await requireAttachmentTarget(db, actor, upload.recordId);
+    return { level: null };
+  }
+  if (!upload.folderId) throw notFound('Yükleme');
+  const { level } = await requireFolderAccess(db, actor, upload.folderId, 'document.upload');
+  return { level };
 }
 
 export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
@@ -125,7 +150,7 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
         const actor = await getActor(request, users);
         const upload = await pendingUpload(db, actor, request.params.uploadId);
         // Yetkisi geri alınan (veya projeden çıkarılan) kişi S3'e yazmaya devam edemez
-        await requireFolderAccess(db, actor, upload.folderId, 'document.upload');
+        await authorizeTarget(db, actor, upload);
         const max = partCountFor(Number(upload.sizeBytes));
         const bad = request.body.partNumbers.find((n) => n > max);
         if (bad)
@@ -146,14 +171,15 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
         schema: {
           params: uploadParams,
           body: completeUploadSchema,
-          response: { 201: documentSchema },
+          // Klasöre yükleme dosya, kayda yükleme ek döndürür
+          response: { 201: z.union([documentSchema, attachmentSchema]) },
         },
       },
       async (request, reply) => {
         const actor = await getActor(request, users);
         const upload = await pendingUpload(db, actor, request.params.uploadId);
         // Yükleme sürerken yetki geri alınmış olabilir
-        const { level } = await requireFolderAccess(db, actor, upload.folderId, 'document.upload');
+        const { level } = await authorizeTarget(db, actor, upload);
 
         await storage.completeMultipart(upload.storageKey, upload.s3UploadId, request.body.parts);
         const actual = await storage.size(upload.storageKey);
@@ -165,7 +191,7 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
               data: { status: 'aborted', finishedAt: new Date() },
             });
             await audit(tx, {
-              projectId: upload.folder.projectId,
+              projectId: upload.projectId,
               actorId: actor.id,
               action: 'upload.reject',
               entityType: 'upload',
@@ -180,6 +206,14 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
           );
         }
 
+        const { recordId, folderId } = upload;
+        if (recordId) {
+          const attachment = await db.$transaction((tx) =>
+            createAttachmentFromUpload(tx, { ...upload, recordId }, upload.projectId, actor),
+          );
+          return reply.code(201).send(attachment);
+        }
+        if (!folderId || !level) throw notFound('Yükleme');
         const kinds = derivativeKindsFor(upload.fileName);
         // Sürüm numarası tamamlanırken verilir; eşzamanlı tamamlanmada benzersizlik ihlali → tekrar dene
         let created: { documentId: string; versionId: string } | undefined;
@@ -187,7 +221,7 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
           try {
             created = await db.$transaction(async (tx) => {
               const existing = await tx.document.findUnique({
-                where: { folderId_name: { folderId: upload.folderId, name: upload.fileName } },
+                where: { folderId_name: { folderId, name: upload.fileName } },
                 select: { id: true },
               });
               // Satır kilidi: kilit/silinme denetimi ile yeni sürüm arasında araya girilemez
@@ -206,8 +240,8 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
                 found ??
                 (await tx.document.create({
                   data: {
-                    projectId: upload.folder.projectId,
-                    folderId: upload.folderId,
+                    projectId: upload.projectId,
+                    folderId,
                     name: upload.fileName,
                     nameSearch: searchKey(upload.fileName),
                     createdById: actor.id,
@@ -233,7 +267,7 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
                 data: { status: 'completed', finishedAt: new Date(), versionId: version.id },
               });
               await audit(tx, {
-                projectId: upload.folder.projectId,
+                projectId: upload.projectId,
                 actorId: actor.id,
                 action: 'version.create',
                 entityType: 'version',
@@ -290,7 +324,7 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
           data: { status: 'aborted', finishedAt: new Date() },
         });
         await audit(tx, {
-          projectId: upload.folder.projectId,
+          projectId: upload.projectId,
           actorId: actor.id,
           action: 'upload.abort',
           entityType: 'upload',

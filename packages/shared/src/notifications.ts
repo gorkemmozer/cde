@@ -27,6 +27,7 @@ export const setNotificationPrefSchema = z.object({ tool: toolSchema, email: z.b
 
 /** Bildirim türlerinin Türkçe metni (e-posta konusu ve zil listesi) */
 export const NOTIFICATION_TEXT: Record<string, string> = {
+  'record.created': 'oluşturuldu',
   'record.assigned': 'size atandı',
   'record.updated': 'güncellendi',
   'record.comment': 'yeni yorum',

@@ -1,0 +1,119 @@
+// Issues (dilim 2.3): erişim, eşleme ve varsayılan tipler. Ortak kayıt altyapısı: ADR 0013.
+import {
+  canChangeIssueStatus,
+  canRecord,
+  canViewRecord,
+  DEFAULT_ISSUE_TYPES,
+  searchKey,
+  type Issue,
+  type IssueLevel,
+  type IssueStatus,
+  type PrincipalType,
+  type Subject,
+} from '@cde/shared';
+import type { Prisma, PrismaClient } from '@cde/db';
+import { requireProjectAccess, type Actor } from '../access/access.js';
+import { displayName, principalNames } from '../access/principals.js';
+import { loadToolLevel } from '../access/tools.js';
+import { notFound } from '../http/errors.js';
+import { recordState } from '../records/service.js';
+
+type Db = PrismaClient | Prisma.TransactionClient;
+
+/** Projede kategori yoksa Türkçe varsayılanları kurar (eşzamanlı çağrıda tekrar oluşmaz) */
+export async function ensureIssueTypes(db: Db, projectId: string) {
+  if (await db.issueCategory.count({ where: { projectId } })) return;
+  for (const { category, types } of DEFAULT_ISSUE_TYPES) {
+    await db.issueCategory.createMany({
+      data: [{ projectId, name: category, nameSearch: searchKey(category) }],
+      skipDuplicates: true,
+    });
+    const c = await db.issueCategory.findUniqueOrThrow({
+      where: { projectId_nameSearch: { projectId, nameSearch: searchKey(category) } },
+    });
+    await db.issueType.createMany({
+      data: types.map((name) => ({ categoryId: c.id, name, nameSearch: searchKey(name) })),
+      skipDuplicates: true,
+    });
+  }
+}
+
+export const issueInclude = {
+  participants: true,
+  createdBy: { select: { id: true, name: true, username: true } },
+  issue: { include: { type: { include: { category: { select: { name: true } } } } } },
+} as const satisfies Prisma.RecordInclude;
+export type IssueRow = Prisma.RecordGetPayload<{ include: typeof issueInclude }>;
+
+export interface IssueAccess {
+  subject: Subject;
+  level: IssueLevel;
+}
+
+/** Projedeki Issues seviyem (üye olmayana 404) */
+export async function issueAccess(db: Db, actor: Actor, projectId: string): Promise<IssueAccess> {
+  const subject = await requireProjectAccess(db as PrismaClient, actor, projectId, 'project.read');
+  return { subject, level: await loadToolLevel(db, projectId, 'issues', subject) };
+}
+
+/** Görebildiği Issue (göremediği, silinmiş, başka araca ait veya yok: 404) */
+export async function loadVisibleIssue(db: Db, actor: Actor, recordId: string) {
+  const row = await db.record.findUnique({ where: { id: recordId }, include: issueInclude });
+  if (!row || row.tool !== 'issues' || !row.issue) throw notFound('Issue');
+  const access = await issueAccess(db, actor, row.projectId).catch(() => {
+    throw notFound('Issue');
+  });
+  const state = recordState(row);
+  if (!canViewRecord(access.level, state, access.subject)) throw notFound('Issue');
+  return { row, state, ...access };
+}
+
+const dateOut = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+
+/** Kayıtları API biçimine çevirir; katılımcı adları tek sorguda çözülür */
+export async function toIssues(db: Db, rows: IssueRow[], access: IssueAccess): Promise<Issue[]> {
+  if (rows.length === 0) return [];
+  const nameOf = await principalNames(
+    db,
+    rows[0]?.projectId ?? '',
+    rows.flatMap((r) => r.participants),
+  );
+  return rows.map((r) => {
+    const issue = r.issue;
+    if (!issue) throw new Error(`Issue alanları yok: ${r.id}`);
+    const state = recordState(r);
+    const ref = (p: { principalType: PrincipalType; principalId: string }) => ({
+      principalType: p.principalType as 'member' | 'role' | 'company',
+      principalId: p.principalId,
+      name: nameOf(p.principalType, p.principalId) ?? '—',
+    });
+    const assignee = r.participants.find((p) => p.kind === 'assignee');
+    const status = r.status as IssueStatus;
+    return {
+      id: r.id,
+      projectId: r.projectId,
+      number: r.number,
+      title: r.title,
+      description: issue.description,
+      status,
+      priority: (issue.priority as Issue['priority']) ?? null,
+      type: { id: issue.type.id, name: issue.type.name, category: issue.type.category.name },
+      assignee: assignee ? ref(assignee) : null,
+      watchers: r.participants.filter((p) => p.kind === 'watcher').map(ref),
+      startDate: dateOut(issue.startDate),
+      dueDate: dateOut(issue.dueDate),
+      locationDetail: issue.locationDetail,
+      createdBy: { id: r.createdBy.id, name: displayName(r.createdBy) },
+      createdAt: r.createdAt.toISOString(),
+      updatedAt: r.updatedAt.toISOString(),
+      publishedAt: r.publishedAt?.toISOString() ?? null,
+      can: {
+        edit: canRecord(access.level, state, access.subject, 'edit'),
+        comment: canRecord(access.level, state, access.subject, 'comment'),
+        publish:
+          !state.published &&
+          canChangeIssueStatus(access.level, state, access.subject, 'draft', 'open'),
+      },
+    };
+  });
+}

@@ -1,0 +1,835 @@
+import {
+  canAssignTo,
+  canChangeIssueStatus,
+  canRecord,
+  canViewRecord,
+  contentTypeFor,
+  createCommentSchema,
+  createIssueSchema,
+  downloadUrlSchema,
+  issueCategorySchema,
+  issueDetailSchema,
+  issueListQuerySchema,
+  issueListSchema,
+  issueSchema,
+  issueTypeNameSchema,
+  MAX_ATTACHMENT_BYTES,
+  partCountFor,
+  partSizeFor,
+  searchKey,
+  sortByName,
+  startUploadSchema,
+  toolAtLeast,
+  updateIssueSchema,
+  updateIssueTypeSchema,
+  uploadSessionSchema,
+  type Attachment,
+  type IssueStatus,
+  type PrincipalRef,
+  type Subject,
+} from '@cde/shared';
+import { randomUUID } from 'node:crypto';
+import type { FastifyInstance } from 'fastify';
+import type { ZodTypeProvider } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import type { Prisma, PrismaClient } from '@cde/db';
+import { getActor, type Actor } from '../access/access.js';
+import { audit } from '../access/audit.js';
+import { assertPrincipal, displayName } from '../access/principals.js';
+import { forbidden, HttpError, notFound } from '../http/errors.js';
+import type { JobQueue } from '../infra/jobs.js';
+import { PRESIGN_TTL_SECONDS, type FileStorage } from '../infra/storage.js';
+import {
+  ensureIssueTypes,
+  issueAccess,
+  issueInclude,
+  loadVisibleIssue,
+  toIssues,
+  type IssueAccess,
+} from '../issues/service.js';
+import {
+  createRecord,
+  notifyRecord,
+  queueEmails,
+  recordState,
+  withRecordRetry,
+} from '../records/service.js';
+import type { UserStore } from './me.js';
+
+type Tx = Prisma.TransactionClient;
+
+export interface IssueDeps {
+  db: PrismaClient;
+  users: UserStore;
+  storage: FileStorage;
+  jobs: JobQueue;
+}
+
+const projectParams = z.object({ projectId: z.uuid() });
+const idParams = z.object({ id: z.uuid() });
+const badRequest = (code: string, message: string) => new HttpError(400, code, message);
+const dateIn = (d: string | null | undefined) => (d ? new Date(`${d}T00:00:00Z`) : null);
+const key = (p: PrincipalRef) => `${p.principalType}:${p.principalId}`;
+const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
+
+/** Hedef var mı ve bu seviye ona atayabilir/izleyici ekleyebilir mi (Forma: kendi şirketi kuralı) */
+async function assertAssignable(
+  tx: Tx,
+  projectId: string,
+  access: IssueAccess,
+  target: PrincipalRef,
+) {
+  await assertPrincipal(tx, projectId, target.principalType, target.principalId);
+  const companyId =
+    target.principalType === 'member'
+      ? ((
+          await tx.projectMember.findUnique({
+            where: { projectId_userId: { projectId, userId: target.principalId } },
+            select: { companyId: true },
+          })
+        )?.companyId ?? null)
+      : null;
+  if (!canAssignTo(access.level, access.subject, { ...target, companyId })) {
+    throw new HttpError(403, 'forbidden', 'Bu kişiye/role/şirkete atama yetkiniz yok');
+  }
+}
+
+/** İzleyici listesi; kişi atanan otomatik izleyici olur (Forma) */
+function participantRows(assignee: PrincipalRef | null, watchers: PrincipalRef[]) {
+  const all = new Map<string, PrincipalRef>(watchers.map((w) => [key(w), w]));
+  if (assignee?.principalType === 'member') all.set(key(assignee), assignee);
+  return [
+    ...(assignee ? [{ kind: 'assignee' as const, ...assignee }] : []),
+    ...[...all.values()].map((w) => ({ kind: 'watcher' as const, ...w })),
+  ];
+}
+
+async function issueById(db: PrismaClient | Tx, id: string, access: IssueAccess) {
+  const row = await db.record.findUniqueOrThrow({ where: { id }, include: issueInclude });
+  const [issue] = await toIssues(db, [row], access);
+  if (!issue) throw new Error('Issue eşlenemedi');
+  return issue;
+}
+
+function toAttachment(a: {
+  id: string;
+  name: string;
+  sizeBytes: bigint;
+  contentType: string;
+  createdAt: Date;
+  createdBy: { id: string; name: string | null; username: string };
+}): Attachment {
+  return {
+    id: a.id,
+    name: a.name,
+    sizeBytes: Number(a.sizeBytes),
+    contentType: a.contentType,
+    createdAt: a.createdAt.toISOString(),
+    createdBy: { id: a.createdBy.id, name: displayName(a.createdBy) },
+  };
+}
+
+/** Yükleme tamamlanınca (uploads.ts) Issue eki oluşturur; erişim yeniden denetlenir */
+export async function requireAttachmentTarget(db: PrismaClient, actor: Actor, recordId: string) {
+  const v = await loadVisibleIssue(db, actor, recordId);
+  if (!canRecord(v.level, v.state, v.subject, 'edit')) throw forbidden();
+  return v.row;
+}
+
+export async function createAttachmentFromUpload(
+  tx: Tx,
+  upload: {
+    id: string;
+    recordId: string;
+    storageKey: string;
+    fileName: string;
+    sizeBytes: bigint;
+    contentType: string;
+  },
+  projectId: string,
+  actor: Actor,
+): Promise<Attachment> {
+  const a = await tx.recordAttachment.create({
+    data: {
+      recordId: upload.recordId,
+      storageKey: upload.storageKey,
+      name: upload.fileName,
+      sizeBytes: upload.sizeBytes,
+      contentType: upload.contentType,
+      createdById: actor.id,
+    },
+    include: { createdBy: { select: { id: true, name: true, username: true } } },
+  });
+  await tx.upload.update({
+    where: { id: upload.id },
+    data: { status: 'completed', finishedAt: new Date(), attachmentId: a.id },
+  });
+  await tx.recordActivity.create({
+    data: {
+      recordId: upload.recordId,
+      actorId: actor.id,
+      kind: 'attachment',
+      data: { name: a.name },
+    },
+  });
+  await audit(tx, {
+    projectId,
+    actorId: actor.id,
+    action: 'attachment.create',
+    entityType: 'attachment',
+    entityId: a.id,
+    data: { recordId: upload.recordId, name: a.name, sizeBytes: Number(a.sizeBytes) },
+  });
+  return toAttachment(a);
+}
+
+export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
+  return async (app: FastifyInstance) => {
+    const r = app.withTypeProvider<ZodTypeProvider>();
+
+    // --- Kategori ve tipler ---
+
+    const loadTypes = async (projectId: string) => {
+      const cats = await db.issueCategory.findMany({
+        where: { projectId },
+        include: { types: true },
+      });
+      return sortByName(cats).map((c) => ({
+        id: c.id,
+        name: c.name,
+        active: c.active,
+        types: sortByName(c.types).map((t) => ({
+          id: t.id,
+          categoryId: c.id,
+          name: t.name,
+          active: t.active,
+        })),
+      }));
+    };
+
+    r.get(
+      '/projects/:projectId/issue-types',
+      { schema: { params: projectParams, response: { 200: z.array(issueCategorySchema) } } },
+      async (request) => {
+        const actor = await getActor(request, users);
+        const { projectId } = request.params;
+        await issueAccess(db, actor, projectId);
+        await ensureIssueTypes(db, projectId);
+        return loadTypes(projectId);
+      },
+    );
+
+    /** Ayarlar (kategori/tip) yalnızca araç yöneticisi */
+    const requireIssueAdmin = async (actor: Actor, projectId: string) => {
+      const access = await issueAccess(db, actor, projectId);
+      if (access.level !== 'admin') throw forbidden();
+    };
+
+    r.post(
+      '/projects/:projectId/issue-categories',
+      {
+        schema: {
+          params: projectParams,
+          body: z.object({ name: issueTypeNameSchema }),
+          response: { 201: z.array(issueCategorySchema) },
+        },
+      },
+      async (request, reply) => {
+        const actor = await getActor(request, users);
+        const { projectId } = request.params;
+        await requireIssueAdmin(actor, projectId);
+        const { name } = request.body;
+        await ensureIssueTypes(db, projectId);
+        await db.$transaction(async (tx) => {
+          const c = await tx.issueCategory
+            .create({ data: { projectId, name, nameSearch: searchKey(name) } })
+            .catch(() => {
+              throw new HttpError(409, 'conflict', `"${name}" adlı bir kategori zaten var`);
+            });
+          await audit(tx, {
+            projectId,
+            actorId: actor.id,
+            action: 'issue.category.create',
+            entityType: 'issue_category',
+            entityId: c.id,
+            data: { name },
+          });
+        });
+        return reply.code(201).send(await loadTypes(projectId));
+      },
+    );
+
+    r.post(
+      '/issue-categories/:id/types',
+      {
+        schema: {
+          params: idParams,
+          body: z.object({ name: issueTypeNameSchema }),
+          response: { 201: z.array(issueCategorySchema) },
+        },
+      },
+      async (request, reply) => {
+        const actor = await getActor(request, users);
+        const cat = await db.issueCategory.findUnique({ where: { id: request.params.id } });
+        if (!cat) throw notFound('Kategori');
+        await requireIssueAdmin(actor, cat.projectId);
+        const { name } = request.body;
+        await db.$transaction(async (tx) => {
+          const t = await tx.issueType
+            .create({ data: { categoryId: cat.id, name, nameSearch: searchKey(name) } })
+            .catch(() => {
+              throw new HttpError(409, 'conflict', `"${name}" adlı bir tip zaten var`);
+            });
+          await audit(tx, {
+            projectId: cat.projectId,
+            actorId: actor.id,
+            action: 'issue.type.create',
+            entityType: 'issue_type',
+            entityId: t.id,
+            data: { name, categoryId: cat.id },
+          });
+        });
+        return reply.code(201).send(await loadTypes(cat.projectId));
+      },
+    );
+
+    for (const kind of ['category', 'type'] as const) {
+      r.patch(
+        kind === 'category' ? '/issue-categories/:id' : '/issue-types/:id',
+        {
+          schema: {
+            params: idParams,
+            body: updateIssueTypeSchema,
+            response: { 200: z.array(issueCategorySchema) },
+          },
+        },
+        async (request) => {
+          const actor = await getActor(request, users);
+          const { id } = request.params;
+          const projectId =
+            kind === 'category'
+              ? (await db.issueCategory.findUnique({ where: { id } }))?.projectId
+              : (
+                  await db.issueType.findUnique({
+                    where: { id },
+                    include: { category: { select: { projectId: true } } },
+                  })
+                )?.category.projectId;
+          if (!projectId) throw notFound(kind === 'category' ? 'Kategori' : 'Tip');
+          await requireIssueAdmin(actor, projectId);
+          const { name, active } = request.body;
+          const data = {
+            ...(name !== undefined && { name, nameSearch: searchKey(name) }),
+            ...(active !== undefined && { active }),
+          };
+          await db.$transaction(async (tx) => {
+            const update =
+              kind === 'category'
+                ? tx.issueCategory.update({ where: { id }, data })
+                : tx.issueType.update({ where: { id }, data });
+            await update.catch(() => {
+              throw new HttpError(409, 'conflict', `"${name}" adı zaten kullanılıyor`);
+            });
+            await audit(tx, {
+              projectId,
+              actorId: actor.id,
+              action: `issue.${kind}.update`,
+              entityType: `issue_${kind}`,
+              entityId: id,
+              data: request.body,
+            });
+          });
+          return loadTypes(projectId);
+        },
+      );
+    }
+
+    // --- Issue'lar ---
+
+    r.post(
+      '/projects/:projectId/issues',
+      {
+        schema: { params: projectParams, body: createIssueSchema, response: { 201: issueSchema } },
+      },
+      async (request, reply) => {
+        const actor = await getActor(request, users);
+        const { projectId } = request.params;
+        const access = await issueAccess(db, actor, projectId);
+        if (!toolAtLeast('issues', access.level, 'company')) throw forbidden();
+        const b = request.body;
+        await ensureIssueTypes(db, projectId);
+        const type = await db.issueType.findUnique({
+          where: { id: b.typeId },
+          include: { category: true },
+        });
+        if (!type || type.category.projectId !== projectId)
+          throw badRequest('invalid_type', 'Issue tipi bulunamadı');
+        if (!type.active || !type.category.active)
+          throw badRequest('inactive_type', 'Bu tip pasif; yeni Issue açılamaz');
+
+        const { id, emailIds } = await withRecordRetry(() =>
+          db.$transaction(async (tx) => {
+            for (const p of [...(b.assignee ? [b.assignee] : []), ...b.watchers])
+              await assertAssignable(tx, projectId, access, p);
+            const record = await createRecord(tx, {
+              projectId,
+              tool: 'issues',
+              title: b.title,
+              status: b.draft ? 'draft' : b.status,
+              createdById: actor.id,
+              published: !b.draft,
+              participants: participantRows(b.assignee, b.watchers),
+            });
+            await tx.issue.create({
+              data: {
+                recordId: record.id,
+                typeId: type.id,
+                description: b.description || null,
+                priority: b.priority,
+                startDate: dateIn(b.startDate),
+                dueDate: dateIn(b.dueDate),
+                locationDetail: b.locationDetail || null,
+              },
+            });
+            await audit(tx, {
+              projectId,
+              actorId: actor.id,
+              action: 'issue.create',
+              entityType: 'record',
+              entityId: record.id,
+              data: { number: record.number, title: b.title, draft: b.draft },
+            });
+            const emailIds = await notifyRecord(tx, {
+              recordId: record.id,
+              kind: b.assignee ? 'record.assigned' : 'record.created',
+              actorId: actor.id,
+            });
+            return { id: record.id, emailIds };
+          }),
+        );
+        await queueEmails(jobs, request.log, emailIds);
+        return reply.code(201).send(await issueById(db, id, access));
+      },
+    );
+
+    r.get(
+      '/projects/:projectId/issues',
+      {
+        schema: {
+          params: projectParams,
+          querystring: issueListQuerySchema,
+          response: { 200: issueListSchema },
+        },
+      },
+      async (request) => {
+        const actor = await getActor(request, users);
+        const { projectId } = request.params;
+        const access = await issueAccess(db, actor, projectId);
+        const q = request.query;
+        const rows = await db.record.findMany({
+          where: {
+            projectId,
+            tool: 'issues',
+            deletedAt: null,
+            ...(q.status.length && { status: { in: q.status } }),
+            ...(q.typeId && { issue: { typeId: q.typeId } }),
+          },
+          include: issueInclude,
+          orderBy: { number: 'desc' },
+          take: 2000,
+        });
+        const today = new Date().toISOString().slice(0, 10);
+        const needle = q.q ? searchKey(q.q) : '';
+        const s = access.subject;
+        const visible = rows.filter((row) => {
+          const state = recordState(row);
+          if (!canViewRecord(access.level, state, s)) return false;
+          if (needle && !searchKey(row.title).includes(needle) && String(row.number) !== q.q)
+            return false;
+          if (q.assignedToMe === 'true' && !isAssignedTo(row, s)) return false;
+          if (q.overdue === 'true') {
+            const due = row.issue?.dueDate?.toISOString().slice(0, 10);
+            if (!due || due >= today || row.status === 'closed') return false;
+          }
+          return true;
+        });
+        return { items: await toIssues(db, visible, access), myLevel: access.level };
+      },
+    );
+
+    r.get(
+      '/issues/:id',
+      { schema: { params: idParams, response: { 200: issueDetailSchema } } },
+      async (request) => {
+        const actor = await getActor(request, users);
+        const v = await loadVisibleIssue(db, actor, request.params.id);
+        const [issue] = await toIssues(db, [v.row], v);
+        if (!issue) throw notFound('Issue');
+        const user = { select: { id: true, name: true, username: true } } as const;
+        const [attachments, activity, comments] = await Promise.all([
+          db.recordAttachment.findMany({
+            where: { recordId: v.row.id, deletedAt: null },
+            include: { createdBy: user },
+            orderBy: { createdAt: 'asc' },
+          }),
+          db.recordActivity.findMany({
+            where: { recordId: v.row.id },
+            include: { actor: user },
+            orderBy: { createdAt: 'asc' },
+          }),
+          db.recordComment.findMany({
+            where: { recordId: v.row.id, deletedAt: null },
+            include: { author: user },
+            orderBy: { createdAt: 'asc' },
+          }),
+        ]);
+        const feed = [
+          ...activity.map((a) => ({
+            id: `a${a.id}`,
+            kind: a.kind,
+            actor: { id: a.actor.id, name: displayName(a.actor) },
+            createdAt: a.createdAt.toISOString(),
+            data: (a.data ?? {}) as Record<string, unknown>,
+          })),
+          ...comments.map((c) => ({
+            id: `c${c.id}`,
+            kind: 'comment',
+            actor: { id: c.author.id, name: displayName(c.author) },
+            createdAt: c.createdAt.toISOString(),
+            data: { body: c.body },
+          })),
+        ].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+        return { issue, attachments: attachments.map(toAttachment), activity: feed };
+      },
+    );
+
+    r.patch(
+      '/issues/:id',
+      { schema: { params: idParams, body: updateIssueSchema, response: { 200: issueSchema } } },
+      async (request) => {
+        const actor = await getActor(request, users);
+        const v = await loadVisibleIssue(db, actor, request.params.id);
+        const b = request.body;
+        const issue = v.row.issue;
+        if (!issue) throw notFound('Issue');
+        const from = v.row.status as IssueStatus;
+        const statusChange = b.status !== undefined && b.status !== from;
+        const otherFields = Object.keys(b).some((k) => k !== 'status');
+        if (
+          statusChange &&
+          !canChangeIssueStatus(v.level, v.state, v.subject, from, b.status as IssueStatus)
+        )
+          throw new HttpError(403, 'forbidden', 'Bu durum değişikliği için yetkiniz yok');
+        if (otherFields && !canRecord(v.level, v.state, v.subject, 'edit')) throw forbidden();
+
+        const currentAssignee = v.row.participants.find((p) => p.kind === 'assignee');
+        const assigneeChanged =
+          b.assignee !== undefined &&
+          (b.assignee ? key(b.assignee) : '') !==
+            (currentAssignee ? key(currentAssignee as PrincipalRef) : '');
+
+        const { emailIds } = await db.$transaction(async (tx) => {
+          const changes: { field: string; from: unknown; to: unknown }[] = [];
+          const note = (field: string, a: unknown, c: unknown) => {
+            if (JSON.stringify(a ?? null) !== JSON.stringify(c ?? null))
+              changes.push({ field, from: a ?? null, to: c ?? null });
+          };
+          if (b.typeId !== undefined && b.typeId !== issue.typeId) {
+            const type = await tx.issueType.findUnique({
+              where: { id: b.typeId },
+              include: { category: true },
+            });
+            if (!type || type.category.projectId !== v.row.projectId)
+              throw badRequest('invalid_type', 'Issue tipi bulunamadı');
+            if (!type.active || !type.category.active)
+              throw badRequest('inactive_type', 'Bu tip pasif');
+            note('type', issue.type.name, type.name);
+          }
+          if (b.assignee) await assertAssignable(tx, v.row.projectId, v, b.assignee);
+          const oldWatchers = v.row.participants.filter((p) => p.kind === 'watcher');
+          if (b.watchers) {
+            const before = new Set(oldWatchers.map((w) => key(w as PrincipalRef)));
+            for (const w of b.watchers)
+              if (!before.has(key(w))) await assertAssignable(tx, v.row.projectId, v, w);
+          }
+          note('title', v.row.title, b.title ?? v.row.title);
+          note('status', from, b.status ?? from);
+          note(
+            'description',
+            issue.description,
+            b.description === undefined ? issue.description : b.description,
+          );
+          note('priority', issue.priority, b.priority === undefined ? issue.priority : b.priority);
+          const d = (x: Date | null) => x?.toISOString().slice(0, 10) ?? null;
+          note(
+            'startDate',
+            d(issue.startDate),
+            b.startDate === undefined ? d(issue.startDate) : b.startDate,
+          );
+          note('dueDate', d(issue.dueDate), b.dueDate === undefined ? d(issue.dueDate) : b.dueDate);
+          note(
+            'locationDetail',
+            issue.locationDetail,
+            b.locationDetail === undefined ? issue.locationDetail : b.locationDetail,
+          );
+          if (assigneeChanged)
+            note(
+              'assignee',
+              currentAssignee ? key(currentAssignee as PrincipalRef) : null,
+              b.assignee ? key(b.assignee) : null,
+            );
+
+          const toStatus = (b.status ?? from) as IssueStatus;
+          const publishing = from === 'draft' && toStatus !== 'draft';
+          const unpublishing = from !== 'draft' && toStatus === 'draft';
+          await tx.record.update({
+            where: { id: v.row.id },
+            data: {
+              ...(b.title !== undefined && { title: b.title }),
+              ...(b.status !== undefined && { status: b.status }),
+              ...(publishing && { publishedAt: new Date() }),
+              ...(unpublishing && { publishedAt: null }),
+            },
+          });
+          await tx.issue.update({
+            where: { recordId: v.row.id },
+            data: {
+              ...(b.typeId !== undefined && { typeId: b.typeId }),
+              ...(b.description !== undefined && { description: b.description || null }),
+              ...(b.priority !== undefined && { priority: b.priority }),
+              ...(b.startDate !== undefined && { startDate: dateIn(b.startDate) }),
+              ...(b.dueDate !== undefined && { dueDate: dateIn(b.dueDate) }),
+              ...(b.locationDetail !== undefined && { locationDetail: b.locationDetail || null }),
+            },
+          });
+          if (assigneeChanged || b.watchers) {
+            const assignee =
+              b.assignee !== undefined
+                ? b.assignee
+                : currentAssignee
+                  ? (currentAssignee as unknown as PrincipalRef)
+                  : null;
+            const watchers = b.watchers ?? oldWatchers.map((w) => w as unknown as PrincipalRef);
+            await tx.recordParticipant.deleteMany({ where: { recordId: v.row.id } });
+            await tx.recordParticipant.createMany({
+              data: participantRows(assignee, watchers).map((p) => ({
+                recordId: v.row.id,
+                kind: p.kind,
+                principalType: p.principalType,
+                principalId: p.principalId,
+              })),
+            });
+            if (b.watchers) {
+              const before = new Set(oldWatchers.map((w) => key(w as PrincipalRef)));
+              const after = new Set(b.watchers.map(key));
+              if ([...before].sort().join() !== [...after].sort().join())
+                changes.push({ field: 'watchers', from: [...before], to: [...after] });
+            }
+          }
+          for (const c of changes)
+            await tx.recordActivity.create({
+              data: {
+                recordId: v.row.id,
+                actorId: actor.id,
+                kind: publishing && c.field === 'status' ? 'published' : 'field',
+                data: c as Prisma.InputJsonObject,
+              },
+            });
+          await audit(tx, {
+            projectId: v.row.projectId,
+            actorId: actor.id,
+            action: 'issue.update',
+            entityType: 'record',
+            entityId: v.row.id,
+            data: { fields: changes.map((c) => c.field) },
+          });
+          if (changes.length === 0) return { emailIds: [] as string[] };
+          const emailIds = await notifyRecord(tx, {
+            recordId: v.row.id,
+            kind: publishing
+              ? 'record.published'
+              : assigneeChanged
+                ? 'record.assigned'
+                : 'record.updated',
+            actorId: actor.id,
+            data: { fields: changes.map((c) => c.field) },
+          });
+          return { emailIds };
+        });
+        await queueEmails(jobs, request.log, emailIds);
+        const fresh = await loadVisibleIssue(db, actor, v.row.id).catch(() => null);
+        // Değişiklikten sonra artık göremiyorsa (ör. kendi atamasını kaldırdı) eski erişimle döner
+        return issueById(db, v.row.id, fresh ?? v);
+      },
+    );
+
+    r.post(
+      '/issues/:id/comments',
+      { schema: { params: idParams, body: createCommentSchema } },
+      async (request, reply) => {
+        const actor = await getActor(request, users);
+        const v = await loadVisibleIssue(db, actor, request.params.id);
+        if (!canRecord(v.level, v.state, v.subject, 'comment')) throw forbidden();
+        const { body } = request.body;
+        const emailIds = await db.$transaction(async (tx) => {
+          const c = await tx.recordComment.create({
+            data: { recordId: v.row.id, authorId: actor.id, body },
+          });
+          await tx.record.update({ where: { id: v.row.id }, data: { updatedAt: new Date() } });
+          await audit(tx, {
+            projectId: v.row.projectId,
+            actorId: actor.id,
+            action: 'issue.comment',
+            entityType: 'record',
+            entityId: v.row.id,
+            data: { commentId: c.id },
+          });
+          return notifyRecord(tx, {
+            recordId: v.row.id,
+            kind: 'record.comment',
+            actorId: actor.id,
+            data: { excerpt: body.slice(0, 200) },
+          });
+        });
+        await queueEmails(jobs, request.log, emailIds);
+        return reply.code(201).send();
+      },
+    );
+
+    // --- Ekler ---
+
+    r.post(
+      '/issues/:id/attachments/uploads',
+      {
+        schema: {
+          params: idParams,
+          body: startUploadSchema.extend({
+            sizeBytes: z
+              .number()
+              .int()
+              .positive()
+              .max(MAX_ATTACHMENT_BYTES, 'Ek en fazla 200 MB olabilir'),
+          }),
+          response: { 201: uploadSessionSchema },
+        },
+      },
+      async (request, reply) => {
+        const actor = await getActor(request, users);
+        const row = await requireAttachmentTarget(db, actor, request.params.id);
+        const { fileName, sizeBytes } = request.body;
+        const contentType = contentTypeFor(fileName);
+        const storageKey = `projects/${row.projectId}/records/${row.id}/${randomUUID()}/${fileName}`;
+        const s3UploadId = await storage.createMultipart(storageKey, contentType);
+        const partSize = partSizeFor(sizeBytes);
+        const upload = await db.$transaction(async (tx) => {
+          const u = await tx.upload.create({
+            data: {
+              recordId: row.id,
+              fileName,
+              sizeBytes: BigInt(sizeBytes),
+              contentType,
+              partSize,
+              s3UploadId,
+              storageKey,
+              createdById: actor.id,
+            },
+          });
+          await audit(tx, {
+            projectId: row.projectId,
+            actorId: actor.id,
+            action: 'upload.start',
+            entityType: 'upload',
+            entityId: u.id,
+            data: { recordId: row.id, fileName, sizeBytes },
+          });
+          return u;
+        });
+        return reply.code(201).send({
+          uploadId: upload.id,
+          partSize,
+          partCount: partCountFor(sizeBytes),
+          existingDocumentId: null,
+        });
+      },
+    );
+
+    /** Ek + görebildiği Issue (göremiyorsa ek de yok: 404) */
+    const loadAttachment = async (actor: Actor, id: string) => {
+      const a = await db.recordAttachment.findUnique({ where: { id } });
+      if (!a || a.deletedAt) throw notFound('Ek');
+      const v = await loadVisibleIssue(db, actor, a.recordId).catch(() => {
+        throw notFound('Ek');
+      });
+      return { a, v };
+    };
+
+    for (const mode of ['download', 'view-url'] as const) {
+      r.get(
+        `/attachments/:id/${mode}`,
+        { schema: { params: idParams, response: { 200: downloadUrlSchema } } },
+        async (request) => {
+          const actor = await getActor(request, users);
+          const { a, v } = await loadAttachment(actor, request.params.id);
+          // Tarayıcıda yalnızca görseller gösterilir (önizleme); diğerleri indirilir
+          if (mode === 'view-url' && !IMAGE_TYPES.has(a.contentType))
+            throw new HttpError(403, 'not_viewable', 'Bu ek tarayıcıda görüntülenemez');
+          await db.$transaction((tx) =>
+            audit(tx, {
+              projectId: v.row.projectId,
+              actorId: actor.id,
+              action: mode === 'download' ? 'attachment.download' : 'attachment.view',
+              entityType: 'attachment',
+              entityId: a.id,
+            }),
+          );
+          return {
+            url:
+              mode === 'download'
+                ? await storage.presignDownload(a.storageKey, a.name)
+                : await storage.presignView(a.storageKey, a.name),
+            expiresInSeconds: PRESIGN_TTL_SECONDS,
+          };
+        },
+      );
+    }
+
+    r.delete('/attachments/:id', { schema: { params: idParams } }, async (request, reply) => {
+      const actor = await getActor(request, users);
+      const { a, v } = await loadAttachment(actor, request.params.id);
+      const own = a.createdById === actor.id && canRecord(v.level, v.state, v.subject, 'edit');
+      if (!own && !toolAtLeast('issues', v.level, 'manage')) throw forbidden();
+      await db.$transaction(async (tx) => {
+        await tx.recordAttachment.update({ where: { id: a.id }, data: { deletedAt: new Date() } });
+        await tx.recordActivity.create({
+          data: {
+            recordId: a.recordId,
+            actorId: actor.id,
+            kind: 'attachment.remove',
+            data: { name: a.name },
+          },
+        });
+        await audit(tx, {
+          projectId: v.row.projectId,
+          actorId: actor.id,
+          action: 'attachment.delete',
+          entityType: 'attachment',
+          entityId: a.id,
+        });
+      });
+      return reply.code(204).send();
+    });
+  };
+}
+
+function isAssignedTo(
+  row: { participants: { kind: string; principalType: string; principalId: string }[] },
+  s: Subject,
+) {
+  return row.participants.some(
+    (p) =>
+      p.kind === 'assignee' &&
+      ((p.principalType === 'member' && p.principalId === s.userId) ||
+        (p.principalType === 'role' && s.roleIds.includes(p.principalId)) ||
+        (p.principalType === 'company' && p.principalId === s.companyId)),
+  );
+}
