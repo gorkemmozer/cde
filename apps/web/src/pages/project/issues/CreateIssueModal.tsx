@@ -1,0 +1,57 @@
+import type { Issue, PlacementInput } from '@cde/shared';
+import { Modal, Text } from '@mantine/core';
+import { useIssueMutations } from '../../../api/hooks.js';
+import { IssueForm } from './IssueForm.js';
+
+/** "Yeni Issue" penceresi; görüntüleyiciden açılırsa yerleşimle (pin) birlikte oluşturur */
+export function CreateIssueModal({
+  projectId,
+  opened,
+  placement,
+  onClose,
+  onCreated,
+}: {
+  projectId: string;
+  opened: boolean;
+  placement?: PlacementInput | null;
+  onClose: () => void;
+  onCreated: (issue: Issue) => void;
+}) {
+  const m = useIssueMutations(projectId);
+  return (
+    <Modal opened={opened} onClose={onClose} title="Yeni Issue" size="lg">
+      {placement && (
+        <Text size="sm" c="dimmed" mb="sm">
+          Paftada seçilen noktaya (sayfa {placement.page}) yerleştirilecek.
+        </Text>
+      )}
+      {opened && (
+        <IssueForm
+          projectId={projectId}
+          pending={m.create.isPending}
+          error={m.create.error}
+          onCancel={onClose}
+          onSubmit={(v, draft) =>
+            m.create.mutate(
+              {
+                title: v.title.trim(),
+                typeId: v.typeId,
+                draft,
+                status: v.status,
+                priority: v.priority,
+                assignee: v.assignee,
+                watchers: v.watchers,
+                startDate: v.startDate,
+                dueDate: v.dueDate,
+                ...(v.description.trim() && { description: v.description.trim() }),
+                locationDetail: v.locationDetail.trim() || null,
+                placement: placement ?? null,
+              },
+              { onSuccess: onCreated },
+            )
+          }
+        />
+      )}
+    </Modal>
+  );
+}

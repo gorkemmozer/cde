@@ -6,6 +6,7 @@ import {
   folderContentsSchema,
   folderPermissionsSchema,
   attachmentSchema,
+  fileIssuesSchema,
   issueCategorySchema,
   issueDetailSchema,
   issueListSchema,
@@ -730,6 +731,10 @@ export function useIssueMutations(projectId: string) {
       qc.invalidateQueries({ queryKey: issueKeys.list(projectId) }),
       ...(id ? [qc.invalidateQueries({ queryKey: issueKeys.detail(id) })] : []),
       qc.invalidateQueries({ queryKey: ['notifications'] }),
+      // Görüntüleyicideki pinler
+      qc.invalidateQueries({
+        predicate: (q) => q.queryKey[0] === 'versions' && q.queryKey[2] === 'issues',
+      }),
     ]);
   };
   return {
@@ -818,4 +823,15 @@ export function useAttachmentUploaderPorts(): Omit<
       }),
     abort: file.abort,
   };
+}
+
+/** Görüntülenen dosyanın (tüm sürümleri) Issue'ları – pinler (dilim 2.4) */
+export function useFileIssues(versionId: string) {
+  const { getToken, enabled } = useToken();
+  return useQuery({
+    queryKey: ['versions', versionId, 'issues'],
+    queryFn: () =>
+      apiFetch(`/versions/${versionId}/issues`, getToken, (d) => fileIssuesSchema.parse(d)),
+    enabled,
+  });
 }

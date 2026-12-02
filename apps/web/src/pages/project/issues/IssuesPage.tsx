@@ -11,7 +11,6 @@ import {
   Button,
   Checkbox,
   Group,
-  Modal,
   MultiSelect,
   Select,
   Skeleton,
@@ -22,10 +21,10 @@ import {
 } from '@mantine/core';
 import { useState } from 'react';
 import { useNavigate, useOutletContext, useParams } from 'react-router';
-import { useIssueMutations, useIssues, useIssueTypes } from '../../../api/hooks.js';
+import { useIssues, useIssueTypes } from '../../../api/hooks.js';
 import { ErrorAlert } from '../../../components/ErrorAlert.js';
 import { IssueDrawer } from './IssueDrawer.js';
-import { IssueForm } from './IssueForm.js';
+import { CreateIssueModal } from './CreateIssueModal.js';
 import { ISSUE_STATUS_COLORS } from './labels.js';
 
 const STATUS_OPTIONS = ACTIVE_ISSUE_STATUSES.map((value) => ({
@@ -53,7 +52,6 @@ export function IssuesPage() {
   } as IssueListQuery;
   const issues = useIssues(project.id, query);
   const types = useIssueTypes(project.id);
-  const m = useIssueMutations(project.id);
   const today = new Date().toISOString().slice(0, 10);
   const canCreate = issues.data && toolAtLeast('issues', issues.data.myLevel, 'company');
   const base = `/projects/${project.id}/issues`;
@@ -175,39 +173,15 @@ export function IssuesPage() {
         </Table>
       )}
 
-      <Modal opened={creating} onClose={() => setCreating(false)} title="Yeni Issue" size="lg">
-        {creating && (
-          <IssueForm
-            projectId={project.id}
-            pending={m.create.isPending}
-            error={m.create.error}
-            onCancel={() => setCreating(false)}
-            onSubmit={(v, draft) =>
-              m.create.mutate(
-                {
-                  title: v.title.trim(),
-                  typeId: v.typeId,
-                  draft,
-                  status: v.status,
-                  priority: v.priority,
-                  assignee: v.assignee,
-                  watchers: v.watchers,
-                  startDate: v.startDate,
-                  dueDate: v.dueDate,
-                  ...(v.description.trim() && { description: v.description.trim() }),
-                  locationDetail: v.locationDetail.trim() || null,
-                },
-                {
-                  onSuccess: (issue) => {
-                    setCreating(false);
-                    void navigate(`${base}/${issue.id}`);
-                  },
-                },
-              )
-            }
-          />
-        )}
-      </Modal>
+      <CreateIssueModal
+        projectId={project.id}
+        opened={creating}
+        onClose={() => setCreating(false)}
+        onCreated={(issue) => {
+          setCreating(false);
+          void navigate(`${base}/${issue.id}`);
+        }}
+      />
       <IssueDrawer projectId={project.id} issueId={issueId} onClose={() => void navigate(base)} />
     </Stack>
   );

@@ -16,6 +16,7 @@ const FIELD_LABELS: Record<string, string> = {
   locationDetail: 'konum ayrıntısını',
   assignee: 'atananı',
   watchers: 'izleyicileri',
+  placement: 'yerleşimi',
 };
 
 const show = (field: string, v: unknown): string => {

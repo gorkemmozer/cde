@@ -3,6 +3,7 @@ import {
   ISSUE_PRIORITY_LABELS,
   ISSUE_STATUS_LABELS,
   type Attachment,
+  type Issue,
   type IssueDetail,
   type IssueStatus,
   type UpdateIssueInput,
@@ -24,6 +25,7 @@ import {
   Title,
 } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import {
   useAttachmentDownload,
   useAttachmentPreview,
@@ -41,14 +43,23 @@ import { ISSUE_STATUS_COLORS } from './labels.js';
 
 const IMAGE = /^image\/(png|jpeg|gif|webp)$/;
 
+/** Görüntüleyiciden açıldığında: hangi sürüm görüntüleniyor, pini yeniden konumlandırma */
+export interface ViewerContext {
+  versionId: string;
+  onRelocate: (issueId: string) => void;
+  onFocus: (issue: Issue) => void;
+}
+
 export function IssueDrawer({
   projectId,
   issueId,
   onClose,
+  viewer,
 }: {
   projectId: string;
   issueId: string | null;
   onClose: () => void;
+  viewer?: ViewerContext;
 }) {
   const detail = useIssueDetail(issueId);
   const d = detail.data;
@@ -62,12 +73,20 @@ export function IssueDrawer({
     >
       <ErrorAlert error={detail.error} />
       {detail.isPending && <Skeleton h={200} />}
-      {d && <IssueBody key={d.issue.id} projectId={projectId} detail={d} />}
+      {d && <IssueBody key={d.issue.id} projectId={projectId} detail={d} viewer={viewer} />}
     </Drawer>
   );
 }
 
-function IssueBody({ projectId, detail }: { projectId: string; detail: IssueDetail }) {
+function IssueBody({
+  projectId,
+  detail,
+  viewer,
+}: {
+  projectId: string;
+  detail: IssueDetail;
+  viewer?: ViewerContext | undefined;
+}) {
   const { issue } = detail;
   const m = useIssueMutations(projectId);
   const [editing, setEditing] = useState(false);
@@ -144,6 +163,13 @@ function IssueBody({ projectId, detail }: { projectId: string; detail: IssueDeta
           {issue.createdBy.name} · {formatDateTime(issue.createdAt)}
         </Field>
       </SimpleGrid>
+      <PlacementRow
+        issue={issue}
+        projectId={projectId}
+        viewer={viewer}
+        pending={m.update.isPending}
+        onUpdate={update}
+      />
       {issue.description && (
         <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
           {issue.description}
@@ -207,6 +233,90 @@ function IssueBody({ projectId, detail }: { projectId: string; detail: IssueDeta
         </Stack>
       )}
     </Stack>
+  );
+}
+
+function PlacementRow({
+  issue,
+  projectId,
+  viewer,
+  pending,
+  onUpdate,
+}: {
+  issue: Issue;
+  projectId: string;
+  viewer?: ViewerContext | undefined;
+  pending: boolean;
+  onUpdate: (body: UpdateIssueInput) => void;
+}) {
+  const p = issue.placement;
+  if (issue.placementHidden)
+    return (
+      <Text size="sm" c="dimmed" data-testid="issue-placement">
+        Yerleşim: dosyaya erişiminiz yok
+      </Text>
+    );
+  if (!p) {
+    return viewer && issue.can.edit ? (
+      <Group gap="xs" data-testid="issue-placement">
+        <Text size="sm" c="dimmed">
+          Yerleşim yok
+        </Text>
+        <Button size="compact-xs" variant="light" onClick={() => viewer.onRelocate(issue.id)}>
+          Paftaya yerleştir
+        </Button>
+      </Group>
+    ) : null;
+  }
+  const otherVersion = viewer && p.versionId !== viewer.versionId;
+  return (
+    <Group gap="xs" data-testid="issue-placement">
+      <Text size="sm">
+        Yerleşim: {p.documentName} · v{p.versionNumber} · sayfa {p.page}
+      </Text>
+      {viewer ? (
+        <Button size="compact-xs" variant="subtle" onClick={() => viewer.onFocus(issue)}>
+          Pine git
+        </Button>
+      ) : (
+        <Anchor
+          size="sm"
+          component={Link}
+          to={`/projects/${projectId}/pdf/${p.versionId}?issue=${issue.id}`}
+        >
+          Paftada göster
+        </Anchor>
+      )}
+      {issue.can.edit && otherVersion && (
+        <Button
+          size="compact-xs"
+          variant="light"
+          loading={pending}
+          onClick={() =>
+            onUpdate({
+              placement: { kind: 'pdf', versionId: viewer.versionId, page: p.page, x: p.x, y: p.y },
+            })
+          }
+        >
+          Bu sürüme taşı
+        </Button>
+      )}
+      {issue.can.edit && viewer && (
+        <Button size="compact-xs" variant="subtle" onClick={() => viewer.onRelocate(issue.id)}>
+          Konumu değiştir
+        </Button>
+      )}
+      {issue.can.edit && (
+        <Button
+          size="compact-xs"
+          variant="subtle"
+          color="red"
+          onClick={() => onUpdate({ placement: null })}
+        >
+          Yerleşimi kaldır
+        </Button>
+      )}
+    </Group>
   );
 }
 
