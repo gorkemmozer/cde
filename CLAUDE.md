@@ -168,6 +168,9 @@ Bir iş kırmızıyken dal `main`'e birleştirilmez.
   `derivatives.meta.coordinates`, web-ifc = IFC (X, Z, −Y)). İçe aktarma görüntüleyicide: yerleşimi
   istemci hesaplar (`viewer.elementPoint`/`centerPoint`), dosya JSON'da base64 (`bodyLimit` rota
   düzeyinde). Yeni Fragments türevleri `meta` alır; eskiler worker taramasında tamamlanır
+- Karşılaştırma 2.9 (ADR 0019): `@cde/viewer2d` `createPdfCompare` (birleştirme modlarıyla renk;
+  tuval `data-testid="compare-canvas"`, e2e pikselleri sayar), sayfa `ComparePage.tsx`; adres
+  parametreleri tek `setSearchParams` çağrısında güncellenir (art arda çağrılar birbirini ezer)
 - Bildirim e-postası worker'da (`email` kuyruğu, `processEmail` idempotent); `SMTP_HOST` boşsa
   kapalı. Geliştirmede Mailpit: SMTP `localhost:1025`, gelen kutusu http://localhost:8025
 - Mantine `Popover` içeriği jsdom'da rol sorgularında gizli sayılır: testte `getByLabelText`/`getByText`

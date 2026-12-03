@@ -17,6 +17,9 @@ import { ProjectsPage } from './pages/ProjectsPage.js';
 const ViewerPage = lazy(() =>
   import('./pages/viewer/ViewerPage.js').then((m) => ({ default: m.ViewerPage })),
 );
+const ComparePage = lazy(() =>
+  import('./pages/viewer/ComparePage.js').then((m) => ({ default: m.ComparePage })),
+);
 const PdfViewerPage = lazy(() =>
   import('./pages/viewer/PdfViewerPage.js').then((m) => ({ default: m.PdfViewerPage })),
 );
@@ -50,6 +53,7 @@ export function AppRoutes() {
         </Route>
         <Route path="projects/:projectId/view/:versionId" element={lazyPage(<ViewerPage />)} />
         <Route path="projects/:projectId/pdf/:versionId" element={lazyPage(<PdfViewerPage />)} />
+        <Route path="projects/:projectId/compare/:versionId" element={lazyPage(<ComparePage />)} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

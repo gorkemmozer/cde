@@ -292,6 +292,14 @@ export function PdfViewerPage() {
             ← Dosyalar
           </Anchor>
           <Title order={4}>PDF görüntüleyici</Title>
+          <Button
+            size="xs"
+            variant="default"
+            component={Link}
+            to={`/projects/${projectId}/compare/${versionId}?pa=${state?.page ?? 1}`}
+          >
+            Karşılaştır
+          </Button>
           {fileIssues.data && (
             <Button
               size="xs"

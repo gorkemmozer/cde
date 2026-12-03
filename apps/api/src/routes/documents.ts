@@ -2,6 +2,7 @@ import {
   derivativeKindSchema,
   documentVersionsSchema,
   downloadUrlSchema,
+  versionInfoSchema,
   isBrowserViewable,
 } from '@cde/shared';
 import type { FastifyInstance } from 'fastify';
@@ -73,6 +74,43 @@ export function documentRoutes(
         );
         const url = await storage.presignDownload(version.storageKey, version.document.name);
         return { url, expiresInSeconds: PRESIGN_TTL_SECONDS };
+      },
+    );
+
+    // Sürüm ve belgesi (2.9): dosyayı görebilene; görmeyene ve silinmişe 404
+    r.get(
+      '/versions/:versionId',
+      {
+        schema: { params: z.object({ versionId: z.uuid() }), response: { 200: versionInfoSchema } },
+      },
+      async (request) => {
+        const actor = await getActor(request, users);
+        const version = await db.version.findUnique({
+          where: { id: request.params.versionId },
+          include: {
+            document: {
+              select: {
+                id: true,
+                name: true,
+                folderId: true,
+                deletedAt: true,
+                _count: { select: { versions: true } },
+              },
+            },
+          },
+        });
+        if (!version || version.document.deletedAt) throw notFound('Sürüm');
+        await requireDocumentAccess(db, actor, version.document.folderId);
+        const d = version.document;
+        return {
+          document: { id: d.id, name: d.name, folderId: d.folderId },
+          version: {
+            id: version.id,
+            number: version.number,
+            createdAt: version.createdAt.toISOString(),
+          },
+          versionCount: d._count.versions,
+        };
       },
     );
 

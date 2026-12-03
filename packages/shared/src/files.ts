@@ -166,4 +166,13 @@ export const documentVersionsSchema = z.object({
   versions: z.array(versionSchema),
 });
 
+/** Tek sürüm ve belgesi (dilim 2.9: karşılaştırma, görüntüleyici başlığı) */
+export const versionInfoSchema = z.object({
+  document: z.object({ id: z.uuid(), name: z.string(), folderId: z.uuid() }),
+  version: z.object({ id: z.uuid(), number: z.number().int(), createdAt: z.iso.datetime() }),
+  /** Belgenin sürüm sayısı (karşılaştırılacak önceki sürüm var mı) */
+  versionCount: z.number().int(),
+});
+export type VersionInfo = z.infer<typeof versionInfoSchema>;
+
 export const downloadUrlSchema = z.object({ url: z.url(), expiresInSeconds: z.number().int() });

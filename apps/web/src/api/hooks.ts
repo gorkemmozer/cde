@@ -2,6 +2,7 @@ import {
   companySchema,
   documentSchema,
   documentVersionsSchema,
+  versionInfoSchema,
   downloadUrlSchema,
   folderContentsSchema,
   folderPermissionsSchema,
@@ -353,13 +354,23 @@ export function useDerivativeUrl(versionId: string, kind: 'fragments') {
 }
 
 /** Dosyanın tarayıcıda görüntüleme adresi (ek olarak indirtmez; işlem kaydına "görüntüleme") */
-export function useViewUrl(versionId: string) {
+/** Sürüm ve belgesi (dilim 2.9) */
+export function useVersionInfo(versionId: string | null) {
+  const { getToken, enabled } = useToken();
+  return useQuery({
+    queryKey: ['versions', versionId, 'info'],
+    queryFn: () => apiFetch(`/versions/${versionId}`, getToken, (d) => versionInfoSchema.parse(d)),
+    enabled: enabled && !!versionId,
+  });
+}
+
+export function useViewUrl(versionId: string | null) {
   const { getToken, enabled } = useToken();
   return useQuery({
     queryKey: ['versions', versionId, 'view-url'],
     queryFn: () =>
       apiFetch(`/versions/${versionId}/view-url`, getToken, (d) => downloadUrlSchema.parse(d)),
-    enabled,
+    enabled: enabled && !!versionId,
     // Adres 5 dk geçerli (PRESIGN_TTL_SECONDS); süresi dolmadan yenilenir
     staleTime: 2 * 60_000,
   });

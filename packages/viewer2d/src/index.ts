@@ -16,3 +16,4 @@ export {
   type MarkupTool,
   type Pt,
 } from './markups.js';
+export * from './compare.js';

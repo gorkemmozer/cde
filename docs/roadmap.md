@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                                   |
-| ------------------ | --------------------------------------------------------------------------------- |
-| Son güncelleme     | 2026-12-03                                                                        |
-| Faz                | **Faz 2** (Issues, işaretleme, DWG)                                               |
-| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7 (2.1 bekliyor) |
-| **Sıradaki dilim** | **2.8** DWG (önkoşul: 2.1 DWG kararı); karar beklerse 2.9                         |
-| `main`             | CI yeşil; birim 202, entegrasyon 195, e2e 71 (+ prod yığınına karşı)              |
+|                    |                                                                                                                                    |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Son güncelleme     | 2026-12-03                                                                                                                         |
+| Faz                | **Faz 2** (Issues, işaretleme, DWG)                                                                                                |
+| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9 (2.1 bekliyor)                                             |
+| **Sıradaki dilim** | **2.10** Files ekleri (Faz 2'nin açık kısımları — 2.1/2.8 DWG, Revit BCF denemesi, 3B karşılaştırma — kullanıcı kararıyla en sona) |
+| `main`             | CI yeşil; birim 202, entegrasyon 196, e2e 73 (+ prod yığınına karşı)                                                               |
 
 ### Şu an çalışan özellikler
 
@@ -317,26 +317,26 @@ geliştirici sözleşmesi istiyor; SketchUp kullanıcıları modeli IFC olarak y
 Linux sürümü olduğu için DWG için ayrı Windows makinesi gerekmiyor (lisans: ODA Community User
 Agreement – kurum içi dönüştürme serbest görünüyor, ticari ürüne gömme yasak; hukuki teyit önerildi).
 
-| Dilim   | Durum                       | İçerik                                                                                                                                                                                                                                                   |
-| ------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2.1     | ⏸️ **kritik, bekletiliyor** | DWG spike: ilk tur yapıldı (`spikes/dwg/README.md`); karar için AutoCAD PDF referansları ve ek DWG'ler bekleniyor — bkz. "Bekleyen kritik işler"                                                                                                         |
-| 2.2     | ✅                          | Ortak kayıt altyapısı (ADR 0013): araç yetkileri (varsayılan yok) ve ayar ekranı, `records`/katılımcı/etkinlik, numara verme, görünürlük kuralları, bildirimler (zil + e-posta, Mailpit)                                                                 |
-| 2.3a    | ✅                          | Issues çekirdeği – veri ve API: kategori/tip (Türkçe varsayılanlar, yönetici ayarı), durum kuralları, öncelik, atanan/izleyici (kendi şirketi kuralı), termin, yorum, ekler (yükleme akışıyla), etkinlik, liste süzgeçleri, bildirimler                  |
-| 2.3b    | ✅                          | Issues arayüzü: "Issues" sekmesi (araç yetkisi olana), liste/süzgeç/arama, "Yeni Issue" (taslak/oluştur), ayrıntı paneli (durum, yayımla, düzenle, ekler ve görsel önizleme, yorum, etkinlik), Ayarlar'da kategori/tip; zil ve e-posta Issue'yu açar     |
-| 2.4a    | ✅                          | PDF pinleri: Issue yerleşimi (sürüm, sayfa, sayfa oranı), görüntüleyicide pinler/"Issue ekle"/dosyanın Issue listesi, "Paftada göster", eski sürümde soluk pin + "Bu sürüme taşı", konumu değiştir/kaldır                                                |
-| 2.4b    | ✅                          | IFC modelinde pinler: tıklanan nokta, kamera, IFC eleman kimliği; "Modelde göster"                                                                                                                                                                       |
-| 2.5a    | ✅                          | 2B işaretleme (PDF, ADR 0014): kalem/çizgi/ok/dikdörtgen/elips/bulut/metin, seç/taşı/boyutlandır, stil, yayımla (önce yalnız oluşturan), yeni sürüme aktarma                                                                                             |
-| 2.5b    | ✅                          | İşaretleme listesi ve süzgeç (yayımlanmış/benim, kişi, tür), hepsini gizle; işaretlemeden Issue (bağlı işaretleme); DWG'de işaretleme 2.8 ile                                                                                                            |
-| 2.6a    | ✅                          | Issue ayarları: durum etkinliği, kök nedenler, özel alanlar (metin, paragraf, sayı, tarih, liste, çoklu liste), tip başına zorunlu/gizli alanlar                                                                                                         |
-| 2.6b    | ✅                          | Issue şablonları (etkin/pasif, çoğalt), silme (neden) / geri yükleme, "Silinenler", tipe göre görünürlük (yetki girdisi başına)                                                                                                                          |
-| 2.6c    | ✅                          | Süzgeç paneli (durum, tip, atanan, oluşturan, öncelik, kök neden, tarihler, yayım, liste özel alanları), hızlı ve kayıtlı süzgeçler (paylaşılan), sıralama, toplu silme/geri yükleme, XLSX ve PDF (özet/ayrıntılı) rapor; Excel içe aktarma şimdilik yok |
-| 2.7     | ✅                          | BCF 2.1 ve 3.0 dışa aktarma (liste, kamera + seçili eleman, yorum, ek) ve görüntüleyicide içe aktarma (elemana otomatik yerleşim, yeniden alınca güncelleme)                                                                                             |
-| **2.8** | ⏳ **sıradaki**             | DWG görüntüleyici: katmanlar, layout seçimi, birimli ölçü ve snap (2.1 sonucuna göre)                                                                                                                                                                    |
-| 2.9     | ⏳                          | Revizyon karşılaştırma: iki PDF/DWG sürümünü renkli üst üste                                                                                                                                                                                             |
-| 2.10    | ⏳                          | Files ekleri: öznitelikler, ayrıntılar paneli, klasör aboneliği, ZIP, işaretlemeli PDF, damgalar                                                                                                                                                         |
-| 2.11    | ⏳                          | Yönetim: işlem kaydı ekranı/dışa aktarım, konumlar, proje ayarları, bildirim tercihleri; çıkarılan üyenin kilitleri                                                                                                                                      |
-| 2.12    | ⏳                          | Faz sonu güvenlik/yetki denetimi (ayrı oturum)                                                                                                                                                                                                           |
-| SKP     | ⏸️ ertelendi                | SketchUp C SDK erişilebilir olunca Windows worker ile                                                                                                                                                                                                    |
+| Dilim    | Durum                       | İçerik                                                                                                                                                                                                                                                   |
+| -------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2.1      | ⏸️ **kritik, bekletiliyor** | DWG spike: ilk tur yapıldı (`spikes/dwg/README.md`); karar için AutoCAD PDF referansları ve ek DWG'ler bekleniyor — bkz. "Bekleyen kritik işler"                                                                                                         |
+| 2.2      | ✅                          | Ortak kayıt altyapısı (ADR 0013): araç yetkileri (varsayılan yok) ve ayar ekranı, `records`/katılımcı/etkinlik, numara verme, görünürlük kuralları, bildirimler (zil + e-posta, Mailpit)                                                                 |
+| 2.3a     | ✅                          | Issues çekirdeği – veri ve API: kategori/tip (Türkçe varsayılanlar, yönetici ayarı), durum kuralları, öncelik, atanan/izleyici (kendi şirketi kuralı), termin, yorum, ekler (yükleme akışıyla), etkinlik, liste süzgeçleri, bildirimler                  |
+| 2.3b     | ✅                          | Issues arayüzü: "Issues" sekmesi (araç yetkisi olana), liste/süzgeç/arama, "Yeni Issue" (taslak/oluştur), ayrıntı paneli (durum, yayımla, düzenle, ekler ve görsel önizleme, yorum, etkinlik), Ayarlar'da kategori/tip; zil ve e-posta Issue'yu açar     |
+| 2.4a     | ✅                          | PDF pinleri: Issue yerleşimi (sürüm, sayfa, sayfa oranı), görüntüleyicide pinler/"Issue ekle"/dosyanın Issue listesi, "Paftada göster", eski sürümde soluk pin + "Bu sürüme taşı", konumu değiştir/kaldır                                                |
+| 2.4b     | ✅                          | IFC modelinde pinler: tıklanan nokta, kamera, IFC eleman kimliği; "Modelde göster"                                                                                                                                                                       |
+| 2.5a     | ✅                          | 2B işaretleme (PDF, ADR 0014): kalem/çizgi/ok/dikdörtgen/elips/bulut/metin, seç/taşı/boyutlandır, stil, yayımla (önce yalnız oluşturan), yeni sürüme aktarma                                                                                             |
+| 2.5b     | ✅                          | İşaretleme listesi ve süzgeç (yayımlanmış/benim, kişi, tür), hepsini gizle; işaretlemeden Issue (bağlı işaretleme); DWG'de işaretleme 2.8 ile                                                                                                            |
+| 2.6a     | ✅                          | Issue ayarları: durum etkinliği, kök nedenler, özel alanlar (metin, paragraf, sayı, tarih, liste, çoklu liste), tip başına zorunlu/gizli alanlar                                                                                                         |
+| 2.6b     | ✅                          | Issue şablonları (etkin/pasif, çoğalt), silme (neden) / geri yükleme, "Silinenler", tipe göre görünürlük (yetki girdisi başına)                                                                                                                          |
+| 2.6c     | ✅                          | Süzgeç paneli (durum, tip, atanan, oluşturan, öncelik, kök neden, tarihler, yayım, liste özel alanları), hızlı ve kayıtlı süzgeçler (paylaşılan), sıralama, toplu silme/geri yükleme, XLSX ve PDF (özet/ayrıntılı) rapor; Excel içe aktarma şimdilik yok |
+| 2.7      | ✅                          | BCF 2.1 ve 3.0 dışa aktarma (liste, kamera + seçili eleman, yorum, ek) ve görüntüleyicide içe aktarma (elemana otomatik yerleşim, yeniden alınca güncelleme)                                                                                             |
+| **2.8**  | ⏳ **sıradaki**             | DWG görüntüleyici: katmanlar, layout seçimi, birimli ölçü ve snap (2.1 sonucuna göre)                                                                                                                                                                    |
+| 2.9      | ✅                          | PDF karşılaştırma: üst üste (A mavi, B kırmızı, ortak koyu), katmanlar, renkler, hizalama, yan yana; sürüm/sayfa/başka PDF. DWG 2.8 ile, 3B karşılaştırma sona                                                                                           |
+| **2.10** | ⏳ **sıradaki**             | Files ekleri: öznitelikler, ayrıntılar paneli, klasör aboneliği, ZIP, işaretlemeli PDF, damgalar                                                                                                                                                         |
+| 2.11     | ⏳                          | Yönetim: işlem kaydı ekranı/dışa aktarım, konumlar, proje ayarları, bildirim tercihleri; çıkarılan üyenin kilitleri                                                                                                                                      |
+| 2.12     | ⏳                          | Faz sonu güvenlik/yetki denetimi (ayrı oturum)                                                                                                                                                                                                           |
+| SKP      | ⏸️ ertelendi                | SketchUp C SDK erişilebilir olunca Windows worker ile                                                                                                                                                                                                    |
 
 **2.2 ✅ kayıt altyapısı – yapılanlar (ADR 0013):** `packages/shared/src/tools.ts` (araç seviyeleri,
 `toolLevel`: girdilerin en yükseği, yönetici `admin`, girdiyle `admin` verilemez), `records.ts`
@@ -466,6 +466,16 @@ eşleşen Issue güncellenir (başlık, açıklama, kapalı/açık, öncelik, te
 e-postası üyeyle eşleşirse ona) açılır; anlık görüntü ve belgeler ek olur. Yerleşimi görüntüleyici
 hesaplar (Forma auto-placement): seçili eleman modelde varsa kutusunun ortası, yoksa BCF kamerasının
 görüntü merkezi. Web: dışa aktarmada BCF (2.1/3.0), görüntüleyicide "BCF içe aktar" sihirbazı.
+
+**2.9 ✅ Sürüm karşılaştırma – yapılanlar (ADR 0019):** `@cde/viewer2d` `createPdfCompare`: iki
+sayfa pdf.js ile ayrı tuvallere çizilir, tarayıcı birleştirme modlarıyla renklenir (gri ton →
+"lighten" ile mavi/kırmızı → "multiply"); A'da olup B'de olmayan mavi, B'de olup A'da olmayan kırmızı,
+ortak koyu. Katman görünürlüğü, renkleri kapatma, hizalama (B sürüklenir; kaydırma punto olarak
+tutulur, sürüklerken önbellekteki çizim kaydırılır), yan yana (ortak yakınlaştırma/kaydırma, yarılara
+kırpılmış). Web: `/projects/:id/compare/:versionId?b=&pa=&pb=` (PDF görüntüleyicide "Karşılaştır");
+B varsayılan önceki sürüm, sürüm/sayfa ya da projedeki başka PDF. API: `GET /versions/:id` (belge,
+sürüm no, sürüm sayısı; dosyayı görmeyene 404); PDF baytları `view-url` ile (`version.view`
+denetim kaydı). Test örneği `samples/revizyon-A/B.pdf` (sentetik).
 
 **Bekleyen kritik işler (kullanıcı kararı 2026-12-01: sonra yapılacak, unutulmamalı):**
 
@@ -1084,6 +1094,23 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      tıklama sırasında düğme değişip tık kaybolabilirdi. → `useMemo` ile yalnızca veri değişince.
 141. **Mutasyon "başka projenin sürümü" denetimini yakalamadı:** test rastgele kimlik kullandığı
      için istek o satıra hiç ulaşmıyordu. → kişinin gerçekten görebildiği başka projedeki PDF ile test.
+
+### 5.33 Dilim 2.9'da eklenenler
+
+178. **react-router `setSearchParams` fonksiyonel güncellemesi kuyruklanmaz:** art arda iki çağrı
+     (`b` sonra `pb`) aynı eski adresten hesaplanır, ikincisi birincisini ezer — B sürümü
+     değişmiyordu. → anahtarlar tek çağrıda (`set({ b, pb: null })`, `ComparePage.tsx`).
+179. **"Hazır" yazısı yeni belge açılmadan görünüyordu** (önceki yüklemeden kalan durum; e2e erken
+     ilerledi) → hazır olmak, açılan belge çiftinin (`A|B`) güncel çiftle eşleşmesine bağlandı.
+180. **Örnek PDF'lerin sayfaları birebir aynıydı** (`cok-sayfali-3.pdf` üç sayfası = S108; pdftoppm ile
+     piksel karşılaştırıldı) → farklı revizyon için sentetik `samples/revizyon-A/B.pdf` (pdfkit).
+181. **Mantine `Switch` etiketine `getByText` ile tıklanamadı** ("visible, enabled and stable"
+     beklemesi) → `getByRole('switch', { name })`. Aynı adlı yüklemeler listede birikir →
+     `getByTestId('upload-…').last()`.
+182. **Mutasyon: hizalamada yalnızca yatay kaydırmanın kaybolması yakalanmadı** (test çapraz
+     sürüklüyordu, dikey kaydırma renk üretmeye yetti) → test yalnızca yatay sürükler.
+183. **Kullanım sınırı sonrası konteyner yeniden başlayınca Docker yine açılmadı** (§61 ile aynı:
+     "timeout waiting for containerd") → `timeout 20 containerd --config …` sonra `dockerd`.
 
 ### 5.32 Dilim 2.7'de eklenenler
 
