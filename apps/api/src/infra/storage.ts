@@ -4,6 +4,7 @@ import {
   CreateMultipartUploadCommand,
   DeleteObjectCommand,
   GetObjectCommand,
+  PutObjectCommand,
   HeadObjectCommand,
   UploadPartCommand,
   type S3Client,
@@ -26,6 +27,8 @@ export interface FileStorage {
   delete(key: string): Promise<void>;
   /** Küçük nesneyi belleğe okur (rapor fotoğrafları); `maxBytes`'tan büyükse ya da yoksa null */
   read(key: string, maxBytes: number): Promise<Buffer | null>;
+  /** Sunucuda üretilen/açılan küçük dosyayı yazar (BCF içe aktarma ekleri); yüklemeler presigned */
+  put(key: string, bytes: Uint8Array, contentType: string): Promise<void>;
   presignDownload(key: string, fileName: string): Promise<string>;
   /**
    * Tarayıcıda görüntüleme için (ek olarak indirtmeden). Yanıt türü ve `inline` sabitlenir; S3
@@ -106,6 +109,11 @@ export function createS3Storage(s3: S3Client, publicS3: S3Client, bucket: string
     },
     async delete(key) {
       await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+    },
+    async put(key, bytes, contentType) {
+      await s3.send(
+        new PutObjectCommand({ Bucket: bucket, Key: key, Body: bytes, ContentType: contentType }),
+      );
     },
     async read(key, maxBytes) {
       try {

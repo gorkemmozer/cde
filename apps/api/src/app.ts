@@ -20,6 +20,7 @@ import { issueRoutes } from './routes/issues.js';
 import { issueSettingsRoutes } from './routes/issue-settings.js';
 import { issueFilterRoutes } from './routes/issue-filters.js';
 import { issueExportRoutes } from './routes/issue-export.js';
+import { issueBcfRoutes } from './routes/issue-bcf.js';
 import { markupRoutes } from './routes/markups.js';
 import { fileOperationRoutes } from './routes/file-operations.js';
 import { healthRoutes, type HealthCheck } from './routes/health.js';
@@ -87,6 +88,7 @@ export function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
   app.register(issueSettingsRoutes(deps));
   app.register(issueFilterRoutes(deps));
   app.register(issueExportRoutes(deps));
+  app.register(issueBcfRoutes(deps));
   app.register(markupRoutes(deps.db, deps.users));
   app.register(fileOperationRoutes(deps));
   app.register(uploadRoutes(deps));

@@ -1,6 +1,13 @@
 // Issue dışa aktarma (dilim 2.6c): XLSX özet, PDF özet ve ayrıntılı rapor; yanıt dosyanın kendisi.
 // Kişi yalnızca görebildiklerini alır (liste ile aynı kural, `listIssues`).
-import { ISSUE_EXPORT_LIMITS, issueExportSchema, issueListQuerySchema } from '@cde/shared';
+import {
+  BCF_EXPORT_LIMIT,
+  ISSUE_EXPORT_LIMITS,
+  issueExportSchema,
+  issueListQuerySchema,
+} from '@cde/shared';
+import { writeBcf } from '../bcf/bcf.js';
+import { bcfTopics } from '../bcf/export.js';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -28,7 +35,12 @@ const PHOTOS_TOTAL = 300;
 const PHOTO_MAX_BYTES = 8 * 1024 * 1024;
 const PHOTO_TYPES = ['image/png', 'image/jpeg'];
 
-const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const CONTENT_TYPES = {
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  pdf: 'application/pdf',
+  // BCF bir zip arşividir; tarayıcı açmaya çalışmasın
+  bcf: 'application/octet-stream',
+} as const;
 
 export function issueExportRoutes({
   db,
@@ -52,11 +64,13 @@ export function issueExportRoutes({
         const b = request.body;
         const query = issueListQuerySchema.parse(b.query ?? {});
         const limit =
-          b.format === 'xlsx'
-            ? ISSUE_EXPORT_LIMITS.xlsx
-            : b.layout === 'detail'
-              ? ISSUE_EXPORT_LIMITS.pdfDetail
-              : ISSUE_EXPORT_LIMITS.pdfSummary;
+          b.format === 'bcf'
+            ? BCF_EXPORT_LIMIT
+            : b.format === 'xlsx'
+              ? ISSUE_EXPORT_LIMITS.xlsx
+              : b.layout === 'detail'
+                ? ISSUE_EXPORT_LIMITS.pdfDetail
+                : ISSUE_EXPORT_LIMITS.pdfSummary;
         const all = await listIssues(db, access, projectId, query, {
           scan: ISSUE_EXPORT_LIMITS.xlsx,
           ids: b.ids,
@@ -117,11 +131,13 @@ export function issueExportRoutes({
           photos,
         };
         const file =
-          b.format === 'xlsx'
-            ? await issuesXlsx(data)
-            : detail
-              ? await issuesDetailPdf(data)
-              : await issuesSummaryPdf(data);
+          b.format === 'bcf'
+            ? writeBcf(await bcfTopics(db, storage, issues), b.bcfVersion)
+            : b.format === 'xlsx'
+              ? await issuesXlsx(data)
+              : detail
+                ? await issuesDetailPdf(data)
+                : await issuesSummaryPdf(data);
         if (!file.length) throw new HttpError(500, 'report_failed', 'Rapor üretilemedi');
 
         await audit(db, {
@@ -133,6 +149,7 @@ export function issueExportRoutes({
           data: {
             format: b.format,
             layout: b.layout,
+            ...(b.format === 'bcf' && { bcfVersion: b.bcfVersion }),
             count: issues.length,
             omitted: data.omitted,
             selected: b.ids?.length ?? null,
@@ -140,7 +157,7 @@ export function issueExportRoutes({
         });
         const safeTitle = b.title.replace(/[\\/:*?"<>|\r\n]+/g, ' ').trim() || 'Issue raporu';
         return reply
-          .header('content-type', b.format === 'xlsx' ? XLSX_TYPE : 'application/pdf')
+          .header('content-type', CONTENT_TYPES[b.format])
           .header('content-disposition', contentDisposition(`${safeTitle}.${b.format}`))
           .header('cache-control', 'no-store')
           .send(file);

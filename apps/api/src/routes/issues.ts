@@ -98,7 +98,7 @@ const placementRow = (p: Awaited<ReturnType<typeof resolvePlacement>>) => ({
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
 
 /** Hedef var mı ve bu seviye ona atayabilir/izleyici ekleyebilir mi (Forma: kendi şirketi kuralı) */
-async function assertAssignable(
+export async function assertAssignable(
   tx: Tx,
   projectId: string,
   access: IssueAccess,
