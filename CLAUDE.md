@@ -153,6 +153,11 @@ Bir iş kırmızıyken dal `main`'e birleştirilmez.
   `apps/api/src/routes/issue-settings.ts` (`requireIssueAdmin`). Özel alan değeri `issues.custom`
   (`mergeCustomValues`, `validateCustomValue`); zorunluluk `missingRequiredFields` — yayımlarken
   hepsi, düzenlemede yalnızca yeni eksik. Kullanılan kök neden/alan silinmez (409), pasife alınır
+- Issue 2.6b (ADR 0016): tipe göre görünürlük `tool_permissions.all_issue_types/issue_type_ids`
+  → `visibleIssueTypes`; Issue kuralları `issueState(row, access)` ile (`recordState` doğrudan değil:
+  `typeVisible` gerekir). Silme `POST /issues/:id/delete`, geri yükleme `/restore`; silinen
+  düzenlenmez (409), işaretlemeleri gizlenir. Şablonlar `issue_templates` (`toTemplate`), form
+  `IssueForm mode="template"`. Varsayılanlı Zod şemasından PATCH şeması türetilmez
 - Bildirim e-postası worker'da (`email` kuyruğu, `processEmail` idempotent); `SMTP_HOST` boşsa
   kapalı. Geliştirmede Mailpit: SMTP `localhost:1025`, gelen kutusu http://localhost:8025
 - Mantine `Popover` içeriği jsdom'da rol sorgularında gizli sayılır: testte `getByLabelText`/`getByText`

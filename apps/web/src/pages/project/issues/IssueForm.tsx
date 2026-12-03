@@ -11,6 +11,7 @@ import {
   type IssueFieldValues,
   type IssuePriority,
   type IssueStandardField,
+  type IssueTemplate,
   type IssueStatus,
   type PrincipalRef,
 } from '@cde/shared';
@@ -51,26 +52,22 @@ const PRIORITY_OPTIONS = ISSUE_PRIORITIES.map((value) => ({
   label: ISSUE_PRIORITY_LABELS[value],
 }));
 
-/** Yeni Issue ve düzenleme formu. Oluştururken "Taslak kaydet" ve "Oluştur" düğmeleri */
-export function IssueForm({
-  projectId,
-  issue,
-  pending,
-  error,
-  onSubmit,
-  onCancel,
-}: {
-  projectId: string;
-  /** Düzenlenen Issue; yoksa yeni */
-  issue?: Issue;
-  pending: boolean;
-  error: unknown;
-  onSubmit: (values: IssueFormValues, draft: boolean) => void;
-  onCancel: () => void;
-}) {
-  const config = useIssueConfig(projectId);
-  const principals = usePrincipalOptions(projectId);
-  const [v, setV] = useState<IssueFormValues>({
+/** Şablon değerlerini form değerlerine çevirir (tarih ve durum şablonda yok) */
+export const templateValues = (t: IssueTemplate): Partial<IssueFormValues> => ({
+  title: t.title,
+  description: t.description,
+  typeId: t.typeId,
+  priority: t.priority,
+  assignee: t.assignee,
+  watchers: t.watchers,
+  locationDetail: t.locationDetail,
+  rootCauseId: t.rootCauseId,
+  custom: t.custom,
+});
+
+/** Formun başlangıç değerleri: düzenlenen Issue'dan ya da boş */
+function emptyValues(issue: Issue | undefined): IssueFormValues {
+  return {
     title: issue?.title ?? '',
     description: issue?.description ?? '',
     typeId: issue?.type.id ?? '',
@@ -83,25 +80,69 @@ export function IssueForm({
     locationDetail: issue?.locationDetail ?? '',
     rootCauseId: issue?.rootCause?.id ?? null,
     custom: issue?.custom ?? {},
-  });
+  };
+}
+
+/**
+ * Yeni Issue ve düzenleme formu. Oluştururken "Taslak kaydet" ve "Oluştur" düğmeleri; şablon
+ * seçilirse alanları doldurur. `mode="template"` şablon düzenleyicisidir (2.6b): şablon adı sorulur;
+ * durum, tarihler ve zorunluluk yoktur.
+ */
+export function IssueForm({
+  projectId,
+  issue,
+  mode = 'issue',
+  initial,
+  initialName = '',
+  pending,
+  error,
+  onSubmit,
+  onCancel,
+}: {
+  projectId: string;
+  /** Düzenlenen Issue; yoksa yeni */
+  issue?: Issue;
+  mode?: 'issue' | 'template';
+  /** Başlangıç değerleri (şablon düzenleme/çoğaltma) */
+  initial?: Partial<IssueFormValues> | undefined;
+  initialName?: string;
+  pending: boolean;
+  error: unknown;
+  onSubmit: (values: IssueFormValues, draft: boolean, templateName: string) => void;
+  onCancel: () => void;
+}) {
+  const config = useIssueConfig(projectId);
+  const principals = usePrincipalOptions(projectId);
+  const forTemplate = mode === 'template';
+  const [name, setName] = useState(initialName);
+  const [templateId, setTemplateId] = useState<string | null>(null);
+  const [v, setV] = useState<IssueFormValues>({ ...emptyValues(issue), ...initial });
   const [invalid, setInvalid] = useState<string>();
   const set = <K extends keyof IssueFormValues>(k: K, value: IssueFormValues[K]) =>
     setV((old) => ({ ...old, [k]: value }));
 
-  // Pasif tipler yeni kayıtta seçilemez; düzenlemede mevcut tip listede kalır
+  // Pasif ve (2.6b) kişiye görünmeyen tipler yeni kayıtta seçilemez; düzenlemede mevcut tip kalır.
+  // Şablonu yalnızca yönetici düzenler: tüm tipleri görür.
+  const visible = forTemplate ? null : (config.data?.visibleTypeIds ?? null);
   const typeOptions = (config.data?.categories ?? [])
     .map((c) => ({
       group: c.name,
       items: c.types
-        .filter((t) => (t.active && c.active) || t.id === issue?.type.id)
+        .filter(
+          (t) =>
+            (t.active && c.active && (!visible || visible.includes(t.id))) ||
+            t.id === issue?.type.id,
+        )
         .map((t) => ({ value: t.id, label: t.name })),
     }))
     .filter((g) => g.items.length > 0);
+  const templates = forTemplate || issue ? [] : (config.data?.templates ?? []);
 
   const type = config.data?.categories.flatMap((c) => c.types).find((t) => t.id === v.typeId);
   const fields = type?.fields ?? EMPTY_TYPE_FIELDS;
   const shown = (k: IssueStandardField) => !fields.hidden.includes(k);
-  const req = (k: string) => fields.required.includes(k);
+  // Şablonda zorunluluk işaretlenmez (Forma)
+  const req = (k: string) => !forTemplate && fields.required.includes(k);
   const customFields = (config.data?.customFields ?? []).filter(
     (f) => fields.custom.includes(f.id) && (f.active || v.custom[f.id] != null),
   );
@@ -112,24 +153,53 @@ export function IssueForm({
 
   const submit = (draft: boolean) => (e?: FormEvent) => {
     e?.preventDefault();
-    if (!v.title.trim()) return setInvalid('Başlık boş olamaz');
+    if (forTemplate && !name.trim()) return setInvalid('Şablon adı boş olamaz');
+    if (!forTemplate && !v.title.trim()) return setInvalid('Başlık boş olamaz');
     if (!v.typeId) return setInvalid('Tip seçin');
     // Yeni Issue yayımlanırken zorunlu alanlar (düzenlemede API denetler)
-    if (!issue && !draft) {
+    if (!issue && !draft && !forTemplate) {
       const missing = missingRequiredFields(fields, formFieldValues(v), customFields);
       if (missing.length) return setInvalid(requiredFieldsMessage(missing));
     }
     setInvalid(undefined);
-    onSubmit(v, draft);
+    onSubmit(v, draft, name.trim());
   };
 
   return (
     <form onSubmit={submit(false)} noValidate>
       <Stack>
+        {forTemplate && (
+          <TextInput
+            label="Şablon adı"
+            withAsterisk
+            data-autofocus
+            value={name}
+            onChange={(e) => {
+              const value = e.currentTarget.value;
+              setName(value);
+            }}
+          />
+        )}
+        {templates.length > 0 && (
+          <Select
+            label="Şablon"
+            aria-label="Şablon"
+            data={templates.map((t) => ({ value: t.id, label: t.name }))}
+            value={templateId}
+            placeholder="Şablonsuz"
+            clearable
+            onChange={(id) => {
+              setTemplateId(id);
+              const t = templates.find((x) => x.id === id);
+              // Şablon alanları doldurur; tarih ve durum korunur
+              if (t) setV((old) => ({ ...old, ...templateValues(t), title: t.title || old.title }));
+            }}
+          />
+        )}
         <TextInput
           label="Başlık"
-          withAsterisk
-          data-autofocus
+          withAsterisk={!forTemplate}
+          data-autofocus={forTemplate ? undefined : true}
           value={v.title}
           onChange={(e) => {
             const value = e.currentTarget.value;
@@ -147,7 +217,7 @@ export function IssueForm({
             searchable
             placeholder="Seçin"
           />
-          {!issue && (
+          {!issue && !forTemplate && (
             <Select
               label="Durum"
               aria-label="Issue durumu"
@@ -217,7 +287,7 @@ export function IssueForm({
               }}
             />
           )}
-          {shown('startDate') && (
+          {shown('startDate') && !forTemplate && (
             <TextInput
               withAsterisk={req('startDate')}
               label="Başlangıç"
@@ -229,7 +299,7 @@ export function IssueForm({
               }}
             />
           )}
-          {shown('dueDate') && (
+          {shown('dueDate') && !forTemplate && (
             <TextInput
               withAsterisk={req('dueDate')}
               label="Termin"
@@ -271,13 +341,13 @@ export function IssueForm({
           <Button variant="default" onClick={onCancel}>
             Vazgeç
           </Button>
-          {!issue && (
+          {!issue && !forTemplate && (
             <Button variant="light" loading={pending} onClick={() => submit(true)()}>
               Taslak kaydet
             </Button>
           )}
           <Button type="submit" loading={pending}>
-            {issue ? 'Kaydet' : 'Oluştur'}
+            {issue || forTemplate ? 'Kaydet' : 'Oluştur'}
           </Button>
         </Group>
       </Stack>

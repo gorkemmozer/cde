@@ -103,6 +103,7 @@ describe('araç yetkileri ekranı', () => {
               principalId: '0193a5b0-0000-7000-8000-0000000000d1',
               name: 'Yapı Çelik',
               level: 'full',
+              issueTypes: null,
             },
           ],
         },
@@ -114,6 +115,7 @@ describe('araç yetkileri ekranı', () => {
     renderWithProviders(<AppRoutes />, { route: `/projects/${P}/settings` });
     const row = await screen.findByTestId('tool-permission-Yapı Çelik');
     expect(row).toHaveTextContent('Tüm görünürlük');
+    expect(row).toHaveTextContent('Tüm tipler');
     const select = screen.getByRole('combobox', { name: 'Araç yetkisi seviyesi' });
     await userEvent.click(select);
     const listbox = document.getElementById(select.getAttribute('aria-controls') ?? '');

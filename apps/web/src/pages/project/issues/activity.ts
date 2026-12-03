@@ -36,6 +36,10 @@ export function activityText(kind: string, data: Record<string, unknown>): strin
       return "Issue'yu oluşturdu";
     case 'published':
       return 'yayımladı';
+    case 'deleted':
+      return data.reason ? `sildi: ${String(data.reason)}` : 'sildi';
+    case 'restored':
+      return 'geri yükledi';
     case 'comment':
       return 'yorum yazdı';
     case 'attachment':

@@ -12,6 +12,7 @@ import {
   type UpdateIssueInput,
 } from '@cde/shared';
 import {
+  Alert,
   Anchor,
   Badge,
   Button,
@@ -19,6 +20,7 @@ import {
   FileButton,
   Group,
   Image,
+  Modal,
   Select,
   SimpleGrid,
   Skeleton,
@@ -99,6 +101,8 @@ function IssueBody({
   const m = useIssueMutations(projectId);
   const config = useIssueConfig(projectId);
   const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [reason, setReason] = useState('');
   const [comment, setComment] = useState('');
   const update = (body: UpdateIssueInput) => m.update.mutate({ id: issue.id, ...body });
 
@@ -136,14 +140,68 @@ function IssueBody({
   );
   return (
     <Stack>
-      <ErrorAlert error={m.update.error ?? m.comment.error ?? m.removeAttachment.error} />
+      <ErrorAlert
+        error={m.update.error ?? m.comment.error ?? m.removeAttachment.error ?? m.restore.error}
+      />
+      {issue.deletedAt && (
+        <Alert color="red" variant="light" data-testid="issue-deleted">
+          <Group justify="space-between">
+            <Text size="sm">Bu Issue {formatDateTime(issue.deletedAt)} tarihinde silindi.</Text>
+            {issue.can.restore && (
+              <Button
+                size="xs"
+                variant="light"
+                loading={m.restore.isPending}
+                onClick={() => m.restore.mutate(issue.id)}
+              >
+                Geri yükle
+              </Button>
+            )}
+          </Group>
+        </Alert>
+      )}
+      <Modal opened={deleting} onClose={() => setDeleting(false)} title="Issue silinsin mi?">
+        <Stack>
+          <Text size="sm">
+            Issue ve bağlı işaretlemeleri gizlenir; yönetenler "Silinenler"den geri yükleyebilir.
+          </Text>
+          <Textarea
+            label="Silme nedeni (isteğe bağlı)"
+            autosize
+            minRows={2}
+            value={reason}
+            onChange={(e) => {
+              const value = e.currentTarget.value;
+              setReason(value);
+            }}
+          />
+          <ErrorAlert error={m.remove.error} />
+          <Group justify="flex-end">
+            <Button variant="default" onClick={() => setDeleting(false)}>
+              Vazgeç
+            </Button>
+            <Button
+              color="red"
+              loading={m.remove.isPending}
+              onClick={() =>
+                m.remove.mutate(
+                  { id: issue.id, ...(reason.trim() && { reason: reason.trim() }) },
+                  { onSuccess: () => setDeleting(false) },
+                )
+              }
+            >
+              Sil
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
       <Group>
         <Select
           aria-label="Durum"
           data={statusOptions}
           value={issue.status}
           allowDeselect={false}
-          disabled={!issue.can.edit && !issue.can.publish}
+          disabled={(!issue.can.edit && !issue.can.publish) || !!issue.deletedAt}
           w={180}
           onChange={(s) => s && s !== issue.status && update({ status: s as IssueStatus })}
         />
@@ -155,6 +213,21 @@ function IssueBody({
         {issue.can.edit && (
           <Button size="xs" variant="default" ml="auto" onClick={() => setEditing(true)}>
             Düzenle
+          </Button>
+        )}
+        {issue.can.delete && (
+          <Button
+            size="xs"
+            variant="subtle"
+            color="red"
+            {...(!issue.can.edit && { ml: 'auto' })}
+            onClick={() => {
+              setReason('');
+              m.remove.reset();
+              setDeleting(true);
+            }}
+          >
+            Sil
           </Button>
         )}
       </Group>

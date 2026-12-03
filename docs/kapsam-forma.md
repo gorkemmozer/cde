@@ -132,9 +132,9 @@ Proje yöneticisinin tanımladığı **onay iş akışları** ile dosyaların in
 | Durumlar (yönetici seçer): Taslak, Açık, Beklemede, Devam ediyor, Tamamlandı, İncelemede, Onaylanmadı, İhtilaflı, Kapalı | ✅    | 2   | 2.6a: yönetici etkinleştirir; Taslak/Açık/Kapalı her zaman etkin                                                    |
 | Atanan (üye/rol/şirket), izleyiciler, termin, konum, GPS, fotoğraflar, yorumlar, ekler, referanslar                      | 🟡    | 2   | 2.3: atanan, izleyici, termin, fotoğraf/ek, yorum; konum 2.11, referans 2.4                                         |
 | Pafta/modelde pin, işaretlemeden Issue, diğer görünümlerde bağlı pinler                                                  | 🟡    | 2   | 2.4–2.5: PDF ve IFC pinleri, kayıtlı görünüm, sürüme taşıma, işaretlemeden Issue                                    |
-| Tip bazlı görünürlük ve yetkiler; Issue şablonları                                                                       | ⏳    | 2   |
+| Tip bazlı görünürlük ve yetkiler; Issue şablonları                                                                       | ✅    | 2   | 2.6b: yetki girdisi başına görünen tipler; şablonlar (etkin/pasif, çoğalt)                                          |
 | Kayıtlı/hızlı filtreler, dışa aktarma (Excel/PDF rapor), içe aktarma, **BCF** içe/dışa                                   | ⏳    | 2   |
-| Silme/geri yükleme, yayınlama/yayından kaldırma (taslak görünürlüğü)                                                     | ⏳    | 2   |
+| Silme/geri yükleme, yayınlama/yayından kaldırma (taslak görünürlüğü)                                                     | ✅    | 2   | 2.3: taslak/yayımla; 2.6b: silme (neden), Silinenler, geri yükleme; toplu işlem 2.6c                                |
 
 ---
 

@@ -10,6 +10,8 @@ import {
   issueCategorySchema,
   issueConfigSchema,
   type CreateCustomFieldInput,
+  type CreateIssueTemplateInput,
+  type UpdateIssueTemplateInput,
   type IssueConfig,
   type IssueTypeFields,
   type IssueStatus,
@@ -830,6 +832,26 @@ export function useIssueConfigMutations(projectId: string) {
     removeCustomField: useMutation({
       mutationFn: (id: string) => remove(`/issue-custom-fields/${id}`),
     }),
+    addTemplate: useMutation({
+      mutationFn: (input: CreateIssueTemplateInput) =>
+        send(`/projects/${projectId}/issue-templates`, 'POST', input),
+      onSuccess,
+    }),
+    updateTemplate: useMutation({
+      mutationFn: ({ id, ...body }: UpdateIssueTemplateInput & { id: string }) =>
+        send(`/issue-templates/${id}`, 'PATCH', body),
+      onMutate: ({ id, active }) =>
+        optimistic((c) =>
+          active === undefined
+            ? c
+            : { ...c, templates: c.templates.map((t) => (t.id === id ? { ...t, active } : t)) },
+        ),
+      onError,
+      onSuccess,
+    }),
+    removeTemplate: useMutation({
+      mutationFn: (id: string) => remove(`/issue-templates/${id}`),
+    }),
   };
 }
 
@@ -892,6 +914,22 @@ export function useIssueMutations(projectId: string) {
         apiFetch(`/issues/${id}`, getToken, (d) => issueSchema.parse(d), {
           method: 'PATCH',
           body,
+        }),
+      onSuccess: (issue) => refresh(issue.id),
+    }),
+    /** Silme (2.6b); isteğe bağlı neden etkinliğe yazılır */
+    remove: useMutation({
+      mutationFn: ({ id, reason }: { id: string; reason?: string }) =>
+        apiFetch(`/issues/${id}/delete`, getToken, none, {
+          method: 'POST',
+          body: reason ? { reason } : {},
+        }),
+      onSuccess: (_d, v) => refresh(v.id),
+    }),
+    restore: useMutation({
+      mutationFn: (id: string) =>
+        apiFetch(`/issues/${id}/restore`, getToken, (d) => issueSchema.parse(d), {
+          method: 'POST',
         }),
       onSuccess: (issue) => refresh(issue.id),
     }),

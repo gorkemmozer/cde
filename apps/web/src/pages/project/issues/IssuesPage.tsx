@@ -18,10 +18,11 @@ import {
   Table,
   Text,
   TextInput,
+  Tooltip,
 } from '@mantine/core';
 import { useState } from 'react';
 import { useNavigate, useOutletContext, useParams } from 'react-router';
-import { useIssues, useIssueTypes } from '../../../api/hooks.js';
+import { useIssueConfig, useIssues } from '../../../api/hooks.js';
 import { ErrorAlert } from '../../../components/ErrorAlert.js';
 import { IssueDrawer } from './IssueDrawer.js';
 import { CreateIssueModal } from './CreateIssueModal.js';
@@ -42,6 +43,7 @@ export function IssuesPage() {
   const [typeId, setTypeId] = useState<string | null>(null);
   const [mine, setMine] = useState(false);
   const [overdue, setOverdue] = useState(false);
+  const [deleted, setDeleted] = useState(false);
   const [q, setQ] = useState('');
   const [creating, setCreating] = useState(false);
   const query: IssueListQuery = {
@@ -50,11 +52,15 @@ export function IssuesPage() {
     ...(mine && { assignedToMe: 'true' }),
     ...(overdue && { overdue: 'true' }),
     ...(q.trim() && { q: q.trim() }),
+    ...(deleted && { deleted: 'true' }),
   } as IssueListQuery;
   const issues = useIssues(project.id, query);
-  const types = useIssueTypes(project.id);
+  const config = useIssueConfig(project.id);
   const today = new Date().toISOString().slice(0, 10);
   const canCreate = issues.data && toolAtLeast('issues', issues.data.myLevel, 'company');
+  // Tipe göre görünürlük (2.6b): süzgeçte yalnızca görünen tipler; hiçbiri yoksa Issue açılamaz
+  const visible = config.data?.visibleTypeIds ?? null;
+  const noTypes = visible !== null && visible.length === 0;
   const base = `/projects/${project.id}/issues`;
 
   return (
@@ -83,10 +89,14 @@ export function IssuesPage() {
         <Select
           label="Tip"
           aria-label="Tip süzgeci"
-          data={(types.data ?? []).map((c) => ({
-            group: c.name,
-            items: c.types.map((t) => ({ value: t.id, label: t.name })),
-          }))}
+          data={(config.data?.categories ?? [])
+            .map((c) => ({
+              group: c.name,
+              items: c.types
+                .filter((t) => !visible || visible.includes(t.id))
+                .map((t) => ({ value: t.id, label: t.name })),
+            }))
+            .filter((g) => g.items.length > 0)}
           value={typeId}
           onChange={setTypeId}
           clearable
@@ -106,9 +116,22 @@ export function IssuesPage() {
           mb={8}
         />
         {canCreate && (
-          <Button ml="auto" onClick={() => setCreating(true)}>
-            Yeni Issue
-          </Button>
+          <Checkbox
+            label="Silinenler"
+            checked={deleted}
+            onChange={(e) => setDeleted(e.currentTarget.checked)}
+            mb={8}
+          />
+        )}
+        {canCreate && (
+          <Tooltip
+            label="Görebildiğiniz Issue tipi yok; yöneticiden tip görünürlüğü isteyin"
+            disabled={!noTypes}
+          >
+            <Button ml="auto" disabled={noTypes} onClick={() => setCreating(true)}>
+              Yeni Issue
+            </Button>
+          </Tooltip>
         )}
       </Group>
 
@@ -118,7 +141,9 @@ export function IssuesPage() {
         <Text c="dimmed">
           {issues.data.myLevel === 'none'
             ? 'Issues aracında yetkiniz yok; yalnızca size atanan veya izlediğiniz kayıtlar görünür.'
-            : 'Issue yok.'}
+            : deleted
+              ? 'Silinmiş Issue yok.'
+              : 'Issue yok.'}
         </Text>
       )}
       {issues.data && issues.data.items.length > 0 && (

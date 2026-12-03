@@ -32,3 +32,11 @@ describe('özel alan etkinliği', () => {
     );
   });
 });
+
+describe('silme etkinliği', () => {
+  it('neden varsa yazılır', () => {
+    expect(activityText('deleted', { reason: 'Mükerrer' })).toBe('sildi: Mükerrer');
+    expect(activityText('deleted', {})).toBe('sildi');
+    expect(activityText('restored', {})).toBe('geri yükledi');
+  });
+});

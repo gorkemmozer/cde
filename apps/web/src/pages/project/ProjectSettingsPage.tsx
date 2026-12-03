@@ -8,6 +8,7 @@ import {
   type PrincipalType,
   type Project,
   type Tool,
+  type ToolPermissions,
 } from '@cde/shared';
 import {
   Badge,
@@ -37,7 +38,9 @@ import { ErrorAlert } from '../../components/ErrorAlert.js';
 import {
   CustomFieldSettings,
   IssueStatusSettings,
+  IssueTemplateSettings,
   RootCauseSettings,
+  TypeVisibilityModal,
   TypeFieldsModal,
 } from './issues/IssueSettings.js';
 
@@ -84,6 +87,14 @@ export function ProjectSettingsPage() {
         Alanlar tiplere "Alanlar" düğmesiyle eklenir. Kullanılan alan silinemez, pasife alınır.
       </Text>
       <CustomFieldSettings projectId={project.id} />
+      <Title order={4} mt="lg">
+        Issue şablonları
+      </Title>
+      <Text size="sm" c="dimmed">
+        Etkin şablonlar "Yeni Issue"da seçilir ve alanları doldurur; kişi yalnızca görebildiği
+        tiplerin şablonlarını görür.
+      </Text>
+      <IssueTemplateSettings projectId={project.id} />
     </Stack>
   );
 }
@@ -213,11 +224,33 @@ function ToolPermissionsPanel({ projectId, tool }: { projectId: string; tool: To
           ? (companies.data ?? []).map((c) => ({ value: c.id, label: c.name }))
           : [];
   const principalId = type === 'all' ? 'all' : target;
+  /** Tip görünürlüğü düzenlenen satır (yalnızca Issues, 2.6b) */
+  const [visibilityOf, setVisibilityOf] = useState<ToolPermissions['rows'][number] | null>(null);
   const label = (l: string) => (TOOL_LEVEL_LABELS[tool] as Record<string, string>)[l] ?? l;
 
   return (
     <Stack aria-label={`${TOOL_LABELS[tool]} yetkileri`}>
       <Text fw={600}>{TOOL_LABELS[tool]}</Text>
+      {tool === 'issues' && (
+        <TypeVisibilityModal
+          projectId={projectId}
+          target={visibilityOf}
+          pending={m.set.isPending}
+          onClose={() => setVisibilityOf(null)}
+          onSave={(issueTypes) => {
+            if (!visibilityOf) return;
+            m.set.mutate(
+              {
+                principalType: visibilityOf.principalType,
+                principalId: visibilityOf.principalId,
+                level: visibilityOf.level,
+                issueTypes,
+              },
+              { onSuccess: () => setVisibilityOf(null) },
+            );
+          }}
+        />
+      )}
       <ErrorAlert error={panel.error ?? m.set.error ?? m.remove.error} />
       <Group align="flex-end">
         <Select
@@ -282,6 +315,7 @@ function ToolPermissionsPanel({ projectId, tool }: { projectId: string; tool: To
             <Table.Tr>
               <Table.Th>Hedef</Table.Th>
               <Table.Th>Seviye</Table.Th>
+              {tool === 'issues' && <Table.Th>Görünen tipler</Table.Th>}
               <Table.Th />
             </Table.Tr>
           </Table.Thead>
@@ -320,6 +354,18 @@ function ToolPermissionsPanel({ projectId, tool }: { projectId: string; tool: To
                     {label(r.level)}
                   </Text>
                 </Table.Td>
+                {tool === 'issues' && (
+                  <Table.Td>
+                    <Button
+                      size="compact-xs"
+                      variant="default"
+                      aria-label={`${r.name} görünen tipler`}
+                      onClick={() => setVisibilityOf(r)}
+                    >
+                      {r.issueTypes === null ? 'Tüm tipler' : `${r.issueTypes.length} tip`}
+                    </Button>
+                  </Table.Td>
+                )}
                 <Table.Td>
                   <Button
                     size="xs"

@@ -9,6 +9,7 @@ import {
   isListKind,
   type CustomFieldKind,
   type IssueStatus,
+  type IssueTemplate,
   type IssueType,
   type IssueTypeFields,
 } from '@cde/shared';
@@ -34,6 +35,7 @@ import {
   useIssueTypeMutations,
 } from '../../../api/hooks.js';
 import { ErrorAlert } from '../../../components/ErrorAlert.js';
+import { filledCustom, IssueForm, templateValues } from './IssueForm.js';
 
 /** Durumların etkinliği (Forma: Issue Statuses). Taslak, Açık, Kapalı her zaman etkin */
 export function IssueStatusSettings({ projectId }: { projectId: string }) {
@@ -431,6 +433,232 @@ function TypeFieldsForm({
             m.update.mutate({ kind: 'type', id: type.id, fields: f }, { onSuccess: onClose })
           }
         >
+          Kaydet
+        </Button>
+      </Group>
+    </Stack>
+  );
+}
+
+/** Şablonlar (Forma: Issue Templates): etkin olanlar "Yeni Issue"da seçilir */
+export function IssueTemplateSettings({ projectId }: { projectId: string }) {
+  const config = useIssueConfig(projectId);
+  const m = useIssueConfigMutations(projectId);
+  /** Açık düzenleyici: yeni, var olanı düzenleme ya da çoğaltma */
+  const [editing, setEditing] = useState<{ template?: IssueTemplate; copy?: boolean } | null>(null);
+  const typeName = (id: string) =>
+    config.data?.categories.flatMap((c) => c.types).find((t) => t.id === id)?.name ?? '—';
+  const templates = config.data?.templates ?? [];
+  const t = editing?.template;
+  const save = editing && !editing.copy && t ? m.updateTemplate : m.addTemplate;
+  return (
+    <Stack aria-label="Issue şablonları">
+      <ErrorAlert
+        error={
+          m.updateTemplate.error ?? m.removeTemplate.error ?? (editing ? null : m.addTemplate.error)
+        }
+      />
+      {templates.length > 0 && (
+        <Table>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Ad</Table.Th>
+              <Table.Th>Tip</Table.Th>
+              <Table.Th>Etkin</Table.Th>
+              <Table.Th />
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {templates.map((x) => (
+              <Table.Tr key={x.id} data-testid={`issue-template-${x.name}`}>
+                <Table.Td>{x.name}</Table.Td>
+                <Table.Td>{typeName(x.typeId)}</Table.Td>
+                <Table.Td>
+                  <Switch
+                    size="xs"
+                    aria-label={`${x.name} şablonu etkin`}
+                    checked={x.active}
+                    onChange={(e) => {
+                      const active = e.currentTarget.checked;
+                      m.updateTemplate.mutate({ id: x.id, active });
+                    }}
+                  />
+                </Table.Td>
+                <Table.Td>
+                  <Group gap={4} wrap="nowrap">
+                    <Button
+                      size="compact-xs"
+                      variant="subtle"
+                      onClick={() => setEditing({ template: x })}
+                    >
+                      Düzenle
+                    </Button>
+                    <Button
+                      size="compact-xs"
+                      variant="subtle"
+                      onClick={() => setEditing({ template: x, copy: true })}
+                    >
+                      Çoğalt
+                    </Button>
+                    <DeleteButton
+                      label={`${x.name} şablonunu sil`}
+                      onClick={() => m.removeTemplate.mutate(x.id)}
+                    />
+                  </Group>
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      )}
+      <Group>
+        <Button variant="default" onClick={() => setEditing({})}>
+          Şablon oluştur
+        </Button>
+      </Group>
+      <Modal
+        opened={editing !== null}
+        onClose={() => setEditing(null)}
+        title={t && !editing?.copy ? `Şablon: ${t.name}` : 'Yeni şablon'}
+        size="lg"
+      >
+        {editing && (
+          <IssueForm
+            key={`${t?.id ?? 'new'}-${editing.copy ? 'copy' : ''}`}
+            projectId={projectId}
+            mode="template"
+            initial={t && templateValues(t)}
+            initialName={t ? (editing.copy ? `${t.name} (kopya)` : t.name) : ''}
+            pending={save.isPending}
+            error={save.error}
+            onCancel={() => setEditing(null)}
+            onSubmit={(v, _draft, name) => {
+              const body = {
+                name,
+                title: v.title.trim(),
+                description: v.description.trim(),
+                typeId: v.typeId,
+                priority: v.priority,
+                assignee: v.assignee,
+                watchers: v.watchers,
+                locationDetail: v.locationDetail.trim(),
+                rootCauseId: v.rootCauseId,
+                custom: filledCustom(v.custom),
+              };
+              const done = { onSuccess: () => setEditing(null) };
+              if (t && !editing.copy) m.updateTemplate.mutate({ id: t.id, ...body }, done);
+              else m.addTemplate.mutate(body, done);
+            }}
+          />
+        )}
+      </Modal>
+    </Stack>
+  );
+}
+
+/**
+ * Tipe göre görünürlük (Forma: Issue Visibility by Type): bir yetki girdisinin görebildiği
+ * kategori/tipler. "Tüm tipler" yeni eklenen tipleri de kapsar; seçim yapılırsa yeni tip görünmez.
+ */
+export function TypeVisibilityModal({
+  projectId,
+  target,
+  onClose,
+  onSave,
+  pending,
+}: {
+  projectId: string;
+  target: { name: string; issueTypes: string[] | null } | null;
+  onClose: () => void;
+  onSave: (issueTypes: string[] | null) => void;
+  pending: boolean;
+}) {
+  return (
+    <Modal
+      opened={target !== null}
+      onClose={onClose}
+      title={`Görünen Issue tipleri: ${target?.name ?? ''}`}
+    >
+      {target && (
+        <TypeVisibilityForm
+          key={target.name}
+          projectId={projectId}
+          initial={target.issueTypes}
+          onCancel={onClose}
+          onSave={onSave}
+          pending={pending}
+        />
+      )}
+    </Modal>
+  );
+}
+
+function TypeVisibilityForm({
+  projectId,
+  initial,
+  onCancel,
+  onSave,
+  pending,
+}: {
+  projectId: string;
+  initial: string[] | null;
+  onCancel: () => void;
+  onSave: (issueTypes: string[] | null) => void;
+  pending: boolean;
+}) {
+  const config = useIssueConfig(projectId);
+  const [all, setAll] = useState(initial === null);
+  const [selected, setSelected] = useState<string[]>(initial ?? []);
+  const toggle = (ids: string[], on: boolean) =>
+    setSelected((old) =>
+      on ? [...new Set([...old, ...ids])] : old.filter((x) => !ids.includes(x)),
+    );
+  return (
+    <Stack>
+      <Checkbox
+        label="Tüm tipler (yeni eklenenler dahil)"
+        checked={all}
+        onChange={(e) => setAll(e.currentTarget.checked)}
+      />
+      {!all &&
+        config.data?.categories.map((c) => {
+          const ids = c.types.map((t) => t.id);
+          const n = ids.filter((x) => selected.includes(x)).length;
+          return (
+            <Stack key={c.id} gap={4}>
+              <Checkbox
+                label={c.name}
+                aria-label={`${c.name} kategorisi görünür`}
+                checked={n > 0 && n === ids.length}
+                indeterminate={n > 0 && n < ids.length}
+                onChange={(e) => toggle(ids, e.currentTarget.checked)}
+              />
+              <Group gap="md" ml="lg">
+                {c.types.map((t) => (
+                  <Checkbox
+                    key={t.id}
+                    size="xs"
+                    label={t.name}
+                    aria-label={`${t.name} tipi görünür`}
+                    checked={selected.includes(t.id)}
+                    onChange={(e) => toggle([t.id], e.currentTarget.checked)}
+                  />
+                ))}
+              </Group>
+            </Stack>
+          );
+        })}
+      {!all && selected.length === 0 && (
+        <Text size="sm" c="orange">
+          Hiç tip seçilmedi: yalnızca oluşturduğu, atandığı ve izlediği Issue'ları görür; yeni Issue
+          açamaz.
+        </Text>
+      )}
+      <Group justify="flex-end">
+        <Button variant="default" onClick={onCancel}>
+          Vazgeç
+        </Button>
+        <Button loading={pending} onClick={() => onSave(all ? null : selected)}>
           Kaydet
         </Button>
       </Group>

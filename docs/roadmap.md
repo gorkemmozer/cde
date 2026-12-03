@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                            |
-| ------------------ | -------------------------------------------------------------------------- |
-| Son güncelleme     | 2026-12-03                                                                 |
-| Faz                | **Faz 2** (Issues, işaretleme, DWG)                                        |
-| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a (2.1 bekliyor) |
-| **Sıradaki dilim** | **2.6b** Issue şablonları, silme/geri yükleme, tipe göre görünürlük        |
-| `main`             | CI yeşil; birim 179, entegrasyon 165, e2e 63 (+ prod yığınına karşı)       |
+|                    |                                                                              |
+| ------------------ | ---------------------------------------------------------------------------- |
+| Son güncelleme     | 2026-12-03                                                                   |
+| Faz                | **Faz 2** (Issues, işaretleme, DWG)                                          |
+| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–b (2.1 bekliyor) |
+| **Sıradaki dilim** | **2.6c** Kayıtlı/hızlı süzgeçler, sıralama, XLSX ve PDF rapor                |
+| `main`             | CI yeşil; birim 182, entegrasyon 178, e2e 66 (+ prod yığınına karşı)         |
 
 ### Şu an çalışan özellikler
 
@@ -328,8 +328,8 @@ Agreement – kurum içi dönüştürme serbest görünüyor, ticari ürüne gö
 | 2.5a     | ✅                          | 2B işaretleme (PDF, ADR 0014): kalem/çizgi/ok/dikdörtgen/elips/bulut/metin, seç/taşı/boyutlandır, stil, yayımla (önce yalnız oluşturan), yeni sürüme aktarma                                                                                         |
 | 2.5b     | ✅                          | İşaretleme listesi ve süzgeç (yayımlanmış/benim, kişi, tür), hepsini gizle; işaretlemeden Issue (bağlı işaretleme); DWG'de işaretleme 2.8 ile                                                                                                        |
 | 2.6a     | ✅                          | Issue ayarları: durum etkinliği, kök nedenler, özel alanlar (metin, paragraf, sayı, tarih, liste, çoklu liste), tip başına zorunlu/gizli alanlar                                                                                                     |
-| **2.6b** | ⏳ **sıradaki**             | Issue şablonları, silme/geri yükleme, tipe göre görünürlük                                                                                                                                                                                           |
-| 2.6c     |                             | Kayıtlı/hızlı süzgeçler, sıralama, XLSX ve sunucuda PDF rapor (pdfkit + Noto Sans); Excel içe aktarma şimdilik yok                                                                                                                                   |
+| 2.6b     | ✅                          | Issue şablonları (etkin/pasif, çoğalt), silme (neden) / geri yükleme, "Silinenler", tipe göre görünürlük (yetki girdisi başına)                                                                                                                      |
+| **2.6c** | ⏳ **sıradaki**             | Kayıtlı/hızlı süzgeçler, sıralama, XLSX ve sunucuda PDF rapor (pdfkit + Noto Sans); Excel içe aktarma şimdilik yok                                                                                                                                   |
 | 2.7      | ⏳                          | BCF 3.0 içe/dışa aktarım, 3B bakış noktaları                                                                                                                                                                                                         |
 | 2.8      | ⏳                          | DWG görüntüleyici: katmanlar, layout seçimi, birimli ölçü ve snap (2.1 sonucuna göre)                                                                                                                                                                |
 | 2.9      | ⏳                          | Revizyon karşılaştırma: iki PDF/DWG sürümünü renkli üst üste                                                                                                                                                                                         |
@@ -419,6 +419,20 @@ yayımlanmaz (`required_fields`; taslak serbest; düzenleme yeni bir zorunlu ala
 gelen kuralda eski eksikler engellemez). Etkinlikte kök neden ve özel alan adıyla. Web: Ayarlar'da
 durumlar, kök nedenler, özel alanlar ve tip başına "Alanlar" penceresi; form tipe göre gizler,
 yıldızlar, özel alan girişleri ve kök neden; çekmece değerleri ve etkin durumları gösterir.
+
+**2.6b ✅ Şablonlar, silme/geri yükleme, tipe göre görünürlük – yapılanlar (ADR 0016):**
+`tool_permissions.all_issue_types/issue_type_ids` (girdi başına görünen tipler; kişiye uyanların
+birleşimi, biri "tümü" ise hepsi — `visibleIssueTypes`); `issueAccess` görünen tipleri döner,
+`issueState` kayıt durumuna `typeVisible` ekler: oluşturan/atanan/izleyici tipten bağımsız görür,
+diğerleri görmediği tipin Issue'sunu göremez (404), o tiple açamaz ve tipi ona çeviremez.
+`issue_templates` (ad, etkin, tip, `data`): yönetici CRUD, içerik doğrulanır (tip, kök neden, özel
+alan, kişiler); üyeye etkin ve tipi görünen şablonlar `issue-config.templates`'te. Silme `POST
+/issues/:id/delete {reason?}` (yönetenler hepsini, diğerleri kendi oluşturduğunu), geri yükleme
+`POST /issues/:id/restore` (yönetenler); silineni oluşturan ve yönetenler görür, düzenlenemez
+(409) ve yorumlanamaz; bağlı işaretlemeler Issue ile gizlenir/döner. Liste `deleted=true`. Web:
+Ayarlar'da şablonlar (oluştur/düzenle/çoğalt/etkin/sil; form `IssueForm mode="template"`) ve
+araç yetkisi satırında "Görünen tipler" penceresi; "Yeni Issue"da şablon seçimi; çekmecede "Sil"
+(neden) ve silinmiş bandı + "Geri yükle"; listede "Silinenler"; görünür tip yoksa "Yeni Issue" kapalı.
 
 **Bekleyen kritik işler (kullanıcı kararı 2026-12-01: sonra yapılacak, unutulmamalı):**
 
@@ -1036,6 +1050,23 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      tıklama sırasında düğme değişip tık kaybolabilirdi. → `useMemo` ile yalnızca veri değişince.
 141. **Mutasyon "başka projenin sürümü" denetimini yakalamadı:** test rastgele kimlik kullandığı
      için istek o satıra hiç ulaşmıyordu. → kişinin gerçekten görebildiği başka projedeki PDF ile test.
+
+### 5.30 Dilim 2.6b'de eklenenler
+
+160. **Zod 4'te varsayılanlı şemanın `.partial()`'ı PATCH'te verilmeyen alanları varsayılana
+     çekebilirdi** (şablon güncellemesi `{active:false}` başlığı silebilirdi). → güncelleme şeması
+     varsayılansız ortak gövdeden (`templateBase.partial()`), oluşturma ayrı `.extend` ile varsayılanlı.
+     `exactOptionalPropertyTypes` altında `undefined` değerler birleştirmeden önce süzülür.
+161. **Birleştirilen şablon nesnesi `id`'yi de taşıyordu** ve JSON `data`'ya yazılacaktı → `data`
+     şemayla (`issueTemplateFieldsSchema.omit({typeId})`) ayrıştırılır, bilinmeyen alan atılır.
+162. **Paylaşılan yanıt şemasına alan eklenince web birim testinin sahte yanıtı ayrıştırılamadı**
+     (`issueTypes` yok → satır hiç çizilmedi, "Unable to find element"). → sahte yanıta alan eklendi;
+     şema değişikliğinde `apps/web/src/**/*.test.tsx` sahteleri de gözden geçirilir.
+163. **Silinen Issue'nun işaretlemesi:** Prisma'da isteğe bağlı ilişki süzgeci
+     `NOT: { issue: { is: { deletedAt: { not: null } } } }` (bağlantısızları da tutar); tekil
+     yüklemede `row.issue?.deletedAt` → 404.
+164. **Silme yetkisi işaretleme testinde 403 verdi:** Issue'yu başka kişi açmıştı; "tüm görünürlük"
+     yalnızca kendi oluşturduğunu siler (Forma) — test yöneticiyle siler.
 
 ### 5.29 Dilim 2.6a'da eklenenler
 
