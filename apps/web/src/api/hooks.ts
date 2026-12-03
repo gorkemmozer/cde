@@ -10,6 +10,11 @@ import {
   issueCategorySchema,
   issueConfigSchema,
   type CreateCustomFieldInput,
+  bulkIssueResultSchema,
+  issueSavedFilterSchema,
+  type CreateSavedFilterInput,
+  type IssueExportInput,
+  type UpdateSavedFilterInput,
   type CreateIssueTemplateInput,
   type UpdateIssueTemplateInput,
   type IssueConfig,
@@ -58,7 +63,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from 'react-oidc-context';
 import { z } from 'zod';
 import type { UploaderPorts } from '../upload/uploader.js';
-import { apiFetch } from './client.js';
+import { apiDownload, apiFetch, saveBlob } from './client.js';
 
 function useToken() {
   const auth = useAuth();
@@ -944,6 +949,81 @@ export function useIssueMutations(projectId: string) {
       onSuccess: (_d, v) => refresh(v.issueId),
     }),
   };
+}
+
+// --- Liste: kayıtlı süzgeçler, toplu işlemler, dışa aktarma (dilim 2.6c) ---
+
+export function useIssueFilters(projectId: string) {
+  const { getToken, enabled } = useToken();
+  return useQuery({
+    queryKey: ['projects', projectId, 'issue-filters'],
+    queryFn: () =>
+      apiFetch(`/projects/${projectId}/issue-filters`, getToken, (d) =>
+        z.array(issueSavedFilterSchema).parse(d),
+      ),
+    enabled,
+  });
+}
+
+export function useIssueFilterMutations(projectId: string) {
+  const { getToken } = useToken();
+  const qc = useQueryClient();
+  const refresh = () =>
+    qc.invalidateQueries({ queryKey: ['projects', projectId, 'issue-filters'] });
+  const parse = (d: unknown) => issueSavedFilterSchema.parse(d);
+  return {
+    create: useMutation({
+      mutationFn: (input: CreateSavedFilterInput) =>
+        apiFetch(`/projects/${projectId}/issue-filters`, getToken, parse, {
+          method: 'POST',
+          body: input,
+        }),
+      onSuccess: refresh,
+    }),
+    update: useMutation({
+      mutationFn: ({ id, ...body }: UpdateSavedFilterInput & { id: string }) =>
+        apiFetch(`/issue-filters/${id}`, getToken, parse, { method: 'PATCH', body }),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({
+      mutationFn: (id: string) =>
+        apiFetch(`/issue-filters/${id}`, getToken, none, { method: 'DELETE' }),
+      onSuccess: refresh,
+    }),
+  };
+}
+
+/** Toplu silme/geri yükleme: yapılamayanlar sonuçta nedeniyle döner */
+export function useIssueBulk(projectId: string) {
+  const { getToken } = useToken();
+  const qc = useQueryClient();
+  const options = (action: 'delete' | 'restore') => ({
+    mutationFn: (input: { ids: string[]; reason?: string }) =>
+      apiFetch(
+        `/projects/${projectId}/issues/bulk-${action}`,
+        getToken,
+        (d) => bulkIssueResultSchema.parse(d),
+        { method: 'POST', body: input },
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: issueKeys.list(projectId) }),
+  });
+  return { remove: useMutation(options('delete')), restore: useMutation(options('restore')) };
+}
+
+/** Rapor dosyasını sunucuda üretir ve indirir */
+export function useIssueExport(projectId: string) {
+  const { getToken } = useToken();
+  return useMutation({
+    mutationFn: async (input: IssueExportInput) => {
+      const { blob, fileName } = await apiDownload(
+        `/projects/${projectId}/issues/export`,
+        getToken,
+        input,
+      );
+      saveBlob(blob, fileName);
+      return fileName;
+    },
+  });
 }
 
 /** Görsel ekin kısa ömürlü önizleme adresi */

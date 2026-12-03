@@ -1,12 +1,12 @@
-import { FOLDER_LEVEL_LABELS, type PermissionReport } from '@cde/shared';
+import { FOLDER_LEVEL_LABELS, neutralizeFormula, type PermissionReport } from '@cde/shared';
 
 const BOM = String.fromCharCode(0xfeff);
 
 /**
- * CSV hücresi. `= + - @` (ve sekme/satır başı) ile başlayan değer Excel'de formül olarak çalışır
- * (CSV enjeksiyonu): başına `'` eklenir. Klasör ve kişi adlarını kullanıcılar verir.
+ * CSV hücresi: `neutralizeFormula` (`@cde/shared`, XLSX raporuyla ortak) formül olarak çalışacak
+ * değerin başına `'` ekler. Klasör ve kişi adlarını kullanıcılar verir.
  */
-export const neutralizeFormula = (v: string) => (/^[=+\-@\t\r]/.test(v) ? `'${v}` : v);
+export { neutralizeFormula };
 const csvCell = (v: string) => `"${v.replaceAll('"', '""')}"`;
 
 /** Excel'in Türkçe karakterleri doğru açması için BOM + noktalı virgül */

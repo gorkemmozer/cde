@@ -158,6 +158,11 @@ Bir iş kırmızıyken dal `main`'e birleştirilmez.
   `typeVisible` gerekir). Silme `POST /issues/:id/delete`, geri yükleme `/restore`; silinen
   düzenlenmez (409), işaretlemeleri gizlenir. Şablonlar `issue_templates` (`toTemplate`), form
   `IssueForm mode="template"`. Varsayılanlı Zod şemasından PATCH şeması türetilmez
+- Issue listesi 2.6c (ADR 0017): sorgu `issueListQuerySchema` + `matchIssue`/`sortIssues`
+  (`packages/shared/src/issue-list.ts`, API ve web ortak); API'de liste ve dışa aktarma `listIssues`
+  ile (görünürlük tek yerde). Raporlar `apps/api/src/issues/reports.ts` (exceljs, pdfkit + Noto Sans
+  `@expo-google-fonts/noto-sans`); hücre metni `neutralizeFormula` (`@cde/shared`). Dosya yanıtını
+  web `apiDownload` + `saveBlob` ile indirir. Toplu işlem her kaydı ayrı denetler, sonucu döner
 - Bildirim e-postası worker'da (`email` kuyruğu, `processEmail` idempotent); `SMTP_HOST` boşsa
   kapalı. Geliştirmede Mailpit: SMTP `localhost:1025`, gelen kutusu http://localhost:8025
 - Mantine `Popover` içeriği jsdom'da rol sorgularında gizli sayılır: testte `getByLabelText`/`getByText`

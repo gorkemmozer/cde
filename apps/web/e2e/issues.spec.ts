@@ -89,7 +89,7 @@ test('editor Issue oluşturur, fotoğraf ekler ve yorum yazar', async ({ browser
   await page.keyboard.press('Escape');
   const row = page.getByTestId('issue-1');
   await expect(row).toContainText('Yüksek');
-  await page.getByLabel('Termini geçmiş').check();
+  await page.getByText('Termini geçmiş', { exact: true }).click();
   await expect(row).toBeVisible();
   await page.getByLabel('Issue ara').fill('isi yalitimi');
   await expect(row).toBeVisible();
