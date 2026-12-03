@@ -88,14 +88,21 @@ export function createPdfCompare(container: HTMLElement, opts: PdfCompareOptions
   });
   const changed = () => opts.onChange?.(state());
 
-  /** Sayfayı önbellek tuvaline çizer: A görünüm konumunda, B kaydırmasıyla (ya da sağ yarıda) */
-  async function renderRaw(which: 'a' | 'b') {
+  /**
+   * Sayfayı yeni bir tuvale çizer: A görünüm konumunda, B kaydırmasıyla (ya da sağ yarıda). İptal
+   * edilirse null (daha yeni bir çizim başladı). Gösterilen önbellek bitmeden değiştirilmez.
+   */
+  async function renderRaw(
+    which: 'a' | 'b',
+    width: number,
+    height: number,
+  ): Promise<HTMLCanvasElement | null> {
     const page = pages[which];
-    const target = raw[which];
-    target.width = canvas.width;
-    target.height = canvas.height;
+    const target = document.createElement('canvas');
+    target.width = width;
+    target.height = height;
     const ctx = target.getContext('2d');
-    if (!page || !ctx) return;
+    if (!page || !ctx) return null;
     tasks[which]?.cancel();
     const r = dpr();
     const vp = viewport(page, view.scale * r);
@@ -115,10 +122,11 @@ export function createPdfCompare(container: HTMLElement, opts: PdfCompareOptions
     try {
       await task.promise;
     } catch (err) {
-      if ((err as { name?: string }).name === 'RenderingCancelledException') return;
+      if ((err as { name?: string }).name === 'RenderingCancelledException') return null;
       throw err;
     }
-    tasks[which] = null;
+    if (tasks[which] === task) tasks[which] = null;
+    return target;
   }
 
   /** Önbellekteki sayfayı gri tonlayıp renge boyar (yalnızca dolu pikseller) */
@@ -175,16 +183,27 @@ export function createPdfCompare(container: HTMLElement, opts: PdfCompareOptions
     ctx.globalCompositeOperation = 'source-over';
   }
 
+  /** Çizimler sıralıdır: yalnızca en son başlayan çizim bitince önbellek değişir ve gösterilir */
+  let drawSeq = 0;
   async function draw() {
     if (!pages.a || !pages.b) return;
+    const seq = ++drawSeq;
     const r = dpr();
     const { w, h } = size();
-    canvas.width = Math.max(1, Math.round(w * r));
-    canvas.height = Math.max(1, Math.round(h * r));
-    await Promise.all([renderRaw('a'), renderRaw('b')]);
-    if (disposed) return;
-    // Sürükleme sürerken gelen çizim kaydırmayı sıfırlamaz (bırakınca kalıcı kaydırmaya çevrilir);
-    // sıfırlasaydı yavaş ortamda hizalama kaybolurdu (roadmap §5.33)
+    const width = Math.max(1, Math.round(w * r));
+    const height = Math.max(1, Math.round(h * r));
+    const [a, b] = await Promise.all([
+      renderRaw('a', width, height),
+      renderRaw('b', width, height),
+    ]);
+    // İptal edilen ya da eskiyen çizim yarım önbellek göstermez (yavaş ortamda hizalama
+    // kayboluyordu, roadmap §5.33)
+    if (disposed || seq !== drawSeq || !a || !b) return;
+    raw.a = a;
+    raw.b = b;
+    canvas.width = width;
+    canvas.height = height;
+    // Sürükleme sürerken gelen çizim bekleyen kaydırmayı sıfırlamaz (bırakınca kalıcıya çevrilir)
     compose();
   }
 

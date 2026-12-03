@@ -6,7 +6,9 @@ import { api, login } from './helpers.js';
 // Sürüm karşılaştırma (dilim 2.9): üst üste (A mavi, B kırmızı, ortak koyu), hizalama, katmanlar,
 // yan yana. Tuval pikselleri sayılır (görüntüleyici kancası gerekmez).
 test.describe.configure({ mode: 'serial' });
-test.setTimeout(120_000);
+test.setTimeout(180_000);
+/** Ağır pafta yavaş ortamda (CI üretim işi) her değişiklikte saniyelerce çizilir */
+const POLL = { timeout: 30_000 };
 
 const sample = (name: string) =>
   readFileSync(fileURLToPath(new URL(`../../../samples/${name}`, import.meta.url)));
@@ -100,9 +102,7 @@ test('aynı pafta koyu çıkar; B kaydırılınca çizgiler renklenir, sıfırla
   await expect(page.getByTestId('compare-status')).toHaveText('Hazır', { timeout: 30_000 });
   // Varsayılan B: bir önceki sürüm (v1, aynı içerik)
   await expect(page.getByRole('combobox', { name: 'B sürümü' })).toHaveValue('v1');
-  await expect
-    .poll(async () => (await pixels(page)).ink, { timeout: 15_000 })
-    .toBeGreaterThan(2000);
+  await expect.poll(async () => (await pixels(page)).ink, POLL).toBeGreaterThan(2000);
   const same = await pixels(page);
   expect(same.blue + same.red).toBeLessThan(50);
 
@@ -121,14 +121,14 @@ test('aynı pafta koyu çıkar; B kaydırılınca çizgiler renklenir, sıfırla
   await page.waitForTimeout(800);
   await page.mouse.move(cx + 25, cy, { steps: 2 });
   await page.mouse.up();
-  await expect.poll(async () => (await pixels(page)).red).toBeGreaterThan(500);
+  await expect.poll(async () => (await pixels(page)).red, POLL).toBeGreaterThan(500);
   expect((await pixels(page)).blue).toBeGreaterThan(500);
   await page.getByRole('button', { name: 'Hizalamayı sıfırla' }).click();
   await expect
     .poll(async () => {
       const p = await pixels(page);
       return p.blue + p.red;
-    })
+    }, POLL)
     .toBeLessThan(50);
   await page.context().close();
 });
@@ -142,21 +142,21 @@ test('revizyonlar arasındaki farklar renkli; katmanlar, renkler, yan yana ve ba
   await expect(page.getByTestId('compare-status')).toHaveText('Hazır', { timeout: 30_000 });
   await expect(page.getByRole('combobox', { name: 'B sürümü' })).toHaveValue('v1');
   // A = REV B (yeni), B = REV A (eski): yalnız yenide olan mavi, yalnız eskide olan kırmızı
-  await expect.poll(async () => (await pixels(page)).red).toBeGreaterThan(500);
+  await expect.poll(async () => (await pixels(page)).red, POLL).toBeGreaterThan(500);
   expect((await pixels(page)).blue).toBeGreaterThan(500);
 
   // B gizlenince kırmızı kalmaz; renkler kapanınca (siyah-beyaz) mavi de kalmaz
   await page.getByLabel('B görünür').uncheck();
-  await expect.poll(async () => (await pixels(page)).red).toBeLessThan(50);
+  await expect.poll(async () => (await pixels(page)).red, POLL).toBeLessThan(50);
   expect((await pixels(page)).blue).toBeGreaterThan(500);
   await page.getByLabel('B görünür').check();
   await page.getByRole('switch', { name: 'Renkler' }).uncheck();
-  await expect.poll(async () => (await pixels(page)).blue).toBeLessThan(50);
+  await expect.poll(async () => (await pixels(page)).blue, POLL).toBeLessThan(50);
   expect((await pixels(page)).ink).toBeGreaterThan(2000);
 
   // Yan yana: iki yarıda da pafta var, renk yok
   await page.getByText('Yan yana', { exact: true }).click();
-  await expect.poll(async () => (await pixels(page, 'right')).ink).toBeGreaterThan(1000);
+  await expect.poll(async () => (await pixels(page, 'right')).ink, POLL).toBeGreaterThan(1000);
   const left = await pixels(page, 'left');
   expect(left.ink).toBeGreaterThan(1000);
   expect(left.blue + left.red).toBe(0);
