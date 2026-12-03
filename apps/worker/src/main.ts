@@ -12,8 +12,8 @@ import {
 } from '@cde/shared';
 import { Queue, Worker } from 'bullmq';
 import { loadConfig } from './config.js';
-import { ifcToFragments } from './convert/ifc.js';
-import { processConvert, type ProcessDeps } from './convert/process.js';
+import { fragmentsMeta, ifcToFragments } from './convert/ifc.js';
+import { backfillDerivativeMeta, processConvert, type ProcessDeps } from './convert/process.js';
 import { sweepPending } from './convert/sweep.js';
 import { processEmail, sweepPendingEmails } from './email/process.js';
 import { createSmtpSender } from './email/smtp.js';
@@ -37,6 +37,7 @@ const deps: ProcessDeps = {
       convert: (b) => ifcToFragments(b),
       fileName: 'model.frag',
       contentType: 'application/octet-stream',
+      meta: fragmentsMeta,
     },
   },
   log,
@@ -67,7 +68,11 @@ const sweepUploads = () =>
   sweepStaleUploads(db, (key, id) => store.abortMultipart(config.S3_BUCKET_FILES, key, id))
     .then((n) => n > 0 && console.log(`[uploads] ${n} yarım yükleme temizlendi`))
     .catch((err: unknown) => console.error('[uploads]', err));
-const sweepAll = () => Promise.all([sweep(), sweepUploads()]);
+const backfill = () =>
+  backfillDerivativeMeta(deps)
+    .then((n) => n && log(`yan bilgi tamamlandı: ${n} türev`))
+    .catch((err: unknown) => console.error('[backfill]', err));
+const sweepAll = () => Promise.all([sweep(), sweepUploads(), backfill()]);
 void sweepAll();
 const sweepTimer = setInterval(sweepAll, 5 * 60_000);
 

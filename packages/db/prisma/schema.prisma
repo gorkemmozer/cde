@@ -295,6 +295,8 @@ model Derivative {
   storageKey String?          @map("storage_key")
   error      String?
   attempts   Int              @default(0)
+  /// Dönüştürmenin yan bilgisi (2.7): Fragments için `{ coordinates }` (IFC → görüntüleyici ötelemesi)
+  meta       Json?
   createdAt  DateTime         @default(now()) @map("created_at")
   updatedAt  DateTime         @updatedAt @map("updated_at")
 
@@ -484,10 +486,13 @@ model RecordComment {
   createdAt DateTime  @default(now()) @map("created_at")
   editedAt  DateTime? @map("edited_at")
   deletedAt DateTime? @map("deleted_at")
+  /// BCF'den gelen yorumun kimliği (2.7); aynı yorum ikinci kez alınmaz
+  bcfGuid   String?   @map("bcf_guid") @db.Uuid
 
   record Record @relation(fields: [recordId], references: [id], onDelete: Cascade)
   author User   @relation(fields: [authorId], references: [id])
 
+  @@unique([recordId, bcfGuid])
   @@index([recordId, createdAt])
   @@map("record_comments")
 }
@@ -560,6 +565,8 @@ model Issue {
   rootCauseId    String?   @map("root_cause_id") @db.Uuid
   /// Özel alan değerleri (2.6a): alan kimliği → değer
   custom         Json      @default("{}")
+  /// BCF'den gelen konunun kimliği (2.7); yeniden içe aktarmada aynı Issue güncellenir
+  bcfGuid        String?   @map("bcf_guid") @db.Uuid
 
   record    Record          @relation(fields: [recordId], references: [id], onDelete: Cascade)
   type      IssueType       @relation(fields: [typeId], references: [id])
@@ -567,6 +574,7 @@ model Issue {
 
   @@index([typeId])
   @@index([rootCauseId])
+  @@index([bcfGuid])
   @@index([dueDate])
   @@map("issues")
 }

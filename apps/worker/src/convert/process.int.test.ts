@@ -5,8 +5,14 @@ import { createPrisma } from '@cde/db';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadConfig } from '../config.js';
 import { createObjectStore, createS3 } from '../storage.js';
-import { ifcToFragments } from './ifc.js';
-import { derivativeKey, processConvert, type ProcessDeps } from './process.js';
+import { fragmentsMeta, ifcToFragments } from './ifc.js';
+import { Prisma } from '@cde/db';
+import {
+  backfillDerivativeMeta,
+  derivativeKey,
+  processConvert,
+  type ProcessDeps,
+} from './process.js';
 import { sweepPending } from './sweep.js';
 
 const config = loadConfig();
@@ -26,6 +32,7 @@ const deps: ProcessDeps = {
       convert: (b) => ifcToFragments(b),
       fileName: 'model.frag',
       contentType: 'application/octet-stream',
+      meta: fragmentsMeta,
     },
   },
 };
@@ -95,6 +102,20 @@ describe('IFC → Fragments', () => {
     const frag = await store.get(config.S3_BUCKET_DERIVATIVES, d.storageKey ?? '');
     expect(frag.length).toBeGreaterThan(1000);
     expect(frag.length).toBeLessThan(IFC.length); // Fragments sıkıştırılmış (spike: ~1/5)
+    // Koordinatlar (2.7, BCF): ölçülen örnekle aynı (roadmap §5.32)
+    const coords = (d.meta as { coordinates: number[] }).coordinates;
+    expect(coords.slice(0, 3).map((v) => +v.toFixed(3))).toEqual([0.65, -4.56, 3.55]);
+  });
+
+  it('yan bilgisi olmayan hazır türev geriye dönük tamamlanır', async () => {
+    const v = await makeVersion('eski.ifc', IFC);
+    await processConvert(deps, { versionId: v.id, kind: 'fragments' }, { finalAttempt: false });
+    await db.derivative.update({
+      where: { versionId_kind: { versionId: v.id, kind: 'fragments' } },
+      data: { meta: Prisma.DbNull },
+    });
+    await backfillDerivativeMeta(deps, 1000);
+    expect((await derivative(v.id)).meta).toMatchObject({ coordinates: expect.any(Array) });
   });
 
   it('aynı iş tekrar çalıştırılabilir (idempotent): aynı anahtar, yine hazır', async () => {

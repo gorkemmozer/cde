@@ -14,3 +14,17 @@ export async function ifcToFragments(
   importer.wasm = { path: `${webIfcDir}/`, absolute: true };
   return importer.process({ bytes: ifc, ...(onProgress ? { progressCallback: onProgress } : {}) });
 }
+
+/**
+ * Fragments çıktısının yan bilgisi (dilim 2.7): modelin koordinatları. Görüntüleyici noktasını IFC
+ * dünya koordinatına çevirmek için (`viewerToIfc`, BCF). Çıktıyı tek iş parçacıklı modelle açar.
+ */
+export async function fragmentsMeta(fragments: Uint8Array): Promise<{ coordinates: number[] }> {
+  const model = new FRAGS.SingleThreadedFragmentsModel('meta', fragments);
+  try {
+    await model.ready;
+    return { coordinates: model.getCoordinates() };
+  } finally {
+    model.dispose();
+  }
+}

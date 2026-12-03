@@ -6,6 +6,7 @@ import {
   issueStatusSchema,
 } from './issues.js';
 import type { Issue } from './issues.js';
+import { bcfVersionSchema } from './bcf.js';
 import { searchKey } from './search.js';
 import { trCollator } from './sort.js';
 
@@ -223,7 +224,9 @@ export const ISSUE_EXPORT_LIMITS = { xlsx: 10_000, pdfSummary: 1000, pdfDetail: 
 
 export const issueExportSchema = z
   .object({
-    format: z.enum(['xlsx', 'pdf']),
+    format: z.enum(['xlsx', 'pdf', 'bcf']),
+    /** Yalnızca BCF: sürüm (2.1 Revit/Forma uyumlu, varsayılan) */
+    bcfVersion: bcfVersionSchema.default('2.1'),
     /** Özet (tablo) ya da ayrıntılı (Issue başına sayfa bölümü; yalnızca PDF) */
     layout: z.enum(['summary', 'detail']).default('summary'),
     title: z.string().trim().min(1, 'Başlık boş olamaz').max(200).default('Issue raporu'),
