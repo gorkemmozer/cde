@@ -40,6 +40,10 @@ export function activityText(kind: string, data: Record<string, unknown>): strin
       return data.reason ? `sildi: ${String(data.reason)}` : 'sildi';
     case 'restored':
       return 'geri yükledi';
+    case 'bcf_import':
+      return 'BCF dosyasından içe aktardı';
+    case 'bcf_update':
+      return 'BCF dosyasıyla güncelledi';
     case 'comment':
       return 'yorum yazdı';
     case 'attachment':

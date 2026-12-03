@@ -172,14 +172,15 @@ export function issueBcfRoutes({
             'too_many_topics',
             `Bir BCF dosyası en çok ${BCF_IMPORT_LIMIT} konu içerebilir`,
           );
-        const type = await db.issueType.findUnique({
-          where: { id: b.typeId },
-          include: { category: true },
-        });
-        if (!type || type.category.projectId !== projectId || !typeVisibleTo(access, type.id))
-          throw new HttpError(400, 'invalid_type', 'Issue tipi bulunamadı');
-        if (!type.active || !type.category.active)
-          throw new HttpError(400, 'inactive_type', 'Bu tip pasif; Issue açılamaz');
+        const type = b.typeId
+          ? await db.issueType.findUnique({ where: { id: b.typeId }, include: { category: true } })
+          : null;
+        if (b.typeId) {
+          if (!type || type.category.projectId !== projectId || !typeVisibleTo(access, type.id))
+            throw new HttpError(400, 'invalid_type', 'Issue tipi bulunamadı');
+          if (!type.active || !type.category.active)
+            throw new HttpError(400, 'inactive_type', 'Bu tip pasif; Issue açılamaz');
+        }
         if (b.assignee) await assertAssignable(db, projectId, access, b.assignee);
 
         const find = await existingIssues(
@@ -205,6 +206,10 @@ export function issueBcfRoutes({
           try {
             if (!t) throw new HttpError(400, 'topic_missing', 'Konu dosyada yok');
             const existing = find(t.guid);
+            const newType = () => {
+              if (!type) throw new HttpError(400, 'type_required', "Yeni Issue'lar için tip seçin");
+              return type.id;
+            };
             const err = topicError(t, existing);
             if (err) throw new HttpError(400, 'invalid_topic', err);
             const p = b.placements[t.guid];
@@ -224,7 +229,7 @@ export function issueBcfRoutes({
               db.$transaction((tx) =>
                 existing
                   ? updateFromTopic(tx, actor, projectId, existing.id, t, placement)
-                  : createFromTopic(tx, actor, projectId, type.id, t, assignee, placement),
+                  : createFromTopic(tx, actor, projectId, newType(), t, assignee, placement),
               ),
             );
             await saveAttachments(storage, db, actor, projectId, result.id, t);

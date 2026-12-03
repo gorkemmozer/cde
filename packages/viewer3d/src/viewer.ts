@@ -72,6 +72,15 @@ export interface Viewer3d {
   setPins(pins: Pin3d[]): void;
   getCamera(): CameraView;
   setCamera(view: CameraView): Promise<void>;
+  /**
+   * Yüklü modelin koordinatları (`getCoordinates()`): görüntüleyici = web-ifc + bu öteleme (BCF,
+   * `viewerToIfc`). Model yoksa null.
+   */
+  coordinates(): Promise<number[] | null>;
+  /** IFC GUID'li elemanın kutusunun merkezi (BCF içe aktarma yerleşimi); yoksa null */
+  elementPoint(guid: string): Promise<Vec3 | null>;
+  /** O anki görüntünün ortasındaki yüzey noktası (seçili elemanı olmayan BCF konusu) */
+  centerPoint(): Promise<Vec3 | null>;
   dispose(): void;
 }
 
@@ -357,6 +366,26 @@ export function createViewer3d(container: HTMLElement, opts: Viewer3dOptions): V
       const { position: p, target: t } = view;
       await world.camera.controls.setLookAt(p.x, p.y, p.z, t.x, t.y, t.z, true);
       await fragments.core.update(true);
+    },
+    async coordinates() {
+      const [model] = fragments.list.values();
+      return model ? model.getCoordinates() : null;
+    },
+    async elementPoint(guid) {
+      for (const model of fragments.list.values()) {
+        const [localId] = await model.getLocalIdsByGuids([guid]);
+        if (localId === null || localId === undefined) continue;
+        const box = await model.getMergedBox([localId]);
+        if (box.isEmpty()) continue;
+        return v3(box.getCenter(new THREE.Vector3()));
+      }
+      return null;
+    },
+    async centerPoint() {
+      const hit = (await caster.castRay({
+        position: new THREE.Vector2(0, 0),
+      })) as THREE.Intersection | null;
+      return hit ? v3(hit.point) : null;
     },
     dispose() {
       setPins([]);

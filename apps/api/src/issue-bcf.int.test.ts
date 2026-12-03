@@ -345,6 +345,16 @@ describe('BCF içe aktarma', () => {
     expect(d.activity.filter((a: { kind: string }) => a.kind === 'comment')).toHaveLength(1);
   });
 
+  it('yalnızca güncelleme için tip gerekmez; yeni konu tipsiz alınmaz', async () => {
+    const exported = readBcf((await exportBcf('admin', { ids: [placed.id] })).bytes).topics[0];
+    const fresh = topic();
+    const bytes = writeBcf([exported as BcfTopic, fresh], '2.1');
+    const r = await importBcf('mert', bytes, { typeId: null, topics: [placed.id, fresh.guid] });
+    expect(r.status).toBe(200);
+    expect(r.body.updated).toEqual([placed.id]);
+    expect(r.body.failed).toEqual([{ guid: fresh.guid, message: "Yeni Issue'lar için tip seçin" }]);
+  });
+
   it('silinmiş Issue’ya denk gelen konu alınmaz; görünmeyen/pasif tip reddedilir', async () => {
     await call('admin', 'POST', `/issues/${plain.id}/delete`, {});
     const exported = readBcf((await exportBcf('admin', { ids: [placed.id] })).bytes).topics[0];

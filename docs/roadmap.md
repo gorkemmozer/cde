@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                              |
-| ------------------ | ---------------------------------------------------------------------------- |
-| Son güncelleme     | 2026-12-03                                                                   |
-| Faz                | **Faz 2** (Issues, işaretleme, DWG)                                          |
-| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c (2.1 bekliyor) |
-| **Sıradaki dilim** | **2.7** BCF 3.0 içe/dışa aktarım                                             |
-| `main`             | CI yeşil; birim 190, entegrasyon 186, e2e 69 (+ prod yığınına karşı)         |
+|                    |                                                                                   |
+| ------------------ | --------------------------------------------------------------------------------- |
+| Son güncelleme     | 2026-12-03                                                                        |
+| Faz                | **Faz 2** (Issues, işaretleme, DWG)                                               |
+| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7 (2.1 bekliyor) |
+| **Sıradaki dilim** | **2.8** DWG (önkoşul: 2.1 DWG kararı); karar beklerse 2.9                         |
+| `main`             | CI yeşil; birim 202, entegrasyon 195, e2e 71 (+ prod yığınına karşı)              |
 
 ### Şu an çalışan özellikler
 
@@ -330,8 +330,8 @@ Agreement – kurum içi dönüştürme serbest görünüyor, ticari ürüne gö
 | 2.6a    | ✅                          | Issue ayarları: durum etkinliği, kök nedenler, özel alanlar (metin, paragraf, sayı, tarih, liste, çoklu liste), tip başına zorunlu/gizli alanlar                                                                                                         |
 | 2.6b    | ✅                          | Issue şablonları (etkin/pasif, çoğalt), silme (neden) / geri yükleme, "Silinenler", tipe göre görünürlük (yetki girdisi başına)                                                                                                                          |
 | 2.6c    | ✅                          | Süzgeç paneli (durum, tip, atanan, oluşturan, öncelik, kök neden, tarihler, yayım, liste özel alanları), hızlı ve kayıtlı süzgeçler (paylaşılan), sıralama, toplu silme/geri yükleme, XLSX ve PDF (özet/ayrıntılı) rapor; Excel içe aktarma şimdilik yok |
-| **2.7** | ⏳ **sıradaki**             | BCF 3.0 içe/dışa aktarım, 3B bakış noktaları                                                                                                                                                                                                             |
-| 2.8     | ⏳                          | DWG görüntüleyici: katmanlar, layout seçimi, birimli ölçü ve snap (2.1 sonucuna göre)                                                                                                                                                                    |
+| 2.7     | ✅                          | BCF 2.1 ve 3.0 dışa aktarma (liste, kamera + seçili eleman, yorum, ek) ve görüntüleyicide içe aktarma (elemana otomatik yerleşim, yeniden alınca güncelleme)                                                                                             |
+| **2.8** | ⏳ **sıradaki**             | DWG görüntüleyici: katmanlar, layout seçimi, birimli ölçü ve snap (2.1 sonucuna göre)                                                                                                                                                                    |
 | 2.9     | ⏳                          | Revizyon karşılaştırma: iki PDF/DWG sürümünü renkli üst üste                                                                                                                                                                                             |
 | 2.10    | ⏳                          | Files ekleri: öznitelikler, ayrıntılar paneli, klasör aboneliği, ZIP, işaretlemeli PDF, damgalar                                                                                                                                                         |
 | 2.11    | ⏳                          | Yönetim: işlem kaydı ekranı/dışa aktarım, konumlar, proje ayarları, bildirim tercihleri; çıkarılan üyenin kilitleri                                                                                                                                      |
@@ -449,6 +449,23 @@ bilgi, ayrıntılıda özel alanlar, fotoğraflar (PNG/JPEG, Issue başına 6, t
 yanıt dosyanın kendisi, audit `issue.export`. `FileStorage.read` (küçük nesne). Web: süzgeç paneli,
 hızlı süzgeç etiketleri, kayıtlı süzgeçler, sıralanabilir sütunlar, satır seçimi + toplu sil/geri
 yükle (sonuç uyarısı), "Dışa aktar" penceresi (`apiDownload` + `saveBlob`).
+
+**2.7 ✅ BCF – yapılanlar (ADR 0018):** koordinat ilişkisi ölçüldü: görüntüleyici = web-ifc + model
+koordinatı (`getCoordinates()`), web-ifc = IFC (X, Z, −Y), metre (§5.32). Worker Fragments çıktısından
+koordinatları `derivatives.meta` alanına yazar (`fragmentsMeta`, `SingleThreadedFragmentsModel`); eski
+türevler `backfillDerivativeMeta` ile taramada tamamlanır. `packages/shared/src/bcf.ts`:
+`viewerToIfc`/`ifcToViewer`, `cameraToBcf`/`cameraFromBcf`, durum/öncelik eşleme, API şemaları.
+`apps/api/src/bcf/bcf.ts`: BCF 2.1/3.0 okuma-yazma (fflate, fast-xml-parser; DOCTYPE reddi, zip
+sınırları, topic klasörü dışına çıkmayan belge yolu); yazılanlar buildingSMART XSD'lerine karşı
+xmllint ile doğrulandı. Dışa aktarma: `issues/export` `format: 'bcf'`, `bcfVersion` (≤250): konu
+kimliği Issue (BCF'den geldiyse özgün `bcf_guid`), kamera IFC dünyasında, seçili eleman, ilk görsel
+anlık görüntü, diğer ekler belge, yorumlar, kişiler e-postayla. İçe aktarma (Sorunları yönet+):
+`POST /versions/:id/bcf/preview` ve `/bcf/import` (dosya JSON'da base64, ≤50 MB; ≤100 konu):
+eşleşen Issue güncellenir (başlık, açıklama, kapalı/açık, öncelik, termin, yerleşim; yorum
+`bcf_guid` ile tekrar eklenmez), silinmişse hata; yeni konu varsayılan tip ve atananla (AssignedTo
+e-postası üyeyle eşleşirse ona) açılır; anlık görüntü ve belgeler ek olur. Yerleşimi görüntüleyici
+hesaplar (Forma auto-placement): seçili eleman modelde varsa kutusunun ortası, yoksa BCF kamerasının
+görüntü merkezi. Web: dışa aktarmada BCF (2.1/3.0), görüntüleyicide "BCF içe aktar" sihirbazı.
 
 **Bekleyen kritik işler (kullanıcı kararı 2026-12-01: sonra yapılacak, unutulmamalı):**
 
@@ -577,6 +594,7 @@ yükle (sonuç uyarısı), "Dışa aktar" penceresi (`apiDownload` + `saveBlob`)
 | Üye listesi görünürlüğü | Klasör yetkisi olmayan üye de tüm üyeleri e-postalarıyla görür (1.8a bulgu 16)                           | Faz 4         | Forma'da da üyeler görünür; dış firma sayısı artınca "yalnızca kendi şirketi" seçeneği                                   |
 | Çıkarılan üyenin kilidi | Projeden çıkarılan kişinin kilitleri kalır (1.8a bulgu 15)                                               | Faz 2         | Yönet açabilir; üye çıkarılırken kilitleri açma seçeneği                                                                 |
 | KVKK                    | Kişisel veri, dış firma kullanıcıları                                                                    | Faz 1         | Audit log ✅; saklama süreleri, aydınlatma metni                                                                         |
+| BCF ↔ Revit             | BCF dosyaları XSD'ye uygun ama gerçek Revit/BCF Manager ile gidiş-dönüş denenmedi (Faz 2 bitti tanımı)   | Faz 2         | ⚠️ Kullanıcı Revit'te dışa aktarılan BCF 2.1'i açıp düzenleyerek geri vermeli (§5.32 madde 177)                          |
 | TypeScript 7            | typescript-eslint desteklemiyor                                                                          | sürekli       | TS 6.0.3'te kal; destek gelince yükselt (ADR 0002)                                                                       |
 
 ---
@@ -1066,6 +1084,34 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      tıklama sırasında düğme değişip tık kaybolabilirdi. → `useMemo` ile yalnızca veri değişince.
 141. **Mutasyon "başka projenin sürümü" denetimini yakalamadı:** test rastgele kimlik kullandığı
      için istek o satıra hiç ulaşmıyordu. → kişinin gerçekten görebildiği başka projedeki PDF ile test.
+
+### 5.32 Dilim 2.7'de eklenenler
+
+171. **Görüntüleyici koordinatları IFC dünyasından farklı:** web-ifc `COORDINATE_TO_ORIGIN` ile
+     geometriyi öteler, Fragments kendi ötelemesini uygular ve eksen Y yukarıdır. Ölçüm (BULGARYBAR,
+     eleman 123/150/158; IFC yerleşimi (-0,5; 11,65) m): Fragments konumu = web-ifc ham konumu +
+     `getCoordinates()` [0,65; -4,56; 3,55]; web-ifc = (X, Z, −Y). → `viewerToIfc`/`ifcToViewer`
+     (`packages/shared/src/bcf.ts`, testte aynı sayılar). Web-ifc'nin koordinasyon matrisi Fragments'in
+     ötelemesiyle aynı değildir; Fragments'inki kullanılır.
+172. **Sunucu modeli açmadan kamerayı çeviremezdi** → worker dönüştürürken koordinatları türev
+     `meta` alanına yazar; `SingleThreadedFragmentsModel` Node'da çalışır (62–698 ms). Kökten
+     `import('@thatopen/fragments')` bulunamaz; denemeler `apps/worker`'dan.
+173. **fast-xml-parser'da yorum metni de `<Comment>` (Comment > Comment)**: dizi yapılan öğe
+     listesinde iç öğe de dizi oldu, metin kayboldu → `isArray` `jpath` ile iç öğeyi dışlar. 2.1'de
+     `Viewpoints` yinelenen öğe, 3.0'da kapsayıcı: 3.0'da dizi içinden `ViewPoint` okunur. 2.1
+     etiketleri yinelenen `<Labels>metin</Labels>`, 3.0'da `<Labels><Label>`.
+174. **XSD doğrulamasında yakalananlar:** 3.0'da kamera zorunlu (2.1'de değil) → kamerasız bakış
+     noktası 3.0'da `.bcfv`'siz, yalnızca anlık görüntüyle yazılır; 3.0'da `DefaultVisibility`
+     varsayılanı `false` → açıkça `true`; 2.1'de görüş açısı 45–60. XSD'ler (buildingSMART BCF-XML,
+     release_2_1/3_0) lisansı belirsiz olduğundan depoya konmadı; doğrulama yerelde xmllint ile.
+175. **Mutasyon: içe aktarmada "görünmeyen tip" ve "BCF'den gelen Issue özgün kimlikle dışa
+     aktarılır" denetimleri testsiz kaldı** (rastgele tip kimliği yine 400 veriyordu) → gerçek ama
+     görünmeyen tip ve geri dışa aktarma testi.
+176. **E2E'de indirilen dosya sonraki testte yoktu** (bağlam kapanınca Playwright siler) →
+     `download.saveAs(tmpdir)`. BCF e2e görüntüleyici kancasına dayanmaz (eleman GUID'i örnekten),
+     prod yığınına karşı da koşar.
+177. **Gerçek Revit ile gidiş-dönüş henüz denenmedi** (Faz 2 bitti tanımı): dosyalar şemaya uygun,
+     ancak Revit/BCF Manager'da açılması kullanıcı denemesi ister (açık risk, §4).
 
 ### 5.31 Dilim 2.6c'de eklenenler
 

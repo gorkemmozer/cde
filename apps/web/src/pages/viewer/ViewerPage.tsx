@@ -21,11 +21,17 @@ import {
   Text,
   Title,
 } from '@mantine/core';
-import { ISSUE_STATUS_LABELS, type Issue, type PlacementInput } from '@cde/shared';
+import { ISSUE_STATUS_LABELS, toolAtLeast, type Issue, type PlacementInput } from '@cde/shared';
 import { Badge, UnstyledButton } from '@mantine/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { useDerivativeUrl, useFileIssues, useIssueMutations } from '../../api/hooks.js';
+import {
+  useDerivativeUrl,
+  useFileIssues,
+  useIssueMutations,
+  useMyToolLevels,
+} from '../../api/hooks.js';
+import { BcfImportModal } from './BcfImportModal.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
 import { CreateIssueModal } from '../project/issues/CreateIssueModal.js';
 import { IssueDrawer } from '../project/issues/IssueDrawer.js';
@@ -62,6 +68,10 @@ export function ViewerPage() {
   // --- Issue pinleri (dilim 2.4b) ---
   const fileIssues = useFileIssues(versionId);
   const issues = useIssueMutations(projectId);
+  // BCF içe aktarma (2.7): "Sorunları yönet" ve üstü (Forma)
+  const levels = useMyToolLevels(projectId);
+  const canImportBcf = !!levels.data && toolAtLeast('issues', levels.data.issues, 'manage');
+  const [bcfOpen, setBcfOpen] = useState(false);
   const [params, setParams] = useSearchParams();
   const openIssue = params.get('issue');
   const setOpenIssue = (id: string | null) => setParams(id ? { issue: id } : {}, { replace: true });
@@ -200,6 +210,11 @@ export function ViewerPage() {
               onClick={() => setPlacing((p) => (p ? null : 'new'))}
             >
               {placing ? 'İptal – modelde noktaya tıklayın' : 'Issue ekle'}
+            </Button>
+          )}
+          {canImportBcf && ready && (
+            <Button size="xs" variant="default" onClick={() => setBcfOpen(true)}>
+              BCF içe aktar
             </Button>
           )}
           <Text size="sm" c="dimmed" data-testid="viewer-status">
@@ -377,6 +392,13 @@ export function ViewerPage() {
           </ScrollArea>
         </Paper>
       </Group>
+      <BcfImportModal
+        projectId={projectId}
+        versionId={versionId}
+        getViewer={() => viewerRef.current}
+        opened={bcfOpen}
+        onClose={() => setBcfOpen(false)}
+      />
       <CreateIssueModal
         projectId={projectId}
         opened={newPlacement !== null}

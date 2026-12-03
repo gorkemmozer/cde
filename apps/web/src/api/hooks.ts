@@ -11,6 +11,9 @@ import {
   issueConfigSchema,
   type CreateCustomFieldInput,
   bulkIssueResultSchema,
+  bcfImportResultSchema,
+  bcfPreviewSchema,
+  type BcfImportRequest,
   issueSavedFilterSchema,
   type CreateSavedFilterInput,
   type IssueExportInput,
@@ -1091,6 +1094,39 @@ export function useFileIssues(versionId: string) {
       apiFetch(`/versions/${versionId}/issues`, getToken, (d) => fileIssuesSchema.parse(d)),
     enabled,
   });
+}
+
+// --- BCF içe aktarma (dilim 2.7) ---
+
+export function useBcfImport(versionId: string, projectId: string) {
+  const { getToken } = useToken();
+  const qc = useQueryClient();
+  return {
+    preview: useMutation({
+      mutationFn: (file: string) =>
+        apiFetch(`/versions/${versionId}/bcf/preview`, getToken, (d) => bcfPreviewSchema.parse(d), {
+          method: 'POST',
+          body: { file },
+        }),
+    }),
+    run: useMutation({
+      mutationFn: (input: BcfImportRequest) =>
+        apiFetch(
+          `/versions/${versionId}/bcf/import`,
+          getToken,
+          (d) => bcfImportResultSchema.parse(d),
+          {
+            method: 'POST',
+            body: input,
+          },
+        ),
+      onSuccess: () =>
+        Promise.all([
+          qc.invalidateQueries({ queryKey: ['versions', versionId, 'issues'] }),
+          qc.invalidateQueries({ queryKey: issueKeys.list(projectId) }),
+        ]),
+    }),
+  };
 }
 
 // --- 2B işaretlemeler (dilim 2.5a) ---

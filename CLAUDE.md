@@ -163,6 +163,11 @@ Bir iş kırmızıyken dal `main`'e birleştirilmez.
   ile (görünürlük tek yerde). Raporlar `apps/api/src/issues/reports.ts` (exceljs, pdfkit + Noto Sans
   `@expo-google-fonts/noto-sans`); hücre metni `neutralizeFormula` (`@cde/shared`). Dosya yanıtını
   web `apiDownload` + `saveBlob` ile indirir. Toplu işlem her kaydı ayrı denetler, sonucu döner
+- BCF 2.7 (ADR 0018): okuma/yazma `apps/api/src/bcf/bcf.ts` (2.1 ve 3.0; yazılan XML XSD'ye uygun
+  kalmalı), koordinat dönüşümü `viewerToIfc`/`cameraToBcf` (`@cde/shared`, görüntüleyici = web-ifc +
+  `derivatives.meta.coordinates`, web-ifc = IFC (X, Z, −Y)). İçe aktarma görüntüleyicide: yerleşimi
+  istemci hesaplar (`viewer.elementPoint`/`centerPoint`), dosya JSON'da base64 (`bodyLimit` rota
+  düzeyinde). Yeni Fragments türevleri `meta` alır; eskiler worker taramasında tamamlanır
 - Bildirim e-postası worker'da (`email` kuyruğu, `processEmail` idempotent); `SMTP_HOST` boşsa
   kapalı. Geliştirmede Mailpit: SMTP `localhost:1025`, gelen kutusu http://localhost:8025
 - Mantine `Popover` içeriği jsdom'da rol sorgularında gizli sayılır: testte `getByLabelText`/`getByText`

@@ -1,4 +1,5 @@
 import {
+  BCF_EXPORT_LIMIT,
   ISSUE_EXPORT_LIMITS,
   ISSUE_PRIORITIES,
   ISSUE_PRIORITY_LABELS,
@@ -379,7 +380,8 @@ export function ExportModal({
 }) {
   const exp = useIssueExport(projectId);
   const [title, setTitle] = useState('Issue raporu');
-  const [format, setFormat] = useState<'xlsx' | 'pdf'>('xlsx');
+  const [format, setFormat] = useState<'xlsx' | 'pdf' | 'bcf'>('xlsx');
+  const [bcfVersion, setBcfVersion] = useState<'2.1' | '3.0'>('2.1');
   const [layout, setLayout] = useState<'summary' | 'detail'>('summary');
   const [options, setOptions] = useState({
     cover: true,
@@ -389,11 +391,13 @@ export function ExportModal({
   });
   const detail = format === 'pdf' && layout === 'detail';
   const limit =
-    format === 'xlsx'
-      ? ISSUE_EXPORT_LIMITS.xlsx
-      : detail
-        ? ISSUE_EXPORT_LIMITS.pdfDetail
-        : ISSUE_EXPORT_LIMITS.pdfSummary;
+    format === 'bcf'
+      ? BCF_EXPORT_LIMIT
+      : format === 'xlsx'
+        ? ISSUE_EXPORT_LIMITS.xlsx
+        : detail
+          ? ISSUE_EXPORT_LIMITS.pdfDetail
+          : ISSUE_EXPORT_LIMITS.pdfSummary;
   const count = ids.length || total;
   const option = (key: keyof typeof options, label: string) => (
     <Checkbox
@@ -425,10 +429,28 @@ export function ExportModal({
           data={[
             { value: 'xlsx', label: 'Excel (XLSX)' },
             { value: 'pdf', label: 'PDF' },
+            { value: 'bcf', label: 'BCF' },
           ]}
           value={format}
-          onChange={(v) => setFormat(v as 'xlsx' | 'pdf')}
+          onChange={(v) => setFormat(v as 'xlsx' | 'pdf' | 'bcf')}
         />
+        {format === 'bcf' && (
+          <>
+            <SegmentedControl
+              aria-label="BCF sürümü"
+              data={[
+                { value: '2.1', label: 'BCF 2.1 (Revit, Forma)' },
+                { value: '3.0', label: 'BCF 3.0' },
+              ]}
+              value={bcfVersion}
+              onChange={(v) => setBcfVersion(v as '2.1' | '3.0')}
+            />
+            <Text size="xs" c="dimmed">
+              Modele yerleştirilmiş Issue'lar kamera ve seçili elemanla, diğerleri yalnızca
+              bilgileriyle aktarılır. Yorumlar ve ekler dosyaya eklenir.
+            </Text>
+          </>
+        )}
         {format === 'pdf' && (
           <SegmentedControl
             aria-label="Rapor türü"
@@ -456,6 +478,7 @@ export function ExportModal({
               const input: IssueExportInput = {
                 format,
                 layout: format === 'pdf' ? layout : 'summary',
+                bcfVersion,
                 title: title.trim(),
                 options,
                 ...(ids.length ? { ids } : { query }),

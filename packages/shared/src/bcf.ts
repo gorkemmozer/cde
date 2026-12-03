@@ -180,8 +180,8 @@ export const bcfPlacementSchema = z.object({
 });
 export const bcfImportRequestSchema = z.object({
   file: base64,
-  /** Yeni Issue'ların tipi (Forma: varsayılan tip) */
-  typeId: z.uuid(),
+  /** Yeni Issue'ların tipi (Forma: varsayılan tip); yalnızca güncelleme varsa gerekmez */
+  typeId: z.uuid().nullable().default(null),
   /** E-postası üye ile eşleşmeyen konulara atanacak (isteğe bağlı) */
   assignee: z
     .object({ principalType: z.enum(['member', 'role', 'company']), principalId: z.uuid() })

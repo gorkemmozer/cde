@@ -40,3 +40,10 @@ describe('silme etkinliği', () => {
     expect(activityText('restored', {})).toBe('geri yükledi');
   });
 });
+
+describe('BCF etkinliği', () => {
+  it('içe aktarma ve güncelleme', () => {
+    expect(activityText('bcf_import', {})).toBe('BCF dosyasından içe aktardı');
+    expect(activityText('bcf_update', { fields: [] })).toBe('BCF dosyasıyla güncelledi');
+  });
+});
