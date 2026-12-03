@@ -407,4 +407,19 @@ describe('işaretlemeden Issue (2.5b)', () => {
     expect(copy?.issueId).not.toBeNull();
     expect(copy?.published).toBe(true);
   });
+
+  it('Issue silinince bağlı işaretleme gizlenir, geri yüklenince döner (2.6b)', async () => {
+    const linked = await db.markup.findFirstOrThrow({ where: { id: draft.id } });
+    const issueId = linked.issueId ?? '';
+    const visible = async () =>
+      ((await list('ali', v)).body.items as Markup[]).some((m) => m.id === draft.id);
+    expect(await visible()).toBe(true);
+    expect((await call('admin', 'POST', `/issues/${issueId}/delete`, {})).status).toBe(204);
+    expect(await visible()).toBe(false);
+    expect((await call('ali', 'PATCH', `/markups/${draft.id}`, { published: false })).status).toBe(
+      404,
+    );
+    expect((await call('admin', 'POST', `/issues/${issueId}/restore`)).status).toBe(200);
+    expect(await visible()).toBe(true);
+  });
 });

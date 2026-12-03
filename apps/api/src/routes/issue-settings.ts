@@ -4,6 +4,10 @@ import {
   ALWAYS_ACTIVE_STATUSES,
   configNameSchema,
   createCustomFieldSchema,
+  createIssueTemplateSchema,
+  issueTemplateFieldsSchema,
+  updateIssueTemplateSchema,
+  type IssueTemplate,
   isListKind,
   issueConfigSchema,
   ISSUE_STATUS_LABELS,
@@ -20,11 +24,23 @@ import type { Prisma, PrismaClient } from '@cde/db';
 import { getActor } from '../access/access.js';
 import { audit } from '../access/audit.js';
 import { HttpError, notFound } from '../http/errors.js';
-import { customValues, ensureIssueConfig, loadIssueConfig, typeFields } from '../issues/config.js';
+import { assertPrincipal } from '../access/principals.js';
+import {
+  assertRootCause,
+  customValues,
+  ensureIssueConfig,
+  loadCustomFields,
+  loadIssueConfig,
+  mergeCustomValues,
+  toTemplate,
+  typeFields,
+} from '../issues/config.js';
 import { issueAccess, requireIssueAdmin } from '../issues/service.js';
 import type { UserStore } from './me.js';
 
 type Tx = Prisma.TransactionClient;
+type IssueTemplateFields = Omit<IssueTemplate, 'id' | 'name' | 'active'>;
+const templateData = issueTemplateFieldsSchema.omit({ typeId: true });
 
 const projectParams = z.object({ projectId: z.uuid() });
 const idParams = z.object({ id: z.uuid() });
@@ -73,8 +89,8 @@ export function issueSettingsRoutes({ db, users }: { db: PrismaClient; users: Us
       { schema: { params: projectParams, response: configResponse } },
       async (request) => {
         const actor = await getActor(request, users);
-        await issueAccess(db, actor, request.params.projectId);
-        return loadIssueConfig(db, request.params.projectId);
+        const access = await issueAccess(db, actor, request.params.projectId);
+        return loadIssueConfig(db, request.params.projectId, access);
       },
     );
 
@@ -330,5 +346,107 @@ export function issueSettingsRoutes({ db, users }: { db: PrismaClient; users: Us
         return reply.code(204).send();
       },
     );
+
+    // --- Şablonlar (2.6b; Forma: Issue Templates) ---
+
+    /** Şablon içeriği: tip bu projede, kök neden etkin, özel alanlar tipte, kişiler projede */
+    const checkTemplate = async (tx: Tx, projectId: string, t: IssueTemplateFields) => {
+      const type = await tx.issueType.findUnique({
+        where: { id: t.typeId },
+        include: { category: { select: { projectId: true } } },
+      });
+      if (!type || type.category.projectId !== projectId)
+        throw new HttpError(400, 'invalid_type', 'Issue tipi bulunamadı');
+      if (t.rootCauseId) await assertRootCause(tx, projectId, t.rootCauseId);
+      mergeCustomValues(
+        {},
+        t.custom,
+        typeFields(type.fields),
+        await loadCustomFields(tx, projectId),
+      );
+      for (const p of [...(t.assignee ? [t.assignee] : []), ...t.watchers])
+        await assertPrincipal(tx, projectId, p.principalType, p.principalId);
+    };
+    const templateRow = ({
+      name,
+      active,
+      typeId,
+      ...data
+    }: IssueTemplateFields & { name: string; active: boolean }) => ({
+      name,
+      nameSearch: searchKey(name),
+      active,
+      typeId,
+      // Bilinen alanlar dışındakiler (ör. birleştirmeden gelen `id`) atılır
+      data: templateData.parse(data) as Prisma.InputJsonObject,
+    });
+
+    r.post(
+      '/projects/:projectId/issue-templates',
+      { schema: { params: projectParams, body: createIssueTemplateSchema, response: created } },
+      async (request, reply) => {
+        const { projectId } = request.params;
+        const { change } = await admin(request, projectId);
+        const id = randomUUID();
+        await change(
+          'issue.template.create',
+          { type: 'issue_template', id },
+          { name: request.body.name, typeId: request.body.typeId },
+          async (tx) => {
+            await checkTemplate(tx, projectId, request.body);
+            await tx.issueTemplate
+              .create({ data: { id, projectId, ...templateRow(request.body) } })
+              .catch(() => {
+                throw conflict(request.body.name);
+              });
+          },
+        );
+        return reply.code(201).send(await loadIssueConfig(db, projectId));
+      },
+    );
+
+    r.patch(
+      '/issue-templates/:id',
+      { schema: { params: idParams, body: updateIssueTemplateSchema, response: configResponse } },
+      async (request) => {
+        const { id } = request.params;
+        const row = await db.issueTemplate.findUnique({ where: { id } });
+        if (!row) throw notFound('Şablon');
+        const { change } = await admin(request, row.projectId);
+        // Verilen alanlar var olanın üzerine; birleşik içerik yeniden doğrulanır
+        const given = Object.fromEntries(
+          Object.entries(request.body).filter(([, v]) => v !== undefined),
+        ) as Partial<IssueTemplate>;
+        const merged: IssueTemplate = { ...toTemplate(row), ...given };
+        await change(
+          'issue.template.update',
+          { type: 'issue_template', id },
+          { fields: Object.keys(request.body) },
+          async (tx) => {
+            await checkTemplate(tx, row.projectId, merged);
+            await tx.issueTemplate
+              .update({ where: { id }, data: templateRow(merged) })
+              .catch(() => {
+                throw conflict(merged.name);
+              });
+          },
+        );
+        return loadIssueConfig(db, row.projectId);
+      },
+    );
+
+    r.delete('/issue-templates/:id', { schema: { params: idParams } }, async (request, reply) => {
+      const { id } = request.params;
+      const row = await db.issueTemplate.findUnique({ where: { id } });
+      if (!row) throw notFound('Şablon');
+      const { change } = await admin(request, row.projectId);
+      await change(
+        'issue.template.delete',
+        { type: 'issue_template', id },
+        { name: row.name },
+        (tx) => tx.issueTemplate.delete({ where: { id } }),
+      );
+      return reply.code(204).send();
+    });
   };
 }

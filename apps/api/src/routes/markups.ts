@@ -47,7 +47,8 @@ export function markupRoutes(db: PrismaClient, users: UserStore) {
         document: { select: { projectId: true, folderId: true, deletedAt: true } },
       },
     });
-    if (!row || row.document.deletedAt) throw notFound('İşaretleme');
+    // Silinen Issue'nun işaretlemesi Issue ile birlikte gizlenir, geri yüklenince döner (2.6b)
+    if (!row || row.document.deletedAt || row.issue?.deletedAt) throw notFound('İşaretleme');
     const access = await requireDocumentAccess(db, actor, row.document.folderId);
     const state = markupState(row, actor.id);
     if (!canMarkup(access.level, state, 'view')) throw notFound('İşaretleme');
@@ -68,6 +69,7 @@ export function markupRoutes(db: PrismaClient, users: UserStore) {
           where: {
             versionId: version.id,
             OR: [{ published: true }, { createdById: actor.id }],
+            NOT: { issue: { is: { deletedAt: { not: null } } } },
           },
           include: markupInclude,
           orderBy: { createdAt: 'asc' },

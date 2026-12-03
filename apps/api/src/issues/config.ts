@@ -11,14 +11,16 @@ import {
   validateCustomValue,
   type CustomField,
   type CustomValue,
+  issueTemplateFieldsSchema,
   type IssueConfig,
+  type IssueTemplate,
   type IssueStatus,
   type IssueTypeFields,
 } from '@cde/shared';
 import { z } from 'zod';
 import type { Prisma, PrismaClient } from '@cde/db';
 import { HttpError } from '../http/errors.js';
-import { ensureIssueTypes } from './service.js';
+import { ensureIssueTypes, type IssueAccess } from './service.js';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 const badRequest = (code: string, message: string) => new HttpError(400, code, message);
@@ -89,16 +91,67 @@ export async function loadCustomFields(db: Db, projectId: string) {
   return sortByName(rows).map(toCustomField);
 }
 
-/** Tek seferde proje yapılandırması (form ve ayarlar sayfası) */
-export async function loadIssueConfig(db: PrismaClient, projectId: string): Promise<IssueConfig> {
+const templateDataSchema = issueTemplateFieldsSchema.omit({ typeId: true }).partial();
+
+/** Saklanan şablonun API biçimi; eksik/bozuk alanlar boş sayılır */
+export function toTemplate(row: {
+  id: string;
+  name: string;
+  active: boolean;
+  typeId: string;
+  data: unknown;
+}): IssueTemplate {
+  const d = templateDataSchema.safeParse(row.data).data ?? {};
+  return {
+    id: row.id,
+    name: row.name,
+    active: row.active,
+    typeId: row.typeId,
+    title: d.title ?? '',
+    description: d.description ?? '',
+    priority: d.priority ?? null,
+    assignee: d.assignee ?? null,
+    watchers: d.watchers ?? [],
+    locationDetail: d.locationDetail ?? '',
+    rootCauseId: d.rootCauseId ?? null,
+    custom: d.custom ?? {},
+  };
+}
+
+/**
+ * Tek seferde proje yapılandırması (form ve ayarlar sayfası). `access` verilmezse (yönetici
+ * ayarları) tüm şablonlar ve tipler; verilirse kişinin görünen tipleri ve kullanabileceği şablonlar.
+ */
+export async function loadIssueConfig(
+  db: PrismaClient,
+  projectId: string,
+  access?: IssueAccess,
+): Promise<IssueConfig> {
   await ensureIssueConfig(db, projectId);
-  const [cats, statuses, causeCats, customFields] = await Promise.all([
+  const [cats, statuses, causeCats, customFields, templates] = await Promise.all([
     db.issueCategory.findMany({ where: { projectId }, include: { types: true } }),
     activeStatuses(db, projectId),
     db.issueRootCauseCategory.findMany({ where: { projectId }, include: { causes: true } }),
     loadCustomFields(db, projectId),
+    db.issueTemplate.findMany({
+      where: { projectId },
+      include: { type: { include: { category: { select: { active: true } } } } },
+    }),
   ]);
+  const admin = !access || access.level === 'admin';
+  const visible = access?.visibleTypes ?? null;
   return {
+    visibleTypeIds: visible && [...visible],
+    templates: sortByName(templates)
+      .filter(
+        (t) =>
+          admin ||
+          (t.active &&
+            t.type.active &&
+            t.type.category.active &&
+            (!visible || visible.has(t.typeId))),
+      )
+      .map(toTemplate),
     categories: sortByName(cats).map((c) => ({
       id: c.id,
       name: c.name,

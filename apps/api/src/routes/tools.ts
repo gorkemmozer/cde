@@ -26,12 +26,20 @@ const TYPE_ORDER = { all: 0, company: 1, role: 2, member: 3 } as const;
 async function loadPanel(db: Db, projectId: string, tool: Tool): Promise<ToolPermissions> {
   const entries = await db.toolPermission.findMany({
     where: { projectId, tool },
-    select: { principalType: true, principalId: true, level: true },
+    select: {
+      principalType: true,
+      principalId: true,
+      level: true,
+      allIssueTypes: true,
+      issueTypeIds: true,
+    },
   });
   const nameOf = await principalNames(db, projectId, entries);
-  const rows = entries.flatMap((e) => {
+  const rows = entries.flatMap(({ allIssueTypes, issueTypeIds, ...e }) => {
     const name = nameOf(e.principalType, e.principalId);
-    return name === undefined ? [] : [{ ...e, name }];
+    // Tipe göre görünürlük yalnızca Issues'ta (2.6b)
+    const issueTypes = tool === 'issues' && !allIssueTypes ? issueTypeIds : null;
+    return name === undefined ? [] : [{ ...e, name, issueTypes }];
   });
   rows.sort(
     (a, b) =>
@@ -91,11 +99,22 @@ export function toolRoutes(db: PrismaClient, users: UserStore) {
       async (request) => {
         const actor = await getActor(request, users);
         const { projectId, tool } = request.params;
-        const { principalType, principalId, level } = request.body;
+        const { principalType, principalId, level, issueTypes } = request.body;
         await requireProjectAccess(db, actor, projectId, 'member.manage');
         if (!(grantableToolLevels(tool) as string[]).includes(level)) {
           throw new HttpError(400, 'invalid_level', 'Bu araç için geçersiz yetki seviyesi');
         }
+        const types = issueTypes ? [...new Set(issueTypes)] : issueTypes;
+        if (types) {
+          const own = await db.issueType.count({
+            where: { id: { in: types }, category: { projectId } },
+          });
+          if (own !== types.length)
+            throw new HttpError(400, 'invalid_type', 'Issue tipi bulunamadı');
+        }
+        // Verilmezse var olan tip görünürlüğü korunur; yeni girdi tüm tipleri görür
+        const visibility =
+          types === undefined ? {} : { allIssueTypes: types === null, issueTypeIds: types ?? [] };
         return db.$transaction(async (tx) => {
           await assertPrincipal(tx, projectId, principalType, principalId);
           await tx.toolPermission.upsert({
@@ -107,8 +126,8 @@ export function toolRoutes(db: PrismaClient, users: UserStore) {
                 principalId,
               },
             },
-            create: { projectId, tool, principalType, principalId, level },
-            update: { level },
+            create: { projectId, tool, principalType, principalId, level, ...visibility },
+            update: { level, ...visibility },
           });
           await audit(tx, {
             projectId,
@@ -116,7 +135,13 @@ export function toolRoutes(db: PrismaClient, users: UserStore) {
             action: 'tool.permission.set',
             entityType: 'project',
             entityId: projectId,
-            data: { tool, principalType, principalId, level },
+            data: {
+              tool,
+              principalType,
+              principalId,
+              level,
+              ...(types !== undefined && { issueTypes: types }),
+            },
           });
           return loadPanel(tx, projectId, tool);
         });

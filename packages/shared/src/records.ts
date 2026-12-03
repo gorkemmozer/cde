@@ -19,6 +19,8 @@ export interface RecordState {
   published: boolean;
   deleted: boolean;
   participants: readonly Participant[];
+  /** Tipe göre görünürlük (2.6b): kaydın tipi kişiye açık mı; verilmezse açık */
+  typeVisible?: boolean;
 }
 
 /** Kişi (kendisi, rolü veya şirketi üzerinden) bu türde katılımcı mı? */
@@ -27,9 +29,13 @@ export const isParticipant = (r: RecordState, s: Subject, kind?: ParticipantKind
 
 export function canViewRecord(level: IssueLevel, r: RecordState, s: Subject): boolean {
   const manage = toolAtLeast('issues', level, 'manage');
-  if (r.deleted) return manage;
-  // Oluşturan, atanan ve izleyici her zaman görür (Forma notu)
-  if (r.createdById === s.userId || isParticipant(r, s)) return true;
+  const creator = r.createdById === s.userId;
+  const typeVisible = r.typeVisible !== false;
+  // Silineni yalnızca oluşturan ve (tipi görünen) yönetenler görür (Forma)
+  if (r.deleted) return creator || (manage && typeVisible);
+  // Oluşturan, atanan ve izleyici her zaman görür; tip görünürlüğü de onları kısıtlamaz (Forma)
+  if (creator || isParticipant(r, s)) return true;
+  if (!typeVisible) return false;
   if (!r.published) return manage; // taslak
   return toolAtLeast('issues', level, 'full');
 }
@@ -38,12 +44,18 @@ export type RecordAction = 'comment' | 'edit' | 'delete' | 'restore' | 'publish'
 
 export function canRecord(level: IssueLevel, r: RecordState, s: Subject, action: RecordAction) {
   if (action === 'settings') return level === 'admin';
-  if (action === 'restore') return r.deleted && toolAtLeast('issues', level, 'manage');
+  if (action === 'restore')
+    return r.deleted && r.typeVisible !== false && toolAtLeast('issues', level, 'manage');
   if (!canViewRecord(level, r, s) || r.deleted) return false;
   switch (action) {
     case 'comment':
       return true;
     case 'delete':
+      // Forma: yönetenler hepsini, diğer seviyeler kendi oluşturduğunu siler
+      return (
+        toolAtLeast('issues', level, 'manage') ||
+        (r.createdById === s.userId && toolAtLeast('issues', level, 'company'))
+      );
     case 'publish':
       return toolAtLeast('issues', level, 'manage');
     case 'edit':

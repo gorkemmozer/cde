@@ -224,11 +224,19 @@ export const issueSchema = z.object({
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   publishedAt: z.iso.datetime().nullable(),
+  /** Silinmişse zamanı (2.6b); silineni yalnızca oluşturan ve yönetenler görür */
+  deletedAt: z.iso.datetime().nullable(),
   /** Görebildiği dosyadaysa yerleşim; dosyayı göremiyorsa null ve `placementHidden` */
   placement: placementSchema.nullable(),
   placementHidden: z.boolean(),
   /** Bu kişinin yapabilecekleri (arayüz için; API yine her isteği denetler) */
-  can: z.object({ edit: z.boolean(), comment: z.boolean(), publish: z.boolean() }),
+  can: z.object({
+    edit: z.boolean(),
+    comment: z.boolean(),
+    publish: z.boolean(),
+    delete: z.boolean(),
+    restore: z.boolean(),
+  }),
 });
 export type Issue = z.infer<typeof issueSchema>;
 
@@ -242,6 +250,8 @@ export const issueListQuerySchema = z.object({
   assignedToMe: z.enum(['true', 'false']).optional(),
   overdue: z.enum(['true', 'false']).optional(),
   q: z.string().trim().max(200).optional(),
+  /** Silinenler (2.6b): yalnızca silinmiş Issue'lar listelenir */
+  deleted: z.enum(['true', 'false']).optional(),
 });
 export type IssueListQuery = z.input<typeof issueListQuerySchema>;
 export const issueListSchema = z.object({
@@ -249,6 +259,9 @@ export const issueListSchema = z.object({
   /** Kişinin araçtaki seviyesi (oluştur düğmesi vb.) */
   myLevel: issueLevelSchema,
 });
+
+/** Silme (2.6b); isteğe bağlı neden etkinliğe yazılır */
+export const deleteIssueSchema = z.object({ reason: text(2000).optional() });
 
 export const createCommentSchema = z.object({ body: text(10_000).min(1, 'Yorum boş olamaz') });
 
@@ -289,11 +302,61 @@ export const fileIssuesSchema = z.object({
 export type FileIssues = z.infer<typeof fileIssuesSchema>;
 
 /** Form ve ayarlar için tek seferde proje Issue yapılandırması (dilim 2.6a) */
+// --- Şablonlar (dilim 2.6b; Forma: Issue Templates) ---
+
+/**
+ * Şablon alanları: yeni Issue formunu doldurur. Başlangıç/termin, yerleşim, yorum ve referans
+ * şablonda yok (Forma; sabit tarih şablonda bayatlar).
+ */
+export const issueTemplateFieldsSchema = z.object({
+  title: text(300),
+  description: text(10_000),
+  typeId: z.uuid(),
+  priority: issuePrioritySchema.nullable(),
+  assignee: principalRef.nullable(),
+  watchers: z.array(principalRef).max(100),
+  locationDetail: text(500),
+  rootCauseId: z.uuid().nullable(),
+  custom: z.record(z.uuid(), customValueSchema),
+});
+export const issueTemplateSchema = issueTemplateFieldsSchema.extend({
+  id: z.uuid(),
+  name: z.string(),
+  active: z.boolean(),
+});
+export type IssueTemplate = z.infer<typeof issueTemplateSchema>;
+const templateBase = issueTemplateFieldsSchema.extend({
+  name: folderNameSchema.max(100),
+  active: z.boolean(),
+});
+/** Güncelleme: verilen alanlar değişir (varsayılan yok; PATCH diğerlerini ezmez) */
+export const updateIssueTemplateSchema = templateBase
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, 'Değişiklik yok');
+export type UpdateIssueTemplateInput = z.infer<typeof updateIssueTemplateSchema>;
+const f = issueTemplateFieldsSchema.shape;
+export const createIssueTemplateSchema = templateBase.extend({
+  active: z.boolean().default(true),
+  title: f.title.default(''),
+  description: f.description.default(''),
+  priority: f.priority.default(null),
+  assignee: f.assignee.default(null),
+  watchers: f.watchers.default([]),
+  locationDetail: f.locationDetail.default(''),
+  rootCauseId: f.rootCauseId.default(null),
+  custom: f.custom.default({}),
+});
+export type CreateIssueTemplateInput = z.input<typeof createIssueTemplateSchema>;
+
 export const issueConfigSchema = z.object({
   categories: z.array(issueCategorySchema),
   activeStatuses: z.array(issueStatusSchema),
   rootCauses: z.array(rootCauseCategorySchema),
   customFields: z.array(customFieldSchema),
+  /** Kişinin görebildiği tipler (2.6b); null = tümü. Yeni Issue yalnızca bunlarla açılır */
+  visibleTypeIds: z.array(z.uuid()).nullable(),
+  /** Yöneticiye hepsi; diğerlerine etkin ve tipi görünen şablonlar */
+  templates: z.array(issueTemplateSchema),
 });
 export type IssueConfig = z.infer<typeof issueConfigSchema>;
 

@@ -61,6 +61,8 @@ export interface ToolPermissionEntry {
   principalType: PrincipalType;
   principalId: string;
   level: string;
+  /** Issues tipe göre görünürlük (2.6b): görünen tip kimlikleri; null/yok = tüm tipler */
+  issueTypes?: readonly string[] | null;
 }
 
 /** Kişinin araçtaki etkin seviyesi */
@@ -81,6 +83,25 @@ export function toolLevel<T extends Tool>(
   return levels[best] as ToolLevel<T>;
 }
 
+/**
+ * Tipe göre görünürlük (Forma: Issue Visibility by Type, dilim 2.6b): kişiye uyan girdilerin
+ * birleşimi; bir girdi "tüm tipler" ise ya da kişi proje yöneticisiyse `null` (hepsi). Yeni tip
+ * yalnızca "tüm tipler" girdisinde kendiliğinden görünür.
+ */
+export function visibleIssueTypes(
+  entries: readonly ToolPermissionEntry[],
+  subject: Subject,
+): ReadonlySet<string> | null {
+  if (subject.isAdmin) return null;
+  const out = new Set<string>();
+  for (const e of entries) {
+    if (e.level === 'none' || e.level === 'admin' || !appliesTo(e, subject)) continue;
+    if (!e.issueTypes) return null;
+    for (const t of e.issueTypes) out.add(t);
+  }
+  return out;
+}
+
 // --- API şemaları ---
 
 export const setToolPermissionSchema = z
@@ -88,6 +109,8 @@ export const setToolPermissionSchema = z
     principalType: principalTypeSchema,
     principalId: z.string().min(1).max(64),
     level: z.string().min(1).max(32),
+    /** Yalnızca Issues: görünen tipler; null = tümü, verilmezse var olan ayar korunur */
+    issueTypes: z.array(z.uuid()).max(1000).nullable().optional(),
   })
   .refine(
     (p) =>
@@ -103,6 +126,7 @@ export const toolPermissionRowSchema = z.object({
   principalId: z.string(),
   name: z.string(),
   level: z.string(),
+  issueTypes: z.array(z.string()).nullable(),
 });
 export const toolPermissionsSchema = z.object({
   tool: toolSchema,

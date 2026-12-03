@@ -6,6 +6,7 @@ import {
   contentTypeFor,
   createCommentSchema,
   createIssueSchema,
+  deleteIssueSchema,
   downloadUrlSchema,
   fileIssuesSchema,
   issueCategorySchema,
@@ -47,10 +48,12 @@ import {
   ensureIssueTypes,
   issueAccess,
   issueInclude,
+  issueState,
   loadVisibleIssue,
   requireIssueAdmin as requireAdmin,
   resolvePlacement,
   toIssues,
+  typeVisibleTo,
   type IssueAccess,
   type IssueRow,
 } from '../issues/service.js';
@@ -62,13 +65,7 @@ import {
   mergeCustomValues,
   typeFields,
 } from '../issues/config.js';
-import {
-  createRecord,
-  notifyRecord,
-  queueEmails,
-  recordState,
-  withRecordRetry,
-} from '../records/service.js';
+import { createRecord, notifyRecord, queueEmails, withRecordRetry } from '../records/service.js';
 import { assertLinkableMarkups, linkMarkups } from '../markups/service.js';
 import type { UserStore } from './me.js';
 
@@ -402,7 +399,8 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
           where: { id: b.typeId },
           include: { category: true },
         });
-        if (!type || type.category.projectId !== projectId)
+        // Görmediği tip yokmuş gibi (2.6b)
+        if (!type || type.category.projectId !== projectId || !typeVisibleTo(access, type.id))
           throw badRequest('invalid_type', 'Issue tipi bulunamadı');
         if (!type.active || !type.category.active)
           throw badRequest('inactive_type', 'Bu tip pasif; yeni Issue açılamaz');
@@ -520,7 +518,7 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
           where: {
             projectId,
             tool: 'issues',
-            deletedAt: null,
+            deletedAt: q.deleted === 'true' ? { not: null } : null,
             ...(q.status.length && { status: { in: q.status } }),
             ...(q.typeId && { issue: { typeId: q.typeId } }),
           },
@@ -532,8 +530,7 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
         const needle = q.q ? searchKey(q.q) : '';
         const s = access.subject;
         const visible = rows.filter((row) => {
-          const state = recordState(row);
-          if (!canViewRecord(access.level, state, s)) return false;
+          if (!canViewRecord(access.level, issueState(row, access), s)) return false;
           if (needle && !searchKey(row.title).includes(needle) && String(row.number) !== q.q)
             return false;
           if (q.assignedToMe === 'true' && !isAssignedTo(row, s)) return false;
@@ -602,6 +599,12 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
         const b = request.body;
         const issue = v.row.issue;
         if (!issue) throw notFound('Issue');
+        if (v.state.deleted)
+          throw new HttpError(
+            409,
+            'issue_deleted',
+            'Silinmiş Issue düzenlenemez; önce geri yükleyin',
+          );
         const from = v.row.status as IssueStatus;
         const statusChange = b.status !== undefined && b.status !== from;
         const otherFields = Object.keys(b).some((k) => k !== 'status');
@@ -624,7 +627,10 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
                 include: { category: true },
               })
             : undefined;
-        if (newType === null || (newType && newType.category.projectId !== projectId))
+        if (
+          newType === null ||
+          (newType && (newType.category.projectId !== projectId || !typeVisibleTo(v, newType.id)))
+        )
           throw badRequest('invalid_type', 'Issue tipi bulunamadı');
         if (newType && (!newType.active || !newType.category.active))
           throw badRequest('inactive_type', 'Bu tip pasif');
@@ -833,6 +839,74 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
       },
     );
 
+    // --- Silme ve geri yükleme (2.6b) ---
+
+    r.post(
+      '/issues/:id/delete',
+      { schema: { params: idParams, body: deleteIssueSchema } },
+      async (request, reply) => {
+        const actor = await getActor(request, users);
+        const v = await loadVisibleIssue(db, actor, request.params.id);
+        if (v.state.deleted) throw new HttpError(409, 'issue_deleted', 'Issue zaten silinmiş');
+        if (!canRecord(v.level, v.state, v.subject, 'delete')) throw forbidden();
+        const reason = request.body.reason || null;
+        await db.$transaction(async (tx) => {
+          const { count } = await tx.record.updateMany({
+            where: { id: v.row.id, deletedAt: null },
+            data: { deletedAt: new Date() },
+          });
+          if (!count) throw new HttpError(409, 'issue_deleted', 'Issue zaten silinmiş');
+          await tx.recordActivity.create({
+            data: {
+              recordId: v.row.id,
+              actorId: actor.id,
+              kind: 'deleted',
+              data: reason ? { reason } : {},
+            },
+          });
+          await audit(tx, {
+            projectId: v.row.projectId,
+            actorId: actor.id,
+            action: 'issue.delete',
+            entityType: 'record',
+            entityId: v.row.id,
+            data: { number: v.row.number, ...(reason && { reason }) },
+          });
+        });
+        return reply.code(204).send();
+      },
+    );
+
+    r.post(
+      '/issues/:id/restore',
+      { schema: { params: idParams, response: { 200: issueSchema } } },
+      async (request) => {
+        const actor = await getActor(request, users);
+        const v = await loadVisibleIssue(db, actor, request.params.id);
+        if (!v.state.deleted) throw new HttpError(409, 'not_deleted', 'Issue silinmemiş');
+        if (!canRecord(v.level, v.state, v.subject, 'restore')) throw forbidden();
+        await db.$transaction(async (tx) => {
+          const { count } = await tx.record.updateMany({
+            where: { id: v.row.id, deletedAt: { not: null } },
+            data: { deletedAt: null },
+          });
+          if (!count) throw new HttpError(409, 'not_deleted', 'Issue silinmemiş');
+          await tx.recordActivity.create({
+            data: { recordId: v.row.id, actorId: actor.id, kind: 'restored', data: {} },
+          });
+          await audit(tx, {
+            projectId: v.row.projectId,
+            actorId: actor.id,
+            action: 'issue.restore',
+            entityType: 'record',
+            entityId: v.row.id,
+            data: { number: v.row.number },
+          });
+        });
+        return issueById(db, v.row.id, v);
+      },
+    );
+
     r.post(
       '/issues/:id/comments',
       {
@@ -899,11 +973,12 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
           orderBy: { number: 'desc' },
         });
         const visible = rows.filter((row) =>
-          canViewRecord(access.level, recordState(row), access.subject),
+          canViewRecord(access.level, issueState(row, access), access.subject),
         );
         return {
           items: await toIssues(db, visible, access),
-          canCreate: toolAtLeast('issues', access.level, 'company'),
+          canCreate:
+            toolAtLeast('issues', access.level, 'company') && access.visibleTypes?.size !== 0,
         };
       },
     );

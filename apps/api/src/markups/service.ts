@@ -10,8 +10,7 @@ import type { Prisma, PrismaClient } from '@cde/db';
 import type { Actor } from '../access/access.js';
 import { displayName } from '../access/principals.js';
 import { forbidden, HttpError } from '../http/errors.js';
-import { issueAccess } from '../issues/service.js';
-import { recordState } from '../records/service.js';
+import { issueAccess, issueState } from '../issues/service.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -26,6 +25,7 @@ export const markupInclude = {
       publishedAt: true,
       deletedAt: true,
       participants: { select: { kind: true, principalType: true, principalId: true } },
+      issue: { select: { typeId: true } },
     },
   },
 } satisfies Prisma.MarkupInclude;
@@ -46,7 +46,7 @@ export async function issueVisibility(
 ): Promise<(issue: NonNullable<MarkupRow['issue']>) => boolean> {
   if (!rows.some((r) => r.issue)) return () => false;
   const access = await issueAccess(db, actor, projectId);
-  return (issue) => canViewRecord(access.level, recordState(issue), access.subject);
+  return (issue) => canViewRecord(access.level, issueState(issue, access), access.subject);
 }
 
 export function toMarkup(

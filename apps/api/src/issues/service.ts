@@ -15,7 +15,10 @@ import {
   type IssueLevel,
   type IssueStatus,
   type PrincipalType,
+  type RecordState,
   type Subject,
+  toolLevel,
+  visibleIssueTypes,
 } from '@cde/shared';
 import type { Prisma, PrismaClient } from '@cde/db';
 import {
@@ -25,7 +28,6 @@ import {
   type Actor,
 } from '../access/access.js';
 import { displayName, principalNames } from '../access/principals.js';
-import { loadToolLevel } from '../access/tools.js';
 import { forbidden, HttpError, notFound } from '../http/errors.js';
 import { recordState } from '../records/service.js';
 import { customValues } from './config.js';
@@ -77,12 +79,50 @@ export type IssueRow = Prisma.RecordGetPayload<{ include: typeof issueInclude }>
 export interface IssueAccess {
   subject: Subject;
   level: IssueLevel;
+  /** Tipe göre görünürlük (2.6b): görünen tip kimlikleri; null = tümü */
+  visibleTypes: ReadonlySet<string> | null;
 }
 
-/** Projedeki Issues seviyem (üye olmayana 404) */
+/** Projedeki Issues seviyem ve görünen tiplerim (üye olmayana 404) */
 export async function issueAccess(db: Db, actor: Actor, projectId: string): Promise<IssueAccess> {
   const subject = await requireProjectAccess(db as PrismaClient, actor, projectId, 'project.read');
-  return { subject, level: await loadToolLevel(db, projectId, 'issues', subject) };
+  const rows = subject.isAdmin
+    ? []
+    : await db.toolPermission.findMany({
+        where: { projectId, tool: 'issues' },
+        select: {
+          principalType: true,
+          principalId: true,
+          level: true,
+          allIssueTypes: true,
+          issueTypeIds: true,
+        },
+      });
+  const entries = rows.map((e) => ({
+    principalType: e.principalType,
+    principalId: e.principalId,
+    level: e.level,
+    issueTypes: e.allIssueTypes ? null : e.issueTypeIds,
+  }));
+  return {
+    subject,
+    level: toolLevel('issues', entries, subject),
+    visibleTypes: visibleIssueTypes(entries, subject),
+  };
+}
+
+export const typeVisibleTo = (access: Pick<IssueAccess, 'visibleTypes'>, typeId: string) =>
+  !access.visibleTypes || access.visibleTypes.has(typeId);
+
+/** Issue kaydının görünürlük durumu: ortak kayıt durumu + tipin kişiye açıklığı */
+export function issueState(
+  row: Parameters<typeof recordState>[0] & { issue?: { typeId: string } | null },
+  access: Pick<IssueAccess, 'visibleTypes'>,
+): RecordState {
+  return {
+    ...recordState(row),
+    typeVisible: !row.issue || typeVisibleTo(access, row.issue.typeId),
+  };
 }
 
 /** Görebildiği Issue (göremediği, silinmiş, başka araca ait veya yok: 404) */
@@ -92,7 +132,7 @@ export async function loadVisibleIssue(db: Db, actor: Actor, recordId: string) {
   const access = await issueAccess(db, actor, row.projectId).catch(() => {
     throw notFound('Issue');
   });
-  const state = recordState(row);
+  const state = issueState(row, access);
   if (!canViewRecord(access.level, state, access.subject)) throw notFound('Issue');
   return { row, state, ...access };
 }
@@ -119,7 +159,7 @@ export async function toIssues(db: Db, rows: IssueRow[], access: IssueAccess): P
   return rows.map((r) => {
     const issue = r.issue;
     if (!issue) throw new Error(`Issue alanları yok: ${r.id}`);
-    const state = recordState(r);
+    const state = issueState(r, access);
     const ref = (p: { principalType: PrincipalType; principalId: string }) => ({
       principalType: p.principalType as 'member' | 'role' | 'company',
       principalId: p.principalId,
@@ -153,6 +193,7 @@ export async function toIssues(db: Db, rows: IssueRow[], access: IssueAccess): P
       createdAt: r.createdAt.toISOString(),
       updatedAt: r.updatedAt.toISOString(),
       publishedAt: r.publishedAt?.toISOString() ?? null,
+      deletedAt: r.deletedAt?.toISOString() ?? null,
       placement: p && placementVisible ? toPlacement(p) : null,
       placementHidden: !!p && !placementVisible,
       can: {
@@ -160,7 +201,10 @@ export async function toIssues(db: Db, rows: IssueRow[], access: IssueAccess): P
         comment: canRecord(access.level, state, access.subject, 'comment'),
         publish:
           !state.published &&
+          !state.deleted &&
           canChangeIssueStatus(access.level, state, access.subject, 'draft', 'open'),
+        delete: canRecord(access.level, state, access.subject, 'delete'),
+        restore: canRecord(access.level, state, access.subject, 'restore'),
       },
     };
   });

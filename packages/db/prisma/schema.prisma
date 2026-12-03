@@ -114,6 +114,7 @@ model Project {
   issueSettings   IssueSettings?
   rootCauseCats   IssueRootCauseCategory[]
   customFields    IssueCustomField[]
+  issueTemplates  IssueTemplate[]
   records         Record[]
   notifications   Notification[]
 
@@ -359,6 +360,9 @@ model ToolPermission {
   principalType PrincipalType @map("principal_type")
   principalId   String        @map("principal_id")
   level         String
+  /// Issues tipe göre görünürlük (2.6b): `allIssueTypes` ya da `issueTypeIds` listesi
+  allIssueTypes Boolean       @default(true) @map("all_issue_types")
+  issueTypeIds  String[]      @default([]) @map("issue_type_ids")
   createdAt     DateTime      @default(now()) @map("created_at")
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
@@ -532,8 +536,9 @@ model IssueType {
   fields     Json     @default("{}")
   createdAt  DateTime @default(now()) @map("created_at")
 
-  category IssueCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  issues   Issue[]
+  category  IssueCategory   @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  issues    Issue[]
+  templates IssueTemplate[]
 
   @@unique([categoryId, nameSearch])
   @@map("issue_types")
@@ -621,6 +626,26 @@ model IssueCustomField {
 
   @@unique([projectId, nameSearch])
   @@map("issue_custom_fields")
+}
+
+/// Issue şablonu (2.6b; Forma: Issue Templates): yeni Issue formunu doldurur. `data` tip dışındaki
+/// alanlar (`issueTemplateFieldsSchema`)
+model IssueTemplate {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  projectId  String   @map("project_id") @db.Uuid
+  name       String
+  nameSearch String   @map("name_search")
+  active     Boolean  @default(true)
+  typeId     String   @map("type_id") @db.Uuid
+  data       Json     @default("{}")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  project Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  type    IssueType @relation(fields: [typeId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, nameSearch])
+  @@map("issue_templates")
 }
 
 /// Issue'nun dosya sürümündeki yeri (dilim 2.4). PDF: sayfa + sayfa oranı (0–1, sayfanın kendi

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Subject } from './permissions.js';
 import { canAssignTo, canRecord, canViewRecord, type RecordState } from './records.js';
-import { grantableToolLevels, ISSUE_LEVELS, toolLevel, type IssueLevel } from './tools.js';
+import {
+  grantableToolLevels,
+  ISSUE_LEVELS,
+  toolLevel,
+  visibleIssueTypes,
+  type IssueLevel,
+} from './tools.js';
 
 const ali: Subject = { isAdmin: false, userId: 'ali', roleIds: ['mimar'], companyId: 'abc' };
 const e = (
@@ -88,14 +94,51 @@ describe('canViewRecord', () => {
     expect(canViewRecord('manage', rec({ published: false }), ali)).toBe(true);
   });
 
-  it('atanan/izleyici erişimi olmasa da görür; silineni yalnızca yönet ve üstü', () => {
+  it('atanan/izleyici erişimi olmasa da görür; silineni oluşturan ve yönet ve üstü', () => {
     const watched = rec({
       participants: [{ kind: 'watcher', principalType: 'member', principalId: 'ali' }],
     });
     expect(canViewRecord('none', watched, ali)).toBe(true);
     expect(canViewRecord('none', rec(), ali)).toBe(false);
-    expect(canViewRecord('full', rec({ deleted: true, createdById: 'ali' }), ali)).toBe(false);
+    expect(canViewRecord('full', rec({ deleted: true, createdById: 'ali' }), ali)).toBe(true);
+    expect(canViewRecord('full', rec({ deleted: true }), ali)).toBe(false);
     expect(canViewRecord('manage', rec({ deleted: true }), ali)).toBe(true);
+    expect(canViewRecord('manage', rec({ deleted: true, typeVisible: false }), ali)).toBe(false);
+  });
+
+  it('tipi görünmeyen kaydı yalnızca oluşturan, atanan ve izleyici görür (2.6b)', () => {
+    const hidden = { typeVisible: false } as const;
+    expect(canViewRecord('manage', rec(hidden), ali)).toBe(false);
+    expect(canViewRecord('full', rec(hidden), ali)).toBe(false);
+    expect(canViewRecord('full', rec({ ...hidden, createdById: 'ali' }), ali)).toBe(true);
+    expect(
+      canViewRecord(
+        'company',
+        rec({
+          ...hidden,
+          participants: [{ kind: 'watcher', principalType: 'company', principalId: 'abc' }],
+        }),
+        ali,
+      ),
+    ).toBe(true);
+  });
+});
+
+describe('visibleIssueTypes', () => {
+  const entry = (principalId: string, issueTypes: string[] | null) => ({
+    principalType: 'member' as const,
+    principalId,
+    level: 'full',
+    issueTypes,
+  });
+  it('uyan girdilerin birleşimi; biri "tümü" ise ya da yöneticiyse null', () => {
+    expect(visibleIssueTypes([entry('ali', ['a']), entry('ali', ['b'])], ali)).toEqual(
+      new Set(['a', 'b']),
+    );
+    expect(visibleIssueTypes([entry('ali', ['a']), entry('ali', null)], ali)).toBeNull();
+    expect(visibleIssueTypes([entry('ayse', null), entry('ali', [])], ali)).toEqual(new Set());
+    expect(visibleIssueTypes([entry('ali', ['a'])], { ...ali, isAdmin: true })).toBeNull();
+    expect(visibleIssueTypes([], ali)).toEqual(new Set());
   });
 });
 
@@ -122,9 +165,19 @@ describe('canRecord', () => {
     ).toBe(false);
   });
 
-  it('silme, yayımlama, geri yükleme yönet ve üstü; ayarlar yalnızca yönetici', () => {
+  it('silme: yönetenler hepsini, diğerleri kendi oluşturduğunu; geri yükleme yönet ve üstü', () => {
     expect(canRecord('full', rec(), ali, 'delete')).toBe(false);
+    expect(canRecord('full', rec({ createdById: 'ali' }), ali, 'delete')).toBe(true);
+    expect(canRecord('company', rec({ createdById: 'ali' }), ali, 'delete')).toBe(true);
+    expect(canRecord('none', rec({ createdById: 'ali' }), ali, 'delete')).toBe(false);
     expect(canRecord('manage', rec(), ali, 'delete')).toBe(true);
+    expect(canRecord('manage', rec({ deleted: true }), ali, 'delete')).toBe(false);
+    expect(canRecord('full', rec({ deleted: true, createdById: 'ali' }), ali, 'restore')).toBe(
+      false,
+    );
+    expect(canRecord('manage', rec({ deleted: true, typeVisible: false }), ali, 'restore')).toBe(
+      false,
+    );
     expect(canRecord('manage', rec({ published: false }), ali, 'publish')).toBe(true);
     expect(canRecord('manage', rec({ deleted: true }), ali, 'restore')).toBe(true);
     expect(canRecord('manage', rec(), ali, 'restore')).toBe(false);
