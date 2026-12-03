@@ -1,4 +1,11 @@
 import { z } from 'zod';
+import {
+  customFieldSchema,
+  customValueSchema,
+  customValuesInputSchema,
+  issueTypeFieldsSchema,
+  rootCauseCategorySchema,
+} from './issue-config.js';
 import { folderNameSchema } from './projects.js';
 import { principalTypeSchema, type Subject } from './permissions.js';
 import { canRecord, type RecordState } from './records.js';
@@ -8,7 +15,7 @@ import { issueLevelSchema, toolAtLeast, type IssueLevel } from './tools.js';
  * Issues (dilim 2.3). Ortak kayıt altyapısı ADR 0013; burada aracın kendi alanları ve kuralları.
  */
 
-/** Forma durum kümesi. 2.3'te varsayılan açık olanlar; diğerlerini yönetici 2.6'da açar. */
+/** Forma durum kümesi. `ACTIVE_ISSUE_STATUSES` varsayılan etkinler; yönetici değiştirir (2.6a). */
 export const ISSUE_STATUSES = [
   'draft',
   'open',
@@ -70,9 +77,11 @@ export function canChangeIssueStatus(
   s: Subject,
   from: IssueStatus,
   to: IssueStatus,
+  /** Projede etkin durumlar (yönetici ayarı); pasif duruma geçilemez */
+  active: readonly IssueStatus[] = ACTIVE_ISSUE_STATUSES,
 ): boolean {
   if (from === to) return true;
-  if (!ACTIVE_ISSUE_STATUSES.includes(to)) return false;
+  if (!active.includes(to)) return false;
   const manage = toolAtLeast('issues', level, 'manage');
   if (to === 'draft') return manage;
   if (from === 'draft') return manage || r.createdById === s.userId;
@@ -94,6 +103,8 @@ export const issueTypeSchema = z.object({
   categoryId: z.uuid(),
   name: z.string(),
   active: z.boolean(),
+  /** Alan yönetimi (dilim 2.6a) */
+  fields: issueTypeFieldsSchema,
 });
 export const issueCategorySchema = z.object({
   id: z.uuid(),
@@ -104,7 +115,7 @@ export const issueCategorySchema = z.object({
 export type IssueCategory = z.infer<typeof issueCategorySchema>;
 export const issueTypeNameSchema = folderNameSchema.max(100);
 export const updateIssueTypeSchema = z
-  .object({ name: issueTypeNameSchema, active: z.boolean() })
+  .object({ name: issueTypeNameSchema, active: z.boolean(), fields: issueTypeFieldsSchema })
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'Değişiklik yok');
 
@@ -161,6 +172,9 @@ export const createIssueSchema = z.object({
   placement: placementInputSchema.nullable().default(null),
   /** İşaretlemeden Issue (dilim 2.5b): aynı PDF sürümü ve sayfadaki işaretlemeler bağlanır */
   markupIds: z.array(z.uuid()).max(50).default([]),
+  rootCauseId: z.uuid().nullable().default(null),
+  /** Özel alan değerleri (dilim 2.6a): alan kimliği → değer */
+  custom: customValuesInputSchema.default({}),
 });
 export type CreateIssueInput = z.input<typeof createIssueSchema>;
 
@@ -177,6 +191,9 @@ export const updateIssueSchema = z
     dueDate: dateOnly.nullable(),
     locationDetail: text(500).nullable(),
     placement: placementInputSchema.nullable(),
+    rootCauseId: z.uuid().nullable(),
+    /** Verilen alanlar değişir; null siler, verilmeyenler aynen kalır */
+    custom: customValuesInputSchema,
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'Değişiklik yok');
@@ -194,6 +211,9 @@ export const issueSchema = z.object({
   status: issueStatusSchema,
   priority: issuePrioritySchema.nullable(),
   type: z.object({ id: z.uuid(), name: z.string(), category: z.string() }),
+  rootCause: z.object({ id: z.uuid(), name: z.string(), category: z.string() }).nullable(),
+  /** Özel alan değerleri (tipten kaldırılmış alanınki de saklanır) */
+  custom: z.record(z.string(), customValueSchema),
   assignee: principalOut.nullable(),
   watchers: z.array(principalOut),
   startDate: dateOnly.nullable(),
@@ -266,3 +286,16 @@ export const fileIssuesSchema = z.object({
   canCreate: z.boolean(),
 });
 export type FileIssues = z.infer<typeof fileIssuesSchema>;
+
+/** Form ve ayarlar için tek seferde proje Issue yapılandırması (dilim 2.6a) */
+export const issueConfigSchema = z.object({
+  categories: z.array(issueCategorySchema),
+  activeStatuses: z.array(issueStatusSchema),
+  rootCauses: z.array(rootCauseCategorySchema),
+  customFields: z.array(customFieldSchema),
+});
+export type IssueConfig = z.infer<typeof issueConfigSchema>;
+
+export const setActiveStatusesSchema = z.object({
+  active: z.array(issueStatusSchema).min(1),
+});

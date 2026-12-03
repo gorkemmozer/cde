@@ -14,6 +14,8 @@ import {
   issueListSchema,
   issueSchema,
   issueTypeNameSchema,
+  missingRequiredFields,
+  requiredFieldsMessage,
   MAX_ATTACHMENT_BYTES,
   partCountFor,
   partSizeFor,
@@ -25,6 +27,7 @@ import {
   updateIssueTypeSchema,
   uploadSessionSchema,
   type Attachment,
+  type IssueFieldValues,
   type IssueStatus,
   type PrincipalRef,
   type Subject,
@@ -45,10 +48,20 @@ import {
   issueAccess,
   issueInclude,
   loadVisibleIssue,
+  requireIssueAdmin as requireAdmin,
   resolvePlacement,
   toIssues,
   type IssueAccess,
+  type IssueRow,
 } from '../issues/service.js';
+import {
+  activeStatuses,
+  assertRootCause,
+  customValues,
+  loadCustomFields,
+  mergeCustomValues,
+  typeFields,
+} from '../issues/config.js';
 import {
   createRecord,
   notifyRecord,
@@ -216,6 +229,7 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
           categoryId: c.id,
           name: t.name,
           active: t.active,
+          fields: typeFields(t.fields),
         })),
       }));
     };
@@ -232,11 +246,8 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
       },
     );
 
-    /** Ayarlar (kategori/tip) yalnızca araç yöneticisi */
-    const requireIssueAdmin = async (actor: Actor, projectId: string) => {
-      const access = await issueAccess(db, actor, projectId);
-      if (access.level !== 'admin') throw forbidden();
-    };
+    const requireIssueAdmin = (actor: Actor, projectId: string) =>
+      requireAdmin(db, actor, projectId);
 
     r.post(
       '/projects/:projectId/issue-categories',
@@ -330,7 +341,17 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
                 )?.category.projectId;
           if (!projectId) throw notFound(kind === 'category' ? 'Kategori' : 'Tip');
           await requireIssueAdmin(actor, projectId);
-          const { name, active } = request.body;
+          const { name, active, fields } = request.body;
+          if (fields) {
+            if (kind === 'category')
+              throw badRequest('invalid_fields', 'Alanlar tip düzeyinde yönetilir');
+            // Tipe eklenen özel alanlar bu projenin olmalı
+            const own = await db.issueCustomField.count({
+              where: { projectId, id: { in: fields.custom } },
+            });
+            if (own !== new Set(fields.custom).size)
+              throw badRequest('invalid_field', 'Özel alan bulunamadı');
+          }
           const data = {
             ...(name !== undefined && { name, nameSearch: searchKey(name) }),
             ...(active !== undefined && { active }),
@@ -339,7 +360,13 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
             const update =
               kind === 'category'
                 ? tx.issueCategory.update({ where: { id }, data })
-                : tx.issueType.update({ where: { id }, data });
+                : tx.issueType.update({
+                    where: { id },
+                    data: {
+                      ...data,
+                      ...(fields && { fields: { ...fields, custom: [...new Set(fields.custom)] } }),
+                    },
+                  });
             await update.catch(() => {
               throw new HttpError(409, 'conflict', `"${name}" adı zaten kullanılıyor`);
             });
@@ -379,6 +406,33 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
           throw badRequest('invalid_type', 'Issue tipi bulunamadı');
         if (!type.active || !type.category.active)
           throw badRequest('inactive_type', 'Bu tip pasif; yeni Issue açılamaz');
+        const [active, customFields] = await Promise.all([
+          activeStatuses(db, projectId),
+          loadCustomFields(db, projectId),
+        ]);
+        if (!b.draft && !active.includes(b.status))
+          throw badRequest('inactive_status', 'Bu durum projede kullanılmıyor');
+        if (b.rootCauseId) await assertRootCause(db, projectId, b.rootCauseId);
+        const fields = typeFields(type.fields);
+        const custom = mergeCustomValues({}, b.custom, fields, customFields).values;
+        if (!b.draft) {
+          const missing = missingRequiredFields(
+            fields,
+            {
+              description: b.description ?? null,
+              assignee: b.assignee,
+              watchers: b.watchers,
+              priority: b.priority,
+              startDate: b.startDate,
+              dueDate: b.dueDate,
+              locationDetail: b.locationDetail,
+              rootCause: b.rootCauseId,
+              custom,
+            },
+            customFields,
+          );
+          if (missing.length) throw badRequest('required_fields', requiredFieldsMessage(missing));
+        }
         const placement = b.placement
           ? await resolvePlacement(db, actor, projectId, b.placement)
           : null;
@@ -413,6 +467,8 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
                 startDate: dateIn(b.startDate),
                 dueDate: dateIn(b.dueDate),
                 locationDetail: b.locationDetail || null,
+                rootCauseId: b.rootCauseId,
+                custom,
               },
             });
             if (placement) {
@@ -549,12 +605,67 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
         const from = v.row.status as IssueStatus;
         const statusChange = b.status !== undefined && b.status !== from;
         const otherFields = Object.keys(b).some((k) => k !== 'status');
+        const projectId = v.row.projectId;
+        const [active, customFields] = await Promise.all([
+          activeStatuses(db, projectId),
+          loadCustomFields(db, projectId),
+        ]);
         if (
           statusChange &&
-          !canChangeIssueStatus(v.level, v.state, v.subject, from, b.status as IssueStatus)
+          !canChangeIssueStatus(v.level, v.state, v.subject, from, b.status as IssueStatus, active)
         )
           throw new HttpError(403, 'forbidden', 'Bu durum değişikliği için yetkiniz yok');
         if (otherFields && !canRecord(v.level, v.state, v.subject, 'edit')) throw forbidden();
+
+        const newType =
+          b.typeId !== undefined && b.typeId !== issue.typeId
+            ? await db.issueType.findUnique({
+                where: { id: b.typeId },
+                include: { category: true },
+              })
+            : undefined;
+        if (newType === null || (newType && newType.category.projectId !== projectId))
+          throw badRequest('invalid_type', 'Issue tipi bulunamadı');
+        if (newType && (!newType.active || !newType.category.active))
+          throw badRequest('inactive_type', 'Bu tip pasif');
+        const rootCauseChanged = b.rootCauseId !== undefined && b.rootCauseId !== issue.rootCauseId;
+        const newRootCause =
+          rootCauseChanged && b.rootCauseId
+            ? await assertRootCause(db, projectId, b.rootCauseId)
+            : null;
+
+        // Özel alanlar ve zorunluluk: değişiklik yeni bir zorunlu alanı boşaltamaz; yayımlanırken
+        // (taslaktan çıkarken) hepsi dolu olmalı. Yalnızca durum değiştiren atanan engellenmez.
+        const oldFields = typeFields(issue.type.fields);
+        const fields = newType ? typeFields(newType.fields) : oldFields;
+        const merged = mergeCustomValues(
+          customValues(issue.custom),
+          b.custom ?? {},
+          fields,
+          customFields,
+        );
+        const before = fieldValues(v.row);
+        const after: IssueFieldValues = {
+          description: b.description === undefined ? before.description : b.description,
+          assignee: b.assignee === undefined ? before.assignee : b.assignee,
+          watchers: b.watchers ?? before.watchers,
+          priority: b.priority === undefined ? before.priority : b.priority,
+          startDate: b.startDate === undefined ? before.startDate : b.startDate,
+          dueDate: b.dueDate === undefined ? before.dueDate : b.dueDate,
+          locationDetail: b.locationDetail === undefined ? before.locationDetail : b.locationDetail,
+          rootCause: b.rootCauseId === undefined ? before.rootCause : b.rootCauseId,
+          custom: merged.values,
+        };
+        const toStatus = (b.status ?? from) as IssueStatus;
+        if (toStatus !== 'draft') {
+          const was = new Set(
+            from === 'draft' ? [] : missingRequiredFields(oldFields, before, customFields),
+          );
+          const missing = missingRequiredFields(fields, after, customFields).filter(
+            (f) => !was.has(f),
+          );
+          if (missing.length) throw badRequest('required_fields', requiredFieldsMessage(missing));
+        }
 
         const currentAssignee = v.row.participants.find((p) => p.kind === 'assignee');
         const assigneeChanged =
@@ -572,22 +683,15 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
           : null;
 
         const { emailIds } = await db.$transaction(async (tx) => {
-          const changes: { field: string; from: unknown; to: unknown }[] = [];
+          const changes: { field: string; label?: string; from: unknown; to: unknown }[] = [];
           const note = (field: string, a: unknown, c: unknown) => {
             if (JSON.stringify(a ?? null) !== JSON.stringify(c ?? null))
               changes.push({ field, from: a ?? null, to: c ?? null });
           };
-          if (b.typeId !== undefined && b.typeId !== issue.typeId) {
-            const type = await tx.issueType.findUnique({
-              where: { id: b.typeId },
-              include: { category: true },
-            });
-            if (!type || type.category.projectId !== v.row.projectId)
-              throw badRequest('invalid_type', 'Issue tipi bulunamadı');
-            if (!type.active || !type.category.active)
-              throw badRequest('inactive_type', 'Bu tip pasif');
-            note('type', issue.type.name, type.name);
-          }
+          if (newType) note('type', issue.type.name, newType.name);
+          if (rootCauseChanged) note('rootCause', issue.rootCause?.name, newRootCause);
+          for (const c of merged.changes)
+            changes.push({ field: 'custom', label: c.name, from: c.from, to: c.to });
           if (b.assignee) await assertAssignable(tx, v.row.projectId, v, b.assignee);
           const oldWatchers = v.row.participants.filter((p) => p.kind === 'watcher');
           if (b.watchers) {
@@ -622,7 +726,6 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
               b.assignee ? key(b.assignee) : null,
             );
 
-          const toStatus = (b.status ?? from) as IssueStatus;
           const publishing = from === 'draft' && toStatus !== 'draft';
           const unpublishing = from !== 'draft' && toStatus === 'draft';
           await tx.record.update({
@@ -643,6 +746,8 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
               ...(b.startDate !== undefined && { startDate: dateIn(b.startDate) }),
               ...(b.dueDate !== undefined && { dueDate: dateIn(b.dueDate) }),
               ...(b.locationDetail !== undefined && { locationDetail: b.locationDetail || null }),
+              ...(b.rootCauseId !== undefined && { rootCauseId: b.rootCauseId }),
+              ...(merged.changes.length && { custom: merged.values }),
             },
           });
           if (placement !== undefined) {
@@ -925,6 +1030,23 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
       });
       return reply.code(204).send();
     });
+  };
+}
+
+/** Zorunluluk denetimi için kaydın mevcut alan değerleri */
+function fieldValues(row: IssueRow): IssueFieldValues {
+  const issue = row.issue;
+  const d = (x: Date | null | undefined) => x?.toISOString().slice(0, 10) ?? null;
+  return {
+    description: issue?.description ?? null,
+    assignee: row.participants.find((p) => p.kind === 'assignee') ?? null,
+    watchers: row.participants.filter((p) => p.kind === 'watcher'),
+    priority: issue?.priority ?? null,
+    startDate: d(issue?.startDate),
+    dueDate: d(issue?.dueDate),
+    locationDetail: issue?.locationDetail ?? null,
+    rootCause: issue?.rootCauseId ?? null,
+    custom: customValues(issue?.custom),
   };
 }
 

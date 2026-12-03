@@ -104,13 +104,16 @@ model Project {
   createdById String    @map("created_by_id") @db.Uuid
   archivedAt  DateTime? @map("archived_at")
 
-  createdBy       User             @relation(fields: [createdById], references: [id])
+  createdBy       User                     @relation(fields: [createdById], references: [id])
   members         ProjectMember[]
   folders         Folder[]
   documents       Document[]
   auditLogs       AuditLog[]
   toolPermissions ToolPermission[]
   issueCategories IssueCategory[]
+  issueSettings   IssueSettings?
+  rootCauseCats   IssueRootCauseCategory[]
+  customFields    IssueCustomField[]
   records         Record[]
   notifications   Notification[]
 
@@ -525,6 +528,8 @@ model IssueType {
   name       String
   nameSearch String   @map("name_search")
   active     Boolean  @default(true)
+  /// Alan ayarı (2.6a): `{ required, hidden, custom }`, bkz. `issueTypeFieldsSchema`
+  fields     Json     @default("{}")
   createdAt  DateTime @default(now()) @map("created_at")
 
   category IssueCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
@@ -543,13 +548,79 @@ model Issue {
   startDate      DateTime? @map("start_date") @db.Date
   dueDate        DateTime? @map("due_date") @db.Date
   locationDetail String?   @map("location_detail")
+  /// Kullanılan kök neden silinemez (API 409); NoAction deyim sonunda denetlenir, proje silinirken
+  /// zincirleme silmeyi engellemez
+  rootCauseId    String?   @map("root_cause_id") @db.Uuid
+  /// Özel alan değerleri (2.6a): alan kimliği → değer
+  custom         Json      @default("{}")
 
-  record Record    @relation(fields: [recordId], references: [id], onDelete: Cascade)
-  type   IssueType @relation(fields: [typeId], references: [id])
+  record    Record          @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  type      IssueType       @relation(fields: [typeId], references: [id])
+  rootCause IssueRootCause? @relation(fields: [rootCauseId], references: [id], onDelete: NoAction)
 
   @@index([typeId])
+  @@index([rootCauseId])
   @@index([dueDate])
   @@map("issues")
+}
+
+/// Proje başına Issue ayarları (2.6a): etkin durumlar; kök nedenler bir kez tohumlanır
+model IssueSettings {
+  projectId        String   @id @map("project_id") @db.Uuid
+  activeStatuses   String[] @map("active_statuses")
+  rootCausesSeeded Boolean  @default(false) @map("root_causes_seeded")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("issue_settings")
+}
+
+/// Kök neden kategorisi (2.6a; Forma: Issue Root Causes)
+model IssueRootCauseCategory {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  projectId  String   @map("project_id") @db.Uuid
+  name       String
+  nameSearch String   @map("name_search")
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  project Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  causes  IssueRootCause[]
+
+  @@unique([projectId, nameSearch])
+  @@map("issue_root_cause_categories")
+}
+
+model IssueRootCause {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  categoryId String   @map("category_id") @db.Uuid
+  name       String
+  nameSearch String   @map("name_search")
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  category IssueRootCauseCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  issues   Issue[]
+
+  @@unique([categoryId, nameSearch])
+  @@map("issue_root_causes")
+}
+
+/// Issue özel alanı (2.6a): proje düzeyinde tanımlanır, tiplere `IssueType.fields.custom` ile eklenir
+model IssueCustomField {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  projectId  String   @map("project_id") @db.Uuid
+  name       String
+  nameSearch String   @map("name_search")
+  kind       String
+  options    String[]
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, nameSearch])
+  @@map("issue_custom_fields")
 }
 
 /// Issue'nun dosya sürümündeki yeri (dilim 2.4). PDF: sayfa + sayfa oranı (0–1, sayfanın kendi

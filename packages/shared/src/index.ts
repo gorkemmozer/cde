@@ -13,3 +13,4 @@ export * from './records.js';
 export * from './notifications.js';
 export * from './issues.js';
 export * from './markups.js';
+export * from './issue-config.js';

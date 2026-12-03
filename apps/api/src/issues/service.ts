@@ -26,8 +26,9 @@ import {
 } from '../access/access.js';
 import { displayName, principalNames } from '../access/principals.js';
 import { loadToolLevel } from '../access/tools.js';
-import { HttpError, notFound } from '../http/errors.js';
+import { forbidden, HttpError, notFound } from '../http/errors.js';
 import { recordState } from '../records/service.js';
+import { customValues } from './config.js';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -64,7 +65,12 @@ export const issueInclude = {
     },
   },
   createdBy: { select: { id: true, name: true, username: true } },
-  issue: { include: { type: { include: { category: { select: { name: true } } } } } },
+  issue: {
+    include: {
+      type: { include: { category: { select: { name: true } } } },
+      rootCause: { include: { category: { select: { name: true } } } },
+    },
+  },
 } as const satisfies Prisma.RecordInclude;
 export type IssueRow = Prisma.RecordGetPayload<{ include: typeof issueInclude }>;
 
@@ -132,6 +138,12 @@ export async function toIssues(db: Db, rows: IssueRow[], access: IssueAccess): P
       status,
       priority: (issue.priority as Issue['priority']) ?? null,
       type: { id: issue.type.id, name: issue.type.name, category: issue.type.category.name },
+      rootCause: issue.rootCause && {
+        id: issue.rootCause.id,
+        name: issue.rootCause.name,
+        category: issue.rootCause.category.name,
+      },
+      custom: customValues(issue.custom),
       assignee: assignee ? ref(assignee) : null,
       watchers: r.participants.filter((p) => p.kind === 'watcher').map(ref),
       startDate: dateOut(issue.startDate),
@@ -219,4 +231,11 @@ export async function resolvePlacement(
     data: undefined,
     summary: `${label} s.${input.page}`,
   };
+}
+
+/** Ayarlar (kategori/tip, durumlar, kök nedenler, özel alanlar) yalnızca araç yöneticisi */
+export async function requireIssueAdmin(db: Db, actor: Actor, projectId: string) {
+  const access = await issueAccess(db, actor, projectId);
+  if (access.level !== 'admin') throw forbidden();
+  return access;
 }
