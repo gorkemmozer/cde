@@ -1,7 +1,7 @@
 import type { Issue, PlacementInput } from '@cde/shared';
 import { Modal, Text } from '@mantine/core';
 import { useIssueMutations } from '../../../api/hooks.js';
-import { IssueForm } from './IssueForm.js';
+import { filledCustom, IssueForm } from './IssueForm.js';
 
 /** "Yeni Issue" penceresi; görüntüleyiciden açılırsa yerleşimle (pin) birlikte oluşturur */
 export function CreateIssueModal({
@@ -52,6 +52,8 @@ export function CreateIssueModal({
                 dueDate: v.dueDate,
                 ...(v.description.trim() && { description: v.description.trim() }),
                 locationDetail: v.locationDetail.trim() || null,
+                rootCauseId: v.rootCauseId,
+                custom: filledCustom(v.custom),
                 placement: placement ?? null,
                 markupIds,
               },

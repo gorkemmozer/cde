@@ -4,6 +4,7 @@ import {
   PRINCIPAL_TYPE_LABELS,
   TOOL_LABELS,
   TOOL_LEVEL_LABELS,
+  type IssueType,
   type PrincipalType,
   type Project,
   type Tool,
@@ -33,6 +34,12 @@ import {
   useToolPermissions,
 } from '../../api/hooks.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
+import {
+  CustomFieldSettings,
+  IssueStatusSettings,
+  RootCauseSettings,
+  TypeFieldsModal,
+} from './issues/IssueSettings.js';
 
 const TYPE_OPTIONS = (Object.keys(PRINCIPAL_TYPE_LABELS) as PrincipalType[]).map((value) => ({
   value,
@@ -58,6 +65,25 @@ export function ProjectSettingsPage() {
         Issue kategorileri ve tipleri
       </Title>
       <IssueTypesSettings projectId={project.id} />
+      <Title order={4} mt="lg">
+        Issue durumları
+      </Title>
+      <Text size="sm" c="dimmed">
+        Pasif duruma geçilemez; o durumdaki Issue'lar durumunu korur. Taslak, Açık ve Kapalı
+        kapatılamaz.
+      </Text>
+      <IssueStatusSettings projectId={project.id} />
+      <Title order={4} mt="lg">
+        Kök nedenler
+      </Title>
+      <RootCauseSettings projectId={project.id} />
+      <Title order={4} mt="lg">
+        Özel alanlar
+      </Title>
+      <Text size="sm" c="dimmed">
+        Alanlar tiplere "Alanlar" düğmesiyle eklenir. Kullanılan alan silinemez, pasife alınır.
+      </Text>
+      <CustomFieldSettings projectId={project.id} />
     </Stack>
   );
 }
@@ -67,8 +93,10 @@ function IssueTypesSettings({ projectId }: { projectId: string }) {
   const m = useIssueTypeMutations(projectId);
   const [category, setCategory] = useState('');
   const [typeName, setTypeName] = useState<Record<string, string>>({});
+  const [fieldsOf, setFieldsOf] = useState<IssueType | null>(null);
   return (
     <Stack aria-label="Issue tipleri">
+      <TypeFieldsModal projectId={projectId} type={fieldsOf} onClose={() => setFieldsOf(null)} />
       <ErrorAlert error={types.error ?? m.addCategory.error ?? m.addType.error ?? m.update.error} />
       {types.isPending && <Skeleton h={80} />}
       {types.data?.map((c) => (
@@ -87,17 +115,26 @@ function IssueTypesSettings({ projectId }: { projectId: string }) {
           </Group>
           <Group gap="xs" ml="md">
             {c.types.map((t) => (
-              <Switch
-                key={t.id}
-                size="xs"
-                label={t.name}
-                aria-label={`${t.name} tipi etkin`}
-                checked={t.active}
-                onChange={(e) => {
-                  const active = e.currentTarget.checked;
-                  m.update.mutate({ kind: 'type', id: t.id, active });
-                }}
-              />
+              <Group key={t.id} gap={2}>
+                <Switch
+                  size="xs"
+                  label={t.name}
+                  aria-label={`${t.name} tipi etkin`}
+                  checked={t.active}
+                  onChange={(e) => {
+                    const active = e.currentTarget.checked;
+                    m.update.mutate({ kind: 'type', id: t.id, active });
+                  }}
+                />
+                <Button
+                  size="compact-xs"
+                  variant="subtle"
+                  aria-label={`${t.name} alanları`}
+                  onClick={() => setFieldsOf(t)}
+                >
+                  Alanlar
+                </Button>
+              </Group>
             ))}
             <TextInput
               size="xs"

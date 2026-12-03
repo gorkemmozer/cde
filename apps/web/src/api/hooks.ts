@@ -8,6 +8,12 @@ import {
   attachmentSchema,
   fileIssuesSchema,
   issueCategorySchema,
+  issueConfigSchema,
+  type CreateCustomFieldInput,
+  type IssueConfig,
+  type IssueTypeFields,
+  type IssueStatus,
+  type UpdateCustomFieldInput,
   issueDetailSchema,
   issueListSchema,
   issueSchema,
@@ -620,6 +626,7 @@ export function useNotificationPrefs() {
 
 export const issueKeys = {
   types: (projectId: string) => ['projects', projectId, 'issue-types'] as const,
+  config: (projectId: string) => ['projects', projectId, 'issue-config'] as const,
   list: (projectId: string) => ['projects', projectId, 'issues'] as const,
   detail: (id: string) => ['issues', id] as const,
 };
@@ -640,8 +647,10 @@ export function useIssueTypeMutations(projectId: string) {
   const { getToken } = useToken();
   const qc = useQueryClient();
   const parse = (d: unknown) => z.array(issueCategorySchema).parse(d);
-  const onSuccess = (data: z.infer<typeof issueCategorySchema>[]) =>
+  const onSuccess = async (data: z.infer<typeof issueCategorySchema>[]) => {
     qc.setQueryData(issueKeys.types(projectId), data);
+    await qc.invalidateQueries({ queryKey: issueKeys.config(projectId) });
+  };
   return {
     addCategory: useMutation({
       mutationFn: (name: string) =>
@@ -669,6 +678,7 @@ export function useIssueTypeMutations(projectId: string) {
         id: string;
         name?: string;
         active?: boolean;
+        fields?: IssueTypeFields;
       }) =>
         apiFetch(
           kind === 'category' ? `/issue-categories/${id}` : `/issue-types/${id}`,
@@ -699,6 +709,126 @@ export function useIssueTypeMutations(projectId: string) {
       },
       onError: (_e, _v, ctx) => qc.setQueryData(issueKeys.types(projectId), ctx?.previous),
       onSuccess,
+    }),
+  };
+}
+
+/** Proje Issue yapılandırması: tipler (alan ayarıyla), etkin durumlar, kök nedenler, özel alanlar */
+export function useIssueConfig(projectId: string) {
+  const { getToken, enabled } = useToken();
+  return useQuery({
+    queryKey: issueKeys.config(projectId),
+    queryFn: () =>
+      apiFetch(`/projects/${projectId}/issue-config`, getToken, (d) => issueConfigSchema.parse(d)),
+    enabled,
+  });
+}
+
+/** Issue ayarları (dilim 2.6a); yanıt güncel yapılandırmadır */
+export function useIssueConfigMutations(projectId: string) {
+  const { getToken } = useToken();
+  const qc = useQueryClient();
+  const key = issueKeys.config(projectId);
+  const parse = (d: unknown) => issueConfigSchema.parse(d);
+  const onSuccess = (data: IssueConfig) => qc.setQueryData(key, data);
+  const send = (url: string, method: 'POST' | 'PUT' | 'PATCH', body: object) =>
+    apiFetch(url, getToken, parse, { method, body });
+  /** İyimser değişiklik; hata olursa geri alınır */
+  const optimistic = async (change: (c: IssueConfig) => IssueConfig) => {
+    await qc.cancelQueries({ queryKey: key });
+    const previous = qc.getQueryData<IssueConfig>(key);
+    if (previous) qc.setQueryData(key, change(previous));
+    return { previous };
+  };
+  const onError = (_e: unknown, _v: unknown, ctx?: { previous?: IssueConfig | undefined }) =>
+    qc.setQueryData(key, ctx?.previous);
+  const remove = (url: string) =>
+    apiFetch(url, getToken, none, { method: 'DELETE' }).then(() =>
+      qc.invalidateQueries({ queryKey: key }),
+    );
+  return {
+    setStatuses: useMutation({
+      mutationFn: (active: IssueStatus[]) =>
+        send(`/projects/${projectId}/issue-statuses`, 'PUT', { active }),
+      onMutate: (active) => optimistic((c) => ({ ...c, activeStatuses: active })),
+      onError,
+      onSuccess,
+    }),
+    addRootCauseCategory: useMutation({
+      mutationFn: (name: string) =>
+        send(`/projects/${projectId}/issue-root-cause-categories`, 'POST', { name }),
+      onSuccess,
+    }),
+    addRootCause: useMutation({
+      mutationFn: ({ categoryId, name }: { categoryId: string; name: string }) =>
+        send(`/issue-root-cause-categories/${categoryId}/causes`, 'POST', { name }),
+      onSuccess,
+    }),
+    updateRootCause: useMutation({
+      mutationFn: ({
+        kind,
+        id,
+        ...body
+      }: {
+        kind: 'category' | 'cause';
+        id: string;
+        name?: string;
+        active?: boolean;
+      }) =>
+        send(
+          kind === 'category' ? `/issue-root-cause-categories/${id}` : `/issue-root-causes/${id}`,
+          'PATCH',
+          body,
+        ),
+      onMutate: ({ kind, id, active }) =>
+        optimistic((c) =>
+          active === undefined
+            ? c
+            : {
+                ...c,
+                rootCauses: c.rootCauses.map((cat) =>
+                  kind === 'category' && cat.id === id
+                    ? { ...cat, active }
+                    : {
+                        ...cat,
+                        causes: cat.causes.map((x) =>
+                          kind === 'cause' && x.id === id ? { ...x, active } : x,
+                        ),
+                      },
+                ),
+              },
+        ),
+      onError,
+      onSuccess,
+    }),
+    removeRootCause: useMutation({
+      mutationFn: ({ kind, id }: { kind: 'category' | 'cause'; id: string }) =>
+        remove(
+          kind === 'category' ? `/issue-root-cause-categories/${id}` : `/issue-root-causes/${id}`,
+        ),
+    }),
+    addCustomField: useMutation({
+      mutationFn: (input: CreateCustomFieldInput) =>
+        send(`/projects/${projectId}/issue-custom-fields`, 'POST', input),
+      onSuccess,
+    }),
+    updateCustomField: useMutation({
+      mutationFn: ({ id, ...body }: UpdateCustomFieldInput & { id: string }) =>
+        send(`/issue-custom-fields/${id}`, 'PATCH', body),
+      onMutate: ({ id, active }) =>
+        optimistic((c) =>
+          active === undefined
+            ? c
+            : {
+                ...c,
+                customFields: c.customFields.map((f) => (f.id === id ? { ...f, active } : f)),
+              },
+        ),
+      onError,
+      onSuccess,
+    }),
+    removeCustomField: useMutation({
+      mutationFn: (id: string) => remove(`/issue-custom-fields/${id}`),
     }),
   };
 }

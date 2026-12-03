@@ -17,12 +17,15 @@ const FIELD_LABELS: Record<string, string> = {
   assignee: 'atananı',
   watchers: 'izleyicileri',
   placement: 'yerleşimi',
+  rootCause: 'kök nedeni',
 };
 
 const show = (field: string, v: unknown): string => {
   if (v === null || v === undefined || v === '') return '—';
   if (field === 'status') return ISSUE_STATUS_LABELS[v as IssueStatus] ?? String(v);
   if (field === 'priority') return ISSUE_PRIORITY_LABELS[v as IssuePriority] ?? String(v);
+  if (Array.isArray(v)) return v.length ? v.join(', ') : '—';
+  if (typeof v === 'number') return v.toLocaleString('tr-TR');
   return String(v);
 };
 
@@ -41,7 +44,11 @@ export function activityText(kind: string, data: Record<string, unknown>): strin
       return `eki kaldırdı: ${String(data.name ?? '')}`;
     case 'field': {
       const field = String(data.field ?? '');
-      const label = FIELD_LABELS[field] ?? field;
+      // Özel alan (2.6a): adı kayıtta
+      const label =
+        field === 'custom'
+          ? `"${String(data.label ?? '')}" alanını`
+          : (FIELD_LABELS[field] ?? field);
       // Uzun ve kişi kimliği içeren alanlarda yalnızca değiştiği söylenir
       if (['description', 'assignee', 'watchers'].includes(field)) return `${label} değiştirdi`;
       return `${label} değiştirdi: ${show(field, data.from)} → ${show(field, data.to)}`;

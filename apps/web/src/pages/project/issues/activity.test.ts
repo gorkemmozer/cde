@@ -18,3 +18,17 @@ describe('activityText', () => {
     expect(activityText('created', {})).toBe("Issue'yu oluşturdu");
   });
 });
+
+describe('özel alan etkinliği', () => {
+  it('alan adı ve değerler (liste birleştirilir, sayı Türkçe)', () => {
+    expect(
+      activityText('field', { field: 'custom', label: 'Blok', from: ['A'], to: ['A', 'B'] }),
+    ).toBe('"Blok" alanını değiştirdi: A → A, B');
+    expect(activityText('field', { field: 'custom', label: 'Kat', from: 2.5, to: null })).toBe(
+      '"Kat" alanını değiştirdi: 2,5 → —',
+    );
+    expect(activityText('field', { field: 'rootCause', from: null, to: 'Atık' })).toBe(
+      'kök nedeni değiştirdi: — → Atık',
+    );
+  });
+});

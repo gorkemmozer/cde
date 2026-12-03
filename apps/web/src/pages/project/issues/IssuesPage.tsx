@@ -1,5 +1,5 @@
 import {
-  ACTIVE_ISSUE_STATUSES,
+  ISSUE_STATUSES,
   ISSUE_PRIORITY_LABELS,
   ISSUE_STATUS_LABELS,
   toolAtLeast,
@@ -27,7 +27,8 @@ import { IssueDrawer } from './IssueDrawer.js';
 import { CreateIssueModal } from './CreateIssueModal.js';
 import { ISSUE_STATUS_COLORS } from './labels.js';
 
-const STATUS_OPTIONS = ACTIVE_ISSUE_STATUSES.map((value) => ({
+// Süzgeçte tüm durumlar (pasife alınmış durumda kalan Issue da bulunabilsin)
+const STATUS_OPTIONS = ISSUE_STATUSES.map((value) => ({
   value,
   label: ISSUE_STATUS_LABELS[value],
 }));

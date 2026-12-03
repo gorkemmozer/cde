@@ -1,6 +1,6 @@
 import type { Issue } from '@cde/shared';
 import { describe, expect, it } from 'vitest';
-import { changedFields, type IssueFormValues } from './IssueForm.js';
+import { changedFields, filledCustom, type IssueFormValues } from './IssueForm.js';
 
 const U = '0193a5b0-0000-7000-8000-0000000000a1';
 const issue = {
@@ -13,6 +13,8 @@ const issue = {
   startDate: null,
   dueDate: '2026-12-10',
   locationDetail: null,
+  rootCause: null,
+  custom: { [U]: 'A', b: ['X'] },
 } as unknown as Issue;
 const values = (over: Partial<IssueFormValues> = {}): IssueFormValues => ({
   title: 'Sızıntı',
@@ -25,6 +27,8 @@ const values = (over: Partial<IssueFormValues> = {}): IssueFormValues => ({
   startDate: null,
   dueDate: '2026-12-10',
   locationDetail: '',
+  rootCauseId: null,
+  custom: { [U]: 'A', b: ['X'] },
   ...over,
 });
 
@@ -44,5 +48,16 @@ describe('changedFields', () => {
       dueDate: null,
       assignee: null,
     });
+  });
+  it('kök neden ve yalnızca değişen özel alanlar; boşaltılan özel alan null', () => {
+    expect(
+      changedFields(issue, values({ rootCauseId: U, custom: { [U]: 'A', b: null, c: 3 } })),
+    ).toEqual({ rootCauseId: U, custom: { b: null, c: 3 } });
+  });
+});
+
+describe('filledCustom', () => {
+  it('boş değerleri atar', () => {
+    expect(filledCustom({ a: null, b: [], c: 0, d: 'x' })).toEqual({ c: 0, d: 'x' });
   });
 });

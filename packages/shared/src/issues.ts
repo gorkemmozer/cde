@@ -106,6 +106,7 @@ export const issueTypeSchema = z.object({
   /** Alan yönetimi (dilim 2.6a) */
   fields: issueTypeFieldsSchema,
 });
+export type IssueType = z.infer<typeof issueTypeSchema>;
 export const issueCategorySchema = z.object({
   id: z.uuid(),
   name: z.string(),

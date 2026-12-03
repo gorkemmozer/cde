@@ -1,6 +1,7 @@
 import {
-  ACTIVE_ISSUE_STATUSES,
+  EMPTY_TYPE_FIELDS,
   ISSUE_PRIORITY_LABELS,
+  ISSUE_STATUSES,
   ISSUE_STATUS_LABELS,
   type Attachment,
   type Issue,
@@ -32,6 +33,7 @@ import {
   useAttachmentDownload,
   useAttachmentPreview,
   useAttachmentUploaderPorts,
+  useIssueConfig,
   useIssueDetail,
   useIssueMutations,
   useMe,
@@ -40,6 +42,7 @@ import { ErrorAlert } from '../../../components/ErrorAlert.js';
 import { formatBytes, formatDateTime } from '../../../labels.js';
 import { uploadFile, xhrPutPart } from '../../../upload/uploader.js';
 import { activityText } from './activity.js';
+import { formatCustomValue } from './fields.js';
 import { changedFields, IssueForm } from './IssueForm.js';
 import { ISSUE_STATUS_COLORS } from './labels.js';
 
@@ -94,6 +97,7 @@ function IssueBody({
 }) {
   const { issue } = detail;
   const m = useIssueMutations(projectId);
+  const config = useIssueConfig(projectId);
   const [editing, setEditing] = useState(false);
   const [comment, setComment] = useState('');
   const update = (body: UpdateIssueInput) => m.update.mutate({ id: issue.id, ...body });
@@ -118,10 +122,18 @@ function IssueBody({
     );
   }
 
-  const statusOptions = ACTIVE_ISSUE_STATUSES.map((value) => ({
-    value,
-    label: ISSUE_STATUS_LABELS[value],
-  }));
+  // Projede etkin durumlar; Issue'nun pasif kalmış mevcut durumu da listede görünür
+  const active = config.data?.activeStatuses ?? [];
+  const statusOptions = ISSUE_STATUSES.filter((s) => active.includes(s) || s === issue.status).map(
+    (value) => ({ value, label: ISSUE_STATUS_LABELS[value] }),
+  );
+  const type = config.data?.categories.flatMap((c) => c.types).find((t) => t.id === issue.type.id);
+  const fields = type?.fields ?? EMPTY_TYPE_FIELDS;
+  const shown = (k: (typeof fields.hidden)[number]) => !fields.hidden.includes(k);
+  // Tipteki özel alanlar ve tipten çıkarılmış ama değeri olanlar
+  const customFields = (config.data?.customFields ?? []).filter(
+    (f) => fields.custom.includes(f.id) || issue.custom[f.id] !== undefined,
+  );
   return (
     <Stack>
       <ErrorAlert error={m.update.error ?? m.comment.error ?? m.removeAttachment.error} />
@@ -156,14 +168,30 @@ function IssueBody({
             {ISSUE_STATUS_LABELS[issue.status]}
           </Badge>
         </Field>
-        <Field label="Atanan">{issue.assignee?.name ?? '—'}</Field>
-        <Field label="Öncelik">
-          {issue.priority ? ISSUE_PRIORITY_LABELS[issue.priority] : '—'}
-        </Field>
-        <Field label="Başlangıç">{issue.startDate ?? '—'}</Field>
-        <Field label="Termin">{issue.dueDate ?? '—'}</Field>
-        <Field label="İzleyiciler">{issue.watchers.map((w) => w.name).join(', ') || '—'}</Field>
-        <Field label="Konum ayrıntısı">{issue.locationDetail ?? '—'}</Field>
+        {shown('assignee') && <Field label="Atanan">{issue.assignee?.name ?? '—'}</Field>}
+        {shown('priority') && (
+          <Field label="Öncelik">
+            {issue.priority ? ISSUE_PRIORITY_LABELS[issue.priority] : '—'}
+          </Field>
+        )}
+        {shown('startDate') && <Field label="Başlangıç">{issue.startDate ?? '—'}</Field>}
+        {shown('dueDate') && <Field label="Termin">{issue.dueDate ?? '—'}</Field>}
+        {shown('watchers') && (
+          <Field label="İzleyiciler">{issue.watchers.map((w) => w.name).join(', ') || '—'}</Field>
+        )}
+        {shown('locationDetail') && (
+          <Field label="Konum ayrıntısı">{issue.locationDetail ?? '—'}</Field>
+        )}
+        {shown('rootCause') && (
+          <Field label="Kök neden">
+            {issue.rootCause ? `${issue.rootCause.category} › ${issue.rootCause.name}` : '—'}
+          </Field>
+        )}
+        {customFields.map((f) => (
+          <Field key={f.id} label={f.name}>
+            {formatCustomValue(issue.custom[f.id])}
+          </Field>
+        ))}
         <Field label="Oluşturan">
           {issue.createdBy.name} · {formatDateTime(issue.createdAt)}
         </Field>
@@ -183,7 +211,7 @@ function IssueBody({
           </Button>
         </Group>
       ))}
-      {issue.description && (
+      {issue.description && shown('description') && (
         <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
           {issue.description}
         </Text>

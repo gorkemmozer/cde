@@ -1,10 +1,16 @@
 import {
-  ACTIVE_ISSUE_STATUSES,
+  EMPTY_TYPE_FIELDS,
   ISSUE_PRIORITIES,
   ISSUE_PRIORITY_LABELS,
   ISSUE_STATUS_LABELS,
+  missingRequiredFields,
+  requiredFieldsMessage,
+  type CustomValue,
   type Issue,
+  type IssueConfig,
+  type IssueFieldValues,
   type IssuePriority,
+  type IssueStandardField,
   type IssueStatus,
   type PrincipalRef,
 } from '@cde/shared';
@@ -19,8 +25,9 @@ import {
   TextInput,
 } from '@mantine/core';
 import { useState, type FormEvent } from 'react';
-import { useIssueTypes } from '../../../api/hooks.js';
+import { useIssueConfig } from '../../../api/hooks.js';
 import { ErrorAlert } from '../../../components/ErrorAlert.js';
+import { CustomFieldInput } from './fields.js';
 import { fromRef, toRef, usePrincipalOptions } from './principals.js';
 
 export interface IssueFormValues {
@@ -34,12 +41,11 @@ export interface IssueFormValues {
   startDate: string | null;
   dueDate: string | null;
   locationDetail: string;
+  rootCauseId: string | null;
+  /** Özel alan değerleri; boşaltılan null */
+  custom: Record<string, CustomValue | null>;
 }
 
-const STATUS_OPTIONS = ACTIVE_ISSUE_STATUSES.filter((s) => s !== 'draft').map((value) => ({
-  value,
-  label: ISSUE_STATUS_LABELS[value],
-}));
 const PRIORITY_OPTIONS = ISSUE_PRIORITIES.map((value) => ({
   value,
   label: ISSUE_PRIORITY_LABELS[value],
@@ -62,7 +68,7 @@ export function IssueForm({
   onSubmit: (values: IssueFormValues, draft: boolean) => void;
   onCancel: () => void;
 }) {
-  const types = useIssueTypes(projectId);
+  const config = useIssueConfig(projectId);
   const principals = usePrincipalOptions(projectId);
   const [v, setV] = useState<IssueFormValues>({
     title: issue?.title ?? '',
@@ -75,13 +81,15 @@ export function IssueForm({
     startDate: issue?.startDate ?? null,
     dueDate: issue?.dueDate ?? null,
     locationDetail: issue?.locationDetail ?? '',
+    rootCauseId: issue?.rootCause?.id ?? null,
+    custom: issue?.custom ?? {},
   });
   const [invalid, setInvalid] = useState<string>();
   const set = <K extends keyof IssueFormValues>(k: K, value: IssueFormValues[K]) =>
     setV((old) => ({ ...old, [k]: value }));
 
   // Pasif tipler yeni kayıtta seçilemez; düzenlemede mevcut tip listede kalır
-  const typeOptions = (types.data ?? [])
+  const typeOptions = (config.data?.categories ?? [])
     .map((c) => ({
       group: c.name,
       items: c.types
@@ -90,10 +98,27 @@ export function IssueForm({
     }))
     .filter((g) => g.items.length > 0);
 
+  const type = config.data?.categories.flatMap((c) => c.types).find((t) => t.id === v.typeId);
+  const fields = type?.fields ?? EMPTY_TYPE_FIELDS;
+  const shown = (k: IssueStandardField) => !fields.hidden.includes(k);
+  const req = (k: string) => fields.required.includes(k);
+  const customFields = (config.data?.customFields ?? []).filter(
+    (f) => fields.custom.includes(f.id) && (f.active || v.custom[f.id] != null),
+  );
+  const statusOptions = (config.data?.activeStatuses ?? [])
+    .filter((s) => s !== 'draft')
+    .map((value) => ({ value, label: ISSUE_STATUS_LABELS[value] }));
+  const rootCauseOptions = rootCauseChoices(config.data, issue?.rootCause?.id);
+
   const submit = (draft: boolean) => (e?: FormEvent) => {
     e?.preventDefault();
     if (!v.title.trim()) return setInvalid('Başlık boş olamaz');
     if (!v.typeId) return setInvalid('Tip seçin');
+    // Yeni Issue yayımlanırken zorunlu alanlar (düzenlemede API denetler)
+    if (!issue && !draft) {
+      const missing = missingRequiredFields(fields, formFieldValues(v), customFields);
+      if (missing.length) return setInvalid(requiredFieldsMessage(missing));
+    }
     setInvalid(undefined);
     onSubmit(v, draft);
   };
@@ -126,76 +151,121 @@ export function IssueForm({
             <Select
               label="Durum"
               aria-label="Issue durumu"
-              data={STATUS_OPTIONS}
+              data={statusOptions}
               value={v.status}
               allowDeselect={false}
               onChange={(s) => s && set('status', s as IssueFormValues['status'])}
             />
           )}
-          <Select
-            label="Atanan"
-            aria-label="Atanan"
-            data={principals}
-            value={v.assignee ? fromRef(v.assignee) : null}
-            onChange={(a) => set('assignee', a ? toRef(a) : null)}
-            searchable
-            clearable
-            placeholder="Atanmadı"
-          />
-          <MultiSelect
-            label="İzleyiciler"
-            aria-label="İzleyiciler"
-            data={principals}
-            value={v.watchers.map(fromRef)}
-            onChange={(w) => set('watchers', w.map(toRef))}
-            searchable
-          />
-          <Select
-            label="Öncelik"
-            aria-label="Öncelik"
-            data={PRIORITY_OPTIONS}
-            value={v.priority}
-            onChange={(p) => set('priority', (p as IssuePriority | null) ?? null)}
-            clearable
-            placeholder="Yok"
-          />
-          <TextInput
-            label="Konum ayrıntısı"
-            value={v.locationDetail}
-            onChange={(e) => {
-              const value = e.currentTarget.value;
-              set('locationDetail', value);
-            }}
-          />
-          <TextInput
-            label="Başlangıç"
-            type="date"
-            value={v.startDate ?? ''}
-            onChange={(e) => {
-              const value = e.currentTarget.value;
-              set('startDate', value || null);
-            }}
-          />
-          <TextInput
-            label="Termin"
-            type="date"
-            value={v.dueDate ?? ''}
-            onChange={(e) => {
-              const value = e.currentTarget.value;
-              set('dueDate', value || null);
-            }}
-          />
+          {shown('assignee') && (
+            <Select
+              withAsterisk={req('assignee')}
+              label="Atanan"
+              aria-label="Atanan"
+              data={principals}
+              value={v.assignee ? fromRef(v.assignee) : null}
+              onChange={(a) => set('assignee', a ? toRef(a) : null)}
+              searchable
+              clearable
+              placeholder="Atanmadı"
+            />
+          )}
+          {shown('watchers') && (
+            <MultiSelect
+              withAsterisk={req('watchers')}
+              label="İzleyiciler"
+              aria-label="İzleyiciler"
+              data={principals}
+              value={v.watchers.map(fromRef)}
+              onChange={(w) => set('watchers', w.map(toRef))}
+              searchable
+            />
+          )}
+          {shown('priority') && (
+            <Select
+              withAsterisk={req('priority')}
+              label="Öncelik"
+              aria-label="Öncelik"
+              data={PRIORITY_OPTIONS}
+              value={v.priority}
+              onChange={(p) => set('priority', (p as IssuePriority | null) ?? null)}
+              clearable
+              placeholder="Yok"
+            />
+          )}
+          {shown('rootCause') && (
+            <Select
+              withAsterisk={req('rootCause')}
+              label="Kök neden"
+              aria-label="Kök neden"
+              data={rootCauseOptions}
+              value={v.rootCauseId}
+              onChange={(r) => set('rootCauseId', r)}
+              searchable
+              clearable
+              placeholder="Yok"
+            />
+          )}
+          {shown('locationDetail') && (
+            <TextInput
+              withAsterisk={req('locationDetail')}
+              label="Konum ayrıntısı"
+              value={v.locationDetail}
+              onChange={(e) => {
+                const value = e.currentTarget.value;
+                set('locationDetail', value);
+              }}
+            />
+          )}
+          {shown('startDate') && (
+            <TextInput
+              withAsterisk={req('startDate')}
+              label="Başlangıç"
+              type="date"
+              value={v.startDate ?? ''}
+              onChange={(e) => {
+                const value = e.currentTarget.value;
+                set('startDate', value || null);
+              }}
+            />
+          )}
+          {shown('dueDate') && (
+            <TextInput
+              withAsterisk={req('dueDate')}
+              label="Termin"
+              type="date"
+              value={v.dueDate ?? ''}
+              onChange={(e) => {
+                const value = e.currentTarget.value;
+                set('dueDate', value || null);
+              }}
+            />
+          )}
+          {customFields.map((f) => (
+            <CustomFieldInput
+              key={f.id}
+              field={f}
+              value={v.custom[f.id] ?? null}
+              required={req(f.id)}
+              onChange={(value) =>
+                setV((old) => ({ ...old, custom: { ...old.custom, [f.id]: value } }))
+              }
+            />
+          ))}
         </SimpleGrid>
-        <Textarea
-          label="Açıklama"
-          autosize
-          minRows={3}
-          value={v.description}
-          onChange={(e) => {
-            const value = e.currentTarget.value;
-            set('description', value);
-          }}
-        />
+        {shown('description') && (
+          <Textarea
+            withAsterisk={req('description')}
+            label="Açıklama"
+            autosize
+            minRows={3}
+            value={v.description}
+            onChange={(e) => {
+              const value = e.currentTarget.value;
+              set('description', value);
+            }}
+          />
+        )}
         <ErrorAlert error={invalid ? new Error(invalid) : error} />
         <Group justify="flex-end">
           <Button variant="default" onClick={onCancel}>
@@ -238,7 +308,49 @@ export function changedFields(issue: Issue, v: IssueFormValues) {
   cmp('startDate', issue.startDate, v.startDate);
   cmp('dueDate', issue.dueDate, v.dueDate);
   cmp('locationDetail', issue.locationDetail ?? '', v.locationDetail.trim());
+  cmp('rootCauseId', issue.rootCause?.id ?? null, v.rootCauseId);
+  const custom: Record<string, CustomValue | null> = {};
+  for (const [id, value] of Object.entries(v.custom))
+    if (JSON.stringify(issue.custom[id] ?? null) !== JSON.stringify(value ?? null))
+      custom[id] = value ?? null;
+  if (Object.keys(custom).length) out.custom = custom;
   if ('description' in out) out.description = v.description.trim() || null;
   if ('locationDetail' in out) out.locationDetail = v.locationDetail.trim() || null;
   return out;
+}
+
+/** Yalnızca dolu özel alan değerleri (oluşturma isteği için) */
+export const filledCustom = (custom: IssueFormValues['custom']) =>
+  Object.fromEntries(
+    Object.entries(custom).filter(
+      (e): e is [string, CustomValue] =>
+        e[1] !== null && !(Array.isArray(e[1]) && e[1].length === 0),
+    ),
+  );
+
+/** Zorunluluk denetimi için formdaki değerler */
+export function formFieldValues(v: IssueFormValues): IssueFieldValues {
+  return {
+    description: v.description.trim() || null,
+    assignee: v.assignee,
+    watchers: v.watchers,
+    priority: v.priority,
+    startDate: v.startDate,
+    dueDate: v.dueDate,
+    locationDetail: v.locationDetail.trim() || null,
+    rootCause: v.rootCauseId,
+    custom: v.custom,
+  };
+}
+
+/** Kök neden seçenekleri: etkin olanlar; düzenlemede mevcut değer pasif olsa da kalır */
+function rootCauseChoices(config: IssueConfig | undefined, current: string | undefined) {
+  return (config?.rootCauses ?? [])
+    .map((c) => ({
+      group: c.name,
+      items: c.causes
+        .filter((x) => (x.active && c.active) || x.id === current)
+        .map((x) => ({ value: x.id, label: x.name })),
+    }))
+    .filter((g) => g.items.length > 0);
 }

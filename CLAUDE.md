@@ -148,6 +148,11 @@ Bir iş kırmızıyken dal `main`'e birleştirilmez.
 - İşaretlemeden Issue (2.5b): `createIssueSchema.markupIds` → `assertLinkableMarkups` + aynı
   transaction'da `linkMarkups` (bağlanan yayımlanır); işaretlemenin `issue` alanı yalnızca Issue'yu
   görebilene (`issueVisibility`). Pin `markupAnchor` noktasına
+- Issue ayarları ADR 0015 (2.6a): `GET /projects/:id/issue-config` (tipler + `fields`, etkin durumlar,
+  kök nedenler, özel alanlar; `ensureIssueConfig` tohumlar), ayar uç noktaları
+  `apps/api/src/routes/issue-settings.ts` (`requireIssueAdmin`). Özel alan değeri `issues.custom`
+  (`mergeCustomValues`, `validateCustomValue`); zorunluluk `missingRequiredFields` — yayımlarken
+  hepsi, düzenlemede yalnızca yeni eksik. Kullanılan kök neden/alan silinmez (409), pasife alınır
 - Bildirim e-postası worker'da (`email` kuyruğu, `processEmail` idempotent); `SMTP_HOST` boşsa
   kapalı. Geliştirmede Mailpit: SMTP `localhost:1025`, gelen kutusu http://localhost:8025
 - Mantine `Popover` içeriği jsdom'da rol sorgularında gizli sayılır: testte `getByLabelText`/`getByText`
