@@ -240,20 +240,6 @@ export const issueSchema = z.object({
 });
 export type Issue = z.infer<typeof issueSchema>;
 
-export const issueListQuerySchema = z.object({
-  status: z
-    .string()
-    .optional()
-    .transform((v) => (v ? v.split(',') : []))
-    .pipe(z.array(issueStatusSchema)),
-  typeId: z.uuid().optional(),
-  assignedToMe: z.enum(['true', 'false']).optional(),
-  overdue: z.enum(['true', 'false']).optional(),
-  q: z.string().trim().max(200).optional(),
-  /** Silinenler (2.6b): yalnızca silinmiş Issue'lar listelenir */
-  deleted: z.enum(['true', 'false']).optional(),
-});
-export type IssueListQuery = z.input<typeof issueListQuerySchema>;
 export const issueListSchema = z.object({
   items: z.array(issueSchema),
   /** Kişinin araçtaki seviyesi (oluştur düğmesi vb.) */

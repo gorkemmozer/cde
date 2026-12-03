@@ -89,6 +89,7 @@ model User {
   notifications     Notification[]
   notificationPrefs NotificationPreference[]
   markups           Markup[]
+  issueFilters      IssueSavedFilter[]
 
   @@index([email])
   @@map("users")
@@ -115,6 +116,7 @@ model Project {
   rootCauseCats   IssueRootCauseCategory[]
   customFields    IssueCustomField[]
   issueTemplates  IssueTemplate[]
+  issueFilters    IssueSavedFilter[]
   records         Record[]
   notifications   Notification[]
 
@@ -646,6 +648,25 @@ model IssueTemplate {
 
   @@unique([projectId, nameSearch])
   @@map("issue_templates")
+}
+
+/// Kayıtlı Issue süzgeci (2.6c; Forma: Saved Filters): liste sorgusu (adres dizgileri), sahibine
+/// ya da `shared` ise projedeki herkese görünür
+model IssueSavedFilter {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  projectId String   @map("project_id") @db.Uuid
+  ownerId   String   @map("owner_id") @db.Uuid
+  name      String
+  shared    Boolean  @default(false)
+  query     Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  owner   User    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, ownerId])
+  @@map("issue_saved_filters")
 }
 
 /// Issue'nun dosya sürümündeki yeri (dilim 2.4). PDF: sayfa + sayfa oranı (0–1, sayfanın kendi

@@ -1,4 +1,5 @@
 import {
+  issueListQuerySchema,
   canAssignTo,
   canChangeIssueStatus,
   canRecord,
@@ -7,11 +8,12 @@ import {
   createCommentSchema,
   createIssueSchema,
   deleteIssueSchema,
+  bulkIssueResultSchema,
+  bulkIssueSchema,
   downloadUrlSchema,
   fileIssuesSchema,
   issueCategorySchema,
   issueDetailSchema,
-  issueListQuerySchema,
   issueListSchema,
   issueSchema,
   issueTypeNameSchema,
@@ -31,7 +33,6 @@ import {
   type IssueFieldValues,
   type IssueStatus,
   type PrincipalRef,
-  type Subject,
 } from '@cde/shared';
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
@@ -67,6 +68,7 @@ import {
 } from '../issues/config.js';
 import { createRecord, notifyRecord, queueEmails, withRecordRetry } from '../records/service.js';
 import { assertLinkableMarkups, linkMarkups } from '../markups/service.js';
+import { listIssues } from '../issues/list.js';
 import type { UserStore } from './me.js';
 
 type Tx = Prisma.TransactionClient;
@@ -513,34 +515,8 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
         const actor = await getActor(request, users);
         const { projectId } = request.params;
         const access = await issueAccess(db, actor, projectId);
-        const q = request.query;
-        const rows = await db.record.findMany({
-          where: {
-            projectId,
-            tool: 'issues',
-            deletedAt: q.deleted === 'true' ? { not: null } : null,
-            ...(q.status.length && { status: { in: q.status } }),
-            ...(q.typeId && { issue: { typeId: q.typeId } }),
-          },
-          include: issueInclude,
-          orderBy: { number: 'desc' },
-          take: 2000,
-        });
-        const today = new Date().toISOString().slice(0, 10);
-        const needle = q.q ? searchKey(q.q) : '';
-        const s = access.subject;
-        const visible = rows.filter((row) => {
-          if (!canViewRecord(access.level, issueState(row, access), s)) return false;
-          if (needle && !searchKey(row.title).includes(needle) && String(row.number) !== q.q)
-            return false;
-          if (q.assignedToMe === 'true' && !isAssignedTo(row, s)) return false;
-          if (q.overdue === 'true') {
-            const due = row.issue?.dueDate?.toISOString().slice(0, 10);
-            if (!due || due >= today || row.status === 'closed') return false;
-          }
-          return true;
-        });
-        return { items: await toIssues(db, visible, access), myLevel: access.level };
+        const items = await listIssues(db, access, projectId, request.query, { scan: 2000 });
+        return { items, myLevel: access.level };
       },
     );
 
@@ -839,40 +815,70 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
       },
     );
 
-    // --- Silme ve geri yükleme (2.6b) ---
+    // --- Silme ve geri yükleme (2.6b; toplu 2.6c) ---
+
+    /** Tek Issue'yu siler; görmediğine 404, yetkisi yetmeyene 403, zaten silinmişe 409 */
+    const deleteIssue = async (actor: Actor, id: string, reason: string | null) => {
+      const v = await loadVisibleIssue(db, actor, id);
+      if (v.state.deleted) throw new HttpError(409, 'issue_deleted', 'Issue zaten silinmiş');
+      if (!canRecord(v.level, v.state, v.subject, 'delete')) throw forbidden();
+      await db.$transaction(async (tx) => {
+        const { count } = await tx.record.updateMany({
+          where: { id: v.row.id, deletedAt: null },
+          data: { deletedAt: new Date() },
+        });
+        if (!count) throw new HttpError(409, 'issue_deleted', 'Issue zaten silinmiş');
+        await tx.recordActivity.create({
+          data: {
+            recordId: v.row.id,
+            actorId: actor.id,
+            kind: 'deleted',
+            data: reason ? { reason } : {},
+          },
+        });
+        await audit(tx, {
+          projectId: v.row.projectId,
+          actorId: actor.id,
+          action: 'issue.delete',
+          entityType: 'record',
+          entityId: v.row.id,
+          data: { number: v.row.number, ...(reason && { reason }) },
+        });
+      });
+      return v;
+    };
+
+    const restoreIssue = async (actor: Actor, id: string) => {
+      const v = await loadVisibleIssue(db, actor, id);
+      if (!v.state.deleted) throw new HttpError(409, 'not_deleted', 'Issue silinmemiş');
+      if (!canRecord(v.level, v.state, v.subject, 'restore')) throw forbidden();
+      await db.$transaction(async (tx) => {
+        const { count } = await tx.record.updateMany({
+          where: { id: v.row.id, deletedAt: { not: null } },
+          data: { deletedAt: null },
+        });
+        if (!count) throw new HttpError(409, 'not_deleted', 'Issue silinmemiş');
+        await tx.recordActivity.create({
+          data: { recordId: v.row.id, actorId: actor.id, kind: 'restored', data: {} },
+        });
+        await audit(tx, {
+          projectId: v.row.projectId,
+          actorId: actor.id,
+          action: 'issue.restore',
+          entityType: 'record',
+          entityId: v.row.id,
+          data: { number: v.row.number },
+        });
+      });
+      return v;
+    };
 
     r.post(
       '/issues/:id/delete',
       { schema: { params: idParams, body: deleteIssueSchema } },
       async (request, reply) => {
         const actor = await getActor(request, users);
-        const v = await loadVisibleIssue(db, actor, request.params.id);
-        if (v.state.deleted) throw new HttpError(409, 'issue_deleted', 'Issue zaten silinmiş');
-        if (!canRecord(v.level, v.state, v.subject, 'delete')) throw forbidden();
-        const reason = request.body.reason || null;
-        await db.$transaction(async (tx) => {
-          const { count } = await tx.record.updateMany({
-            where: { id: v.row.id, deletedAt: null },
-            data: { deletedAt: new Date() },
-          });
-          if (!count) throw new HttpError(409, 'issue_deleted', 'Issue zaten silinmiş');
-          await tx.recordActivity.create({
-            data: {
-              recordId: v.row.id,
-              actorId: actor.id,
-              kind: 'deleted',
-              data: reason ? { reason } : {},
-            },
-          });
-          await audit(tx, {
-            projectId: v.row.projectId,
-            actorId: actor.id,
-            action: 'issue.delete',
-            entityType: 'record',
-            entityId: v.row.id,
-            data: { number: v.row.number, ...(reason && { reason }) },
-          });
-        });
+        await deleteIssue(actor, request.params.id, request.body.reason || null);
         return reply.code(204).send();
       },
     );
@@ -882,30 +888,57 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
       { schema: { params: idParams, response: { 200: issueSchema } } },
       async (request) => {
         const actor = await getActor(request, users);
-        const v = await loadVisibleIssue(db, actor, request.params.id);
-        if (!v.state.deleted) throw new HttpError(409, 'not_deleted', 'Issue silinmemiş');
-        if (!canRecord(v.level, v.state, v.subject, 'restore')) throw forbidden();
-        await db.$transaction(async (tx) => {
-          const { count } = await tx.record.updateMany({
-            where: { id: v.row.id, deletedAt: { not: null } },
-            data: { deletedAt: null },
-          });
-          if (!count) throw new HttpError(409, 'not_deleted', 'Issue silinmemiş');
-          await tx.recordActivity.create({
-            data: { recordId: v.row.id, actorId: actor.id, kind: 'restored', data: {} },
-          });
-          await audit(tx, {
-            projectId: v.row.projectId,
-            actorId: actor.id,
-            action: 'issue.restore',
-            entityType: 'record',
-            entityId: v.row.id,
-            data: { number: v.row.number },
-          });
-        });
+        const v = await restoreIssue(actor, request.params.id);
         return issueById(db, v.row.id, v);
       },
     );
+
+    /**
+     * Toplu silme/geri yükleme (2.6c): her Issue ayrı denetlenir ve ayrı transaction'da işlenir;
+     * yapılamayanlar nedeniyle döner (Forma da seçimdeki uygun olanları işler). Başka projenin
+     * Issue'su "bulunamadı" sayılır.
+     */
+    for (const action of ['delete', 'restore'] as const) {
+      r.post(
+        `/projects/:projectId/issues/bulk-${action}`,
+        {
+          schema: {
+            params: projectParams,
+            body: bulkIssueSchema,
+            response: { 200: bulkIssueResultSchema },
+          },
+        },
+        async (request) => {
+          const actor = await getActor(request, users);
+          const { projectId } = request.params;
+          await issueAccess(db, actor, projectId);
+          const ids = [...new Set(request.body.ids)];
+          const own = new Set(
+            (
+              await db.record.findMany({
+                where: { id: { in: ids }, projectId, tool: 'issues' },
+                select: { id: true },
+              })
+            ).map((r) => r.id),
+          );
+          const reason = request.body.reason || null;
+          const done: string[] = [];
+          const failed: { id: string; message: string }[] = [];
+          for (const id of ids) {
+            try {
+              if (!own.has(id)) throw notFound('Issue');
+              if (action === 'delete') await deleteIssue(actor, id, reason);
+              else await restoreIssue(actor, id);
+              done.push(id);
+            } catch (err) {
+              if (!(err instanceof HttpError)) throw err;
+              failed.push({ id, message: err.message });
+            }
+          }
+          return { done, failed };
+        },
+      );
+    }
 
     r.post(
       '/issues/:id/comments',
@@ -1123,17 +1156,4 @@ function fieldValues(row: IssueRow): IssueFieldValues {
     rootCause: issue?.rootCauseId ?? null,
     custom: customValues(issue?.custom),
   };
-}
-
-function isAssignedTo(
-  row: { participants: { kind: string; principalType: string; principalId: string }[] },
-  s: Subject,
-) {
-  return row.participants.some(
-    (p) =>
-      p.kind === 'assignee' &&
-      ((p.principalType === 'member' && p.principalId === s.userId) ||
-        (p.principalType === 'role' && s.roleIds.includes(p.principalId)) ||
-        (p.principalType === 'company' && p.principalId === s.companyId)),
-  );
 }

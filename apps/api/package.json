@@ -17,18 +17,23 @@
     "@aws-sdk/s3-request-presigner": "3.1181.0",
     "@cde/db": "workspace:*",
     "@cde/shared": "workspace:*",
+    "@expo-google-fonts/noto-sans": "0.4.2",
     "@fastify/rate-limit": "11.2.2",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "bullmq": "6.7.10",
+    "exceljs": "4.4.0",
     "fastify": "5.12.8",
     "fastify-type-provider-zod": "7.0.0",
     "ioredis": "6.1.0",
     "jose": "6.2.18",
+    "pdfkit": "0.20.2",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "22.20.7",
+    "@types/pdfkit": "0.17.7",
+    "pdfjs-dist": "6.5.438",
     "tsup": "9.0.0",
     "tsx": "4.23.15",
     "vitest": "5.1.2"

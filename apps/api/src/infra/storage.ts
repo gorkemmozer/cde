@@ -24,6 +24,8 @@ export interface FileStorage {
   /** Nesnenin boyutu; yoksa null */
   size(key: string): Promise<number | null>;
   delete(key: string): Promise<void>;
+  /** Küçük nesneyi belleğe okur (rapor fotoğrafları); `maxBytes`'tan büyükse ya da yoksa null */
+  read(key: string, maxBytes: number): Promise<Buffer | null>;
   presignDownload(key: string, fileName: string): Promise<string>;
   /**
    * Tarayıcıda görüntüleme için (ek olarak indirtmeden). Yanıt türü ve `inline` sabitlenir; S3
@@ -104,6 +106,22 @@ export function createS3Storage(s3: S3Client, publicS3: S3Client, bucket: string
     },
     async delete(key) {
       await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+    },
+    async read(key, maxBytes) {
+      try {
+        const r = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+        if (!r.Body || (r.ContentLength ?? 0) > maxBytes) {
+          r.Body?.transformToWebStream()
+            .cancel()
+            .catch(() => undefined);
+          return null;
+        }
+        return Buffer.from(await r.Body.transformToByteArray());
+      } catch (err) {
+        if ((err as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404)
+          return null;
+        throw err;
+      }
     },
     presignDownload: (key, fileName) =>
       getSignedUrl(

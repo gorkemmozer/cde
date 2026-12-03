@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { canChangeIssueStatus, createIssueSchema, issueListQuerySchema } from './issues.js';
+import { issueListQuerySchema } from './issue-list.js';
+import { canChangeIssueStatus, createIssueSchema } from './issues.js';
 import type { Subject } from './permissions.js';
 import type { RecordState } from './records.js';
 
