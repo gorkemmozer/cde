@@ -1109,7 +1109,12 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      `getByTestId('upload-…').last()`.
 182. **Mutasyon: hizalamada yalnızca yatay kaydırmanın kaybolması yakalanmadı** (test çapraz
      sürüklüyordu, dikey kaydırma renk üretmeye yetti) → test yalnızca yatay sürükler.
-183. **Kullanım sınırı sonrası konteyner yeniden başlayınca Docker yine açılmadı** (§61 ile aynı:
+183. **CI üretim işinde hizalama sürüklemesi renk üretmedi** (yerelde geçiyordu): "Hizala" ipucu
+     satırı tuvali küçültüp yeniden çizim başlatıyor; yavaş ortamda çizim sürüklemenin ortasında
+     bitip bekleyen kaydırmayı sıfırlıyordu, bırakınca kaydedilecek kaydırma kalmıyordu. → bekleyen
+     kaydırma yalnızca bırakınca (kalıcı kaydırmaya çevrilirken) sıfırlanır (`compare.ts`). E2E
+     sürükleme sırasında pencere boyutunu değiştirerek yarışı her ortamda üretir.
+184. **Kullanım sınırı sonrası konteyner yeniden başlayınca Docker yine açılmadı** (§61 ile aynı:
      "timeout waiting for containerd") → `timeout 20 containerd --config …` sonra `dockerd`.
 
 ### 5.32 Dilim 2.7'de eklenenler

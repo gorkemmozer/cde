@@ -114,7 +114,12 @@ test('aynı pafta koyu çıkar; B kaydırılınca çizgiler renklenir, sıfırla
   await page.mouse.move(cx, cy);
   await page.mouse.down();
   // Yalnızca yatay: kaydırmanın her ekseni ayrı kalıcı olmalı (bırakınca yeniden çizilir)
-  await page.mouse.move(cx + 25, cy, { steps: 4 });
+  await page.mouse.move(cx + 15, cy, { steps: 2 });
+  // Sürükleme sürerken yeniden çizim (boyut değişimi) kaydırmayı kaybettirmemeli: yavaş ortamda
+  // "Hizala" ipucu satırının tetiklediği çizim böyle denk geliyordu (§5.33)
+  await page.setViewportSize({ width: 1380, height: 900 });
+  await page.waitForTimeout(800);
+  await page.mouse.move(cx + 25, cy, { steps: 2 });
   await page.mouse.up();
   await expect.poll(async () => (await pixels(page)).red).toBeGreaterThan(500);
   expect((await pixels(page)).blue).toBeGreaterThan(500);

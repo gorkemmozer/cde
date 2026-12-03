@@ -183,7 +183,8 @@ export function createPdfCompare(container: HTMLElement, opts: PdfCompareOptions
     canvas.height = Math.max(1, Math.round(h * r));
     await Promise.all([renderRaw('a'), renderRaw('b')]);
     if (disposed) return;
-    pendingShift = { x: 0, y: 0 };
+    // Sürükleme sürerken gelen çizim kaydırmayı sıfırlamaz (bırakınca kalıcı kaydırmaya çevrilir);
+    // sıfırlasaydı yavaş ortamda hizalama kaybolurdu (roadmap §5.33)
     compose();
   }
 
@@ -244,6 +245,7 @@ export function createPdfCompare(container: HTMLElement, opts: PdfCompareOptions
         dx: offset.dx + pendingShift.x / view.scale,
         dy: offset.dy + pendingShift.y / view.scale,
       };
+      pendingShift = { x: 0, y: 0 };
       schedule();
     }
   };
@@ -276,6 +278,7 @@ export function createPdfCompare(container: HTMLElement, opts: PdfCompareOptions
     state,
     setMode(m) {
       mode = m;
+      pendingShift = { x: 0, y: 0 };
       if (m === 'side') aligning = false;
       canvas.style.cursor = aligning ? 'move' : 'grab';
       fit();
@@ -292,6 +295,7 @@ export function createPdfCompare(container: HTMLElement, opts: PdfCompareOptions
     },
     setOffset(o) {
       offset = { ...o };
+      pendingShift = { x: 0, y: 0 };
       schedule();
     },
     zoom(factor) {
