@@ -1109,11 +1109,15 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      `getByTestId('upload-…').last()`.
 182. **Mutasyon: hizalamada yalnızca yatay kaydırmanın kaybolması yakalanmadı** (test çapraz
      sürüklüyordu, dikey kaydırma renk üretmeye yetti) → test yalnızca yatay sürükler.
-183. **CI üretim işinde hizalama sürüklemesi renk üretmedi** (yerelde geçiyordu): "Hizala" ipucu
-     satırı tuvali küçültüp yeniden çizim başlatıyor; yavaş ortamda çizim sürüklemenin ortasında
-     bitip bekleyen kaydırmayı sıfırlıyordu, bırakınca kaydedilecek kaydırma kalmıyordu. → bekleyen
-     kaydırma yalnızca bırakınca (kalıcı kaydırmaya çevrilirken) sıfırlanır (`compare.ts`). E2E
-     sürükleme sırasında pencere boyutunu değiştirerek yarışı her ortamda üretir.
+183. **CI üretim işinde hizalama sürüklemesi renk üretmedi** (yerelde geçiyordu). İki neden:
+     (1) çizimler sıralı değildi — iptal edilen eski çizim, yenisinin yarım (genişlik atanınca
+     temizlenmiş) tuvalini birleştiriyor, sürükleme ortasındaki çizim bekleyen kaydırmayı
+     sıfırlıyordu; (2) ağır S108 paftası yavaş ortamda her değişiklikte saniyelerce çizildiği için 5
+     sn'lik `expect.poll` yetmiyordu. → her çizim yeni tuvallere yapılır, yalnızca en son başlayan
+     bitince değiş-tokuş edilip gösterilir (`drawSeq`, `compare.ts`); bekleyen kaydırma yalnızca
+     bırakınca sıfırlanır; testte piksel beklemeleri 30 sn. Doğrulama: `Emulation.setCPUThrottlingRate`
+     6 ile eski kod kırılır, yenisi geçer. Sürükleme sırasında pencere boyutu değiştirilerek yarış her
+     ortamda üretilir.
 184. **Kullanım sınırı sonrası konteyner yeniden başlayınca Docker yine açılmadı** (§61 ile aynı:
      "timeout waiting for containerd") → `timeout 20 containerd --config …` sonra `dockerd`.
 
