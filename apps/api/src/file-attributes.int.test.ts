@@ -312,4 +312,12 @@ describe('değerler', () => {
       (await call('admin', 'DELETE', `/file-attributes/${attrs['Revizyon tarihi']?.id}`)).status,
     ).toBe(204);
   });
+
+  it('değeri olan projenin silinmesi engellenmez (öznitelik FK cascade)', async () => {
+    expect(
+      await db.versionAttributeValue.count({ where: { attribute: { projectId: project.id } } }),
+    ).toBeGreaterThan(0);
+    await db.project.delete({ where: { id: project.id } });
+    expect(await db.fileAttribute.count({ where: { projectId: project.id } })).toBe(0);
+  });
 });

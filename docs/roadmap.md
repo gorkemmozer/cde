@@ -25,7 +25,7 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 | Faz                | **Faz 2** (Issues, işaretleme, DWG)                                                                                                       |
 | Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a (2.1 bekliyor)                                             |
 | **Sıradaki dilim** | **2.10b** klasör aboneliği ve dosya etkinlikleri (Faz 2'nin açık kısımları — 2.1/2.8 DWG, Revit BCF denemesi, 3B karşılaştırma — en sona) |
-| `main`             | CI yeşil; birim 202, entegrasyon 196, e2e 73 (+ prod yığınına karşı)                                                                      |
+| `main`             | CI yeşil; birim 206, entegrasyon 204, e2e 76 (+ prod yığınına karşı)                                                                      |
 
 ### Şu an çalışan özellikler
 
@@ -1123,6 +1123,10 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
 189. **Mutasyon: transaction içindeki `editAttributes` yeniden denetimi kaldırılınca test kırılmadı** —
      dışarıdaki denetim aynı kuralı uygular; içerideki yalnızca yarışta (bu arada kilitlenen dosya)
      devreye girer (bilinçli çift katman, `lockDocumentRow`).
+190. **Değer girilmiş projeyi silmek FK hatası verdi** (`version_attribute_values_attribute_id_fkey`;
+     test temizliğinde görüldü): öznitelik FK'si `NoAction` idi, proje → öznitelik cascade'i değerlere
+     takıldı. Öznitelik silmeyi değer varken API zaten 409 ile engellediği için FK `Cascade` yapıldı
+     (migration `file_attribute_value_cascade`), test eklendi.
 
 ### 5.33 Dilim 2.9'da eklenenler
 
