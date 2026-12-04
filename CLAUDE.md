@@ -193,6 +193,10 @@ Bir iş kırmızıyken dal `main`'e birleştirilmez.
   `POST /versions/:id/stamps` ile (içerik sunucuda çözülüp şekle dondurulur); yalnızca taşınır
   (`sameStampMove`), yayımdan kaldırılmaz, `promoteMarkups` atlar. Satır/boyut `stampTextLines` /
   `stampBoxSize` görüntüleyici, önizleme ve PDF'te ortak
+- İşlem kaydı 2.11a (ADR 0025): `GET /projects/:id/activity` yalnızca proje yöneticisi; yeni bir
+  denetim eylemi eklenirse `ACTIVITY_ACTION_LABELS` ve gerekirse `ACTIVITY_CATEGORY_PREFIXES`'e de
+  eklenir (birim testi bilinen her eylemin tek kategoriye düştüğünü denetler). Üye çıkarılınca
+  kilitleri açılır
 - Bildirim e-postası worker'da (`email` kuyruğu, `processEmail` idempotent); `SMTP_HOST` boşsa
   kapalı. Geliştirmede Mailpit: SMTP `localhost:1025`, gelen kutusu http://localhost:8025
 - Mantine `Popover` içeriği jsdom'da rol sorgularında gizli sayılır: testte `getByLabelText`/`getByText`

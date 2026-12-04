@@ -218,12 +218,33 @@ export function memberRoutes(db: PrismaClient, users: UserStore) {
           await tx.toolPermission.deleteMany({
             where: { projectId, principalType: 'member', principalId: userId },
           });
+          // Çıkarılan üyenin kilitleri açılır: aksi halde yalnızca Yönet seviyesi açabilirdi (2.11a)
+          const locked = await tx.document.findMany({
+            where: { projectId, lockedById: userId },
+            select: { id: true },
+          });
+          if (locked.length) {
+            await tx.document.updateMany({
+              where: { id: { in: locked.map((d) => d.id) } },
+              data: { lockedById: null, lockedAt: null },
+            });
+            for (const d of locked)
+              await audit(tx, {
+                projectId,
+                actorId: actor.id,
+                action: 'document.unlock',
+                entityType: 'document',
+                entityId: d.id,
+                data: { lockedById: userId, reason: 'member_removed' },
+              });
+          }
           await audit(tx, {
             projectId,
             actorId: actor.id,
             action: 'member.remove',
             entityType: 'user',
             entityId: userId,
+            data: { unlocked: locked.length },
           });
         });
         return reply.code(204).send();

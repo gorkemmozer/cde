@@ -25,7 +25,7 @@ export function ProjectLayout() {
   const tools = useMyToolLevels(projectId);
   const tab = location.pathname.includes('/issues')
     ? 'issues'
-    : ((['members', 'search', 'permissions', 'settings'] as const).find((t) =>
+    : ((['members', 'search', 'permissions', 'activity', 'settings'] as const).find((t) =>
         location.pathname.endsWith(`/${t}`),
       ) ?? 'files');
 
@@ -82,6 +82,9 @@ export function ProjectLayout() {
             <Tabs.Tab value="search">Arama</Tabs.Tab>
             {project.data && canProject(project.data, 'member.manage') && (
               <Tabs.Tab value="permissions">Yetki raporu</Tabs.Tab>
+            )}
+            {project.data && canProject(project.data, 'project.manage') && (
+              <Tabs.Tab value="activity">İşlem kaydı</Tabs.Tab>
             )}
             {project.data && canProject(project.data, 'member.manage') && (
               <Tabs.Tab value="settings">Ayarlar</Tabs.Tab>

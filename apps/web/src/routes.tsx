@@ -6,6 +6,7 @@ import { NotFoundPage } from './pages/NotFoundPage.js';
 import { FolderBrowser } from './pages/project/FolderBrowser.js';
 import { MembersPage } from './pages/project/MembersPage.js';
 import { PermissionReportPage } from './pages/project/PermissionReportPage.js';
+import { ActivityLogPage } from './pages/project/ActivityLogPage.js';
 import { ProjectSettingsPage } from './pages/project/ProjectSettingsPage.js';
 import { IssuesPage } from './pages/project/issues/IssuesPage.js';
 import { ProjectLayout } from './pages/project/ProjectLayout.js';
@@ -47,6 +48,7 @@ export function AppRoutes() {
           <Route path="members" element={<MembersPage />} />
           <Route path="search" element={<SearchPage />} />
           <Route path="permissions" element={<PermissionReportPage />} />
+          <Route path="activity" element={<ActivityLogPage />} />
           <Route path="settings" element={<ProjectSettingsPage />} />
           <Route path="issues" element={<IssuesPage />} />
           <Route path="issues/:issueId" element={<IssuesPage />} />

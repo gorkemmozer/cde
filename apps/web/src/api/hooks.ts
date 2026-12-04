@@ -6,6 +6,8 @@ import {
   fileAttributeSchema,
   fileActivityListSchema,
   zipDownloadTicketSchema,
+  activityLogSchema,
+  type ActivityLogQuery,
   stampTemplateListSchema,
   stampTemplateSchema,
   type CreateStampTemplateInput,
@@ -81,7 +83,7 @@ import {
   type MarkupList,
   type UpdateMarkupInput,
 } from '@cde/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from 'react-oidc-context';
 import { z } from 'zod';
 import type { UploaderPorts } from '../upload/uploader.js';
@@ -1497,5 +1499,43 @@ export function usePlaceStamp(versionId: string) {
         body: input,
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: markupKey(versionId) }),
+  });
+}
+
+// --- İşlem kaydı (2.11a) ---
+
+/** Süzgece göre yeniden eskiye; sonraki sayfa imleçle (`nextCursor`) */
+export function useActivityLog(projectId: string, filter: ActivityLogQuery) {
+  const { getToken, enabled } = useToken();
+  const params = (cursor?: string) => {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries({ ...filter, cursor }))
+      if (typeof v === 'string' && v) q.set(k, v);
+    const s = q.toString();
+    return s ? `?${s}` : '';
+  };
+  return useInfiniteQuery({
+    queryKey: ['projects', projectId, 'activity', filter],
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      apiFetch(`/projects/${projectId}/activity${params(pageParam)}`, getToken, (d) =>
+        activityLogSchema.parse(d),
+      ),
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    enabled,
+  });
+}
+
+export function useActivityExport(projectId: string) {
+  const { getToken } = useToken();
+  return useMutation({
+    mutationFn: async (filter: ActivityLogQuery) => {
+      const { blob, fileName } = await apiDownload(
+        `/projects/${projectId}/activity/export`,
+        getToken,
+        filter,
+      );
+      saveBlob(blob, fileName);
+    },
   });
 }

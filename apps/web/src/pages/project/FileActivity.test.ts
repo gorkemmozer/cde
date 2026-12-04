@@ -23,7 +23,7 @@ describe('dosya etkinliği CSV', () => {
         },
       ],
     });
-    expect(csv.startsWith('﻿')).toBe(true);
+    expect(csv.startsWith('\uFEFF')).toBe(true);
     expect(csv).toContain(`"Dosya";"'=cmd.pdf"`);
     expect(csv).toContain(`"Kullanıcı";"'@Ali"`);
     expect(csv).toContain('"Etkinlik";"Görüntülendi"');
