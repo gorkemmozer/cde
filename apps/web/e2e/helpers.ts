@@ -30,7 +30,7 @@ export async function accessToken(page: Page): Promise<string> {
 /** Test hazırlığı için API'yi oturumdaki kullanıcı adına doğrudan çağırır. */
 export async function api<T = unknown>(
   page: Page,
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   data?: object,
 ): Promise<T> {

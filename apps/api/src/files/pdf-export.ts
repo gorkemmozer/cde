@@ -322,7 +322,7 @@ export async function exportPdf(
   pins: readonly ExportPin[],
 ): Promise<Uint8Array> {
   let doc: PDFDocument;
-  let pageCount = 0;
+  let pageCount: number;
   try {
     doc = await PDFDocument.load(bytes, { updateMetadata: false });
     // pdf-lib bozuk dosyayı hata vermeden açabilir (sayfasız ya da kataloğu eksik)
