@@ -20,6 +20,7 @@ import { getActor, requireFolderAccess, type Actor } from '../access/access.js';
 import { audit } from '../access/audit.js';
 import { promoteMarkups } from '../markups/service.js';
 import { assertCanAddVersion, lockDocumentRow } from '../files/guard.js';
+import { promoteAttributes } from '../files/attributes.js';
 import { documentInclude, toDocument } from '../files/mapping.js';
 import { Prisma, type PrismaClient } from '@cde/db';
 import { conflict, HttpError, notFound } from '../http/errors.js';
@@ -268,6 +269,7 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
                 data: { status: 'completed', finishedAt: new Date(), versionId: version.id },
               });
               await promoteMarkups(tx, version);
+              await promoteAttributes(tx, version);
               await audit(tx, {
                 projectId: upload.projectId,
                 actorId: actor.id,

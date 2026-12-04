@@ -117,6 +117,7 @@ model Project {
   customFields    IssueCustomField[]
   issueTemplates  IssueTemplate[]
   issueFilters    IssueSavedFilter[]
+  fileAttributes  FileAttribute[]
   records         Record[]
   notifications   Notification[]
 
@@ -183,17 +184,19 @@ model ProjectMemberRole {
 
 /// Klasör ağacı. Her projenin tek bir kök klasörü vardır (parentId = null).
 model Folder {
-  id          String    @id @default(uuid(7)) @db.Uuid
-  projectId   String    @map("project_id") @db.Uuid
-  parentId    String?   @map("parent_id") @db.Uuid
-  name        String
+  id            String    @id @default(uuid(7)) @db.Uuid
+  projectId     String    @map("project_id") @db.Uuid
+  parentId      String?   @map("parent_id") @db.Uuid
+  name          String
   /// Arama anahtarı (`searchKey`: Türkçe küçük harf, aksansız)
-  nameSearch  String    @default("") @map("name_search")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  createdById String    @map("created_by_id") @db.Uuid
+  nameSearch    String    @default("") @map("name_search")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  createdById   String    @map("created_by_id") @db.Uuid
   /// Çöp kutusu (ADR 0011): altındaki her şey de görünmez olur
-  deletedAt   DateTime? @map("deleted_at")
-  deletedById String?   @map("deleted_by_id") @db.Uuid
+  deletedAt     DateTime? @map("deleted_at")
+  deletedById   String?   @map("deleted_by_id") @db.Uuid
+  /// Öznitelik ayarı bu klasörün kendisinin mi (2.10a); değilse üst klasörden devralınır
+  ownAttributes Boolean   @default(false) @map("own_attributes")
 
   project     Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
   parent      Folder?            @relation("FolderTree", fields: [parentId], references: [id], onDelete: Cascade)
@@ -203,6 +206,7 @@ model Folder {
   permissions FolderPermission[]
   documents   Document[]
   uploads     Upload[]
+  attributes  FolderAttribute[]
 
   /// Aynı klasörde aynı ad bir kez (kökün parentId'si null; kök tekliği uygulamada sağlanır)
   @@unique([parentId, name])
@@ -272,14 +276,15 @@ model Version {
   /// "Önceki sürümü güncel yap" ile oluştuysa kaynak sürüm
   restoredFromId String?  @map("restored_from_id") @db.Uuid
 
-  document        Document         @relation(fields: [documentId], references: [id], onDelete: Cascade)
-  uploadedBy      User             @relation(fields: [uploadedById], references: [id])
-  restoredFrom    Version?         @relation("VersionRestore", fields: [restoredFromId], references: [id], onDelete: SetNull)
-  restoredTo      Version[]        @relation("VersionRestore")
+  document        Document                @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  uploadedBy      User                    @relation(fields: [uploadedById], references: [id])
+  restoredFrom    Version?                @relation("VersionRestore", fields: [restoredFromId], references: [id], onDelete: SetNull)
+  restoredTo      Version[]               @relation("VersionRestore")
   derivatives     Derivative[]
   upload          Upload?
   issuePlacements IssuePlacement[]
   markups         Markup[]
+  attributeValues VersionAttributeValue[]
 
   @@unique([documentId, number])
   @@map("versions")
@@ -675,6 +680,55 @@ model IssueSavedFilter {
 
   @@index([projectId, ownerId])
   @@map("issue_saved_filters")
+}
+
+/// Dosya özniteliği tanımı (2.10a; Forma: File Attributes): proje düzeyinde, klasörlere eklenir
+model FileAttribute {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  projectId   String   @map("project_id") @db.Uuid
+  name        String
+  nameSearch  String   @map("name_search")
+  /// text | date | list
+  kind        String
+  options     String[]
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  project Project                 @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  folders FolderAttribute[]
+  values  VersionAttributeValue[]
+
+  @@unique([projectId, nameSearch])
+  @@map("file_attributes")
+}
+
+/// Klasörün kendi öznitelik ayarı (`folders.own_attributes`); alt klasörler devralır
+model FolderAttribute {
+  folderId    String  @map("folder_id") @db.Uuid
+  attributeId String  @map("attribute_id") @db.Uuid
+  required    Boolean @default(false)
+  position    Int     @default(0)
+
+  folder    Folder        @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  attribute FileAttribute @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+
+  @@id([folderId, attributeId])
+  @@map("folder_attributes")
+}
+
+/// Sürümün öznitelik değeri; yeni sürüme kopyalanır. Değeri olan öznitelik silinmez (API 409);
+/// NoAction proje silinirken zincirlemeyi engellemez
+model VersionAttributeValue {
+  versionId   String @map("version_id") @db.Uuid
+  attributeId String @map("attribute_id") @db.Uuid
+  value       String
+
+  version   Version       @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  attribute FileAttribute @relation(fields: [attributeId], references: [id], onDelete: NoAction)
+
+  @@id([versionId, attributeId])
+  @@index([attributeId])
+  @@map("version_attribute_values")
 }
 
 /// Issue'nun dosya sürümündeki yeri (dilim 2.4). PDF: sayfa + sayfa oranı (0–1, sayfanın kendi

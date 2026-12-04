@@ -17,6 +17,7 @@ import { z } from 'zod';
 import { getActor, requireFolderAccess } from '../access/access.js';
 import { audit } from '../access/audit.js';
 import { Prisma, type PrismaClient } from '@cde/db';
+import { effectiveAttributes } from '../files/attributes.js';
 import { documentInclude, toDocument } from '../files/mapping.js';
 import { nameTaken } from '../files/guard.js';
 import type { UserStore } from './me.js';
@@ -67,6 +68,7 @@ export function folderRoutes(db: PrismaClient, users: UserStore) {
           path: access.path,
           folders: children.map((c) => toFolder(c, access.levels.get(c.id) ?? 'none')),
           documents: sortByName(documents.map(toDocument).filter((d) => d !== null)),
+          attributes: await effectiveAttributes(db, access.folder.id),
         };
       },
     );

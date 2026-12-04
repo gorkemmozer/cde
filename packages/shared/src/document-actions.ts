@@ -2,7 +2,16 @@ import { atLeast, type FolderLevel } from './permissions.js';
 
 /** Dosya üzerindeki işlemler (ADR 0011) */
 export type DocumentAction =
-  'rename' | 'delete' | 'restore' | 'move' | 'lock' | 'unlock' | 'makeCurrent' | 'newVersion';
+  | 'rename'
+  | 'delete'
+  | 'restore'
+  | 'move'
+  | 'lock'
+  | 'unlock'
+  | 'makeCurrent'
+  | 'newVersion'
+  /** Öznitelik değerlerini düzenleme (2.10a; Forma: Düzenle ya da kendi yüklediğinde Yükle) */
+  | 'editAttributes';
 
 export interface DocumentState {
   createdById: string;
@@ -29,6 +38,7 @@ export function decideDocumentAction(
   const allowed = {
     newVersion: atLeast(l, 'upload'),
     rename: atLeast(l, 'edit') || (atLeast(l, 'upload') && own),
+    editAttributes: atLeast(l, 'edit') || (atLeast(l, 'upload') && own),
     delete: atLeast(l, 'edit') || (atLeast(l, 'upload') && own),
     restore: atLeast(l, 'edit') || (atLeast(l, 'upload') && own),
     move: atLeast(l, 'edit'),

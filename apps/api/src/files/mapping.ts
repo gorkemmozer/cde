@@ -30,7 +30,11 @@ export function toVersion(v: VersionRow): Version {
 
 /** Doküman + son sürüm (+ sürüm sayısı, kilit, silen) */
 export const documentInclude = {
-  versions: { orderBy: { number: 'desc' }, take: 1, include: versionInclude },
+  versions: {
+    orderBy: { number: 'desc' },
+    take: 1,
+    include: { ...versionInclude, attributeValues: { select: { attributeId: true, value: true } } },
+  },
   _count: { select: { versions: true } },
   lockedBy: userName,
   deletedBy: userName,
@@ -50,6 +54,7 @@ export function toDocument(d: DocumentRow): DocumentItem | null {
       d.lockedBy && d.lockedAt ? { by: nameOf(d.lockedBy), at: d.lockedAt.toISOString() } : null,
     versionCount: d._count.versions,
     latestVersion: toVersion(latest),
+    attributes: Object.fromEntries(latest.attributeValues.map((v) => [v.attributeId, v.value])),
   };
 }
 

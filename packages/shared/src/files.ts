@@ -141,6 +141,8 @@ export const documentSchema = z.object({
     .nullable(),
   versionCount: z.number().int(),
   latestVersion: versionSchema,
+  /** Güncel sürümün öznitelik değerleri (2.10a): öznitelik kimliği → değer */
+  attributes: z.record(z.string(), z.string()),
 });
 export type DocumentItem = z.infer<typeof documentSchema>;
 

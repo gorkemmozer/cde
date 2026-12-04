@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { effectiveAttributeSchema } from './file-attributes.js';
 import { documentSchema } from './files.js';
 import { folderLevelSchema } from './permissions.js';
 
@@ -104,6 +105,8 @@ export const folderContentsSchema = z.object({
   path: z.array(z.object({ id: z.uuid(), name: z.string() })),
   folders: z.array(folderSchema),
   documents: z.array(documentSchema),
+  /** Klasörün etkin öznitelikleri (2.10a): liste sütunları */
+  attributes: z.array(effectiveAttributeSchema),
 });
 export type FolderContents = z.infer<typeof folderContentsSchema>;
 

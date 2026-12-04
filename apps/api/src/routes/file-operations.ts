@@ -31,6 +31,7 @@ import {
   lockDocumentRow,
   nameTaken,
 } from '../files/guard.js';
+import { copyAttributeValues } from '../files/attributes.js';
 import { deletedInfo, documentInclude, toDocument } from '../files/mapping.js';
 import { conflict, forbidden, HttpError, notFound } from '../http/errors.js';
 import type { JobQueue } from '../infra/jobs.js';
@@ -122,6 +123,8 @@ async function addVersionFrom(
     },
   });
   await promoteMarkups(tx, version);
+  // Öznitelikler kaynak sürümden (güncel yap: eski sürümün değerleri; kopya: kaynak dosyanınkiler)
+  await copyAttributeValues(tx, source.id, version.id);
   return { version, toQueue };
 }
 
