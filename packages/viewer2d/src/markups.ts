@@ -2,13 +2,27 @@
  * 2B işaretleme geometrisi (dilim 2.5a). Saklanan noktalar sayfa oranıdır (0–1, döndürmesiz);
  * buradaki yardımcılar ekran pikselinde çalışır, dönüşümü görüntüleyici yapar.
  */
-export type MarkupKind = 'pen' | 'line' | 'arrow' | 'rect' | 'ellipse' | 'cloud' | 'text';
+export type MarkupKind = 'pen' | 'line' | 'arrow' | 'rect' | 'ellipse' | 'cloud' | 'text' | 'stamp';
 export type Pt = [number, number];
+
+/** Damga görünümü (2.10e): satırlar ve stil çağıran tarafta hazırlanır (`stampTextLines`) */
+export interface StampView2d {
+  lines: { text: string; bold: boolean; scale: number }[];
+  style: {
+    color: string;
+    opacity: number;
+    borderWidth: number;
+    corner: 'square' | 'rounded';
+    align: 'left' | 'center' | 'right';
+  };
+}
 
 export interface MarkupShape2d {
   kind: MarkupKind;
   points: Pt[];
   text?: string;
+  /** Yalnızca `stamp`: görünüm (içerik değişmez; taşınınca yalnızca noktalar değişir) */
+  stampView?: StampView2d;
 }
 
 /** Kalınlık ve yazı boyutu PDF noktası (ölçek 1); ekranda görünüm ölçeğiyle çarpılır */
@@ -34,7 +48,7 @@ export interface Markup2d {
 export type MarkupTool = MarkupKind | 'select' | null;
 
 /** Kutu biçimli türler: iki nokta karşılıklı köşelerdir */
-export const BOX_KINDS: readonly MarkupKind[] = ['rect', 'ellipse', 'cloud', 'text'];
+export const BOX_KINDS: readonly MarkupKind[] = ['rect', 'ellipse', 'cloud', 'text', 'stamp'];
 
 export interface Box {
   x: number;
@@ -112,7 +126,8 @@ export function arrowHead(from: Pt, to: Pt, size: number): [Pt, Pt] {
 
 /** Tutamaçlar: çizgi/ok uçları; kutu türlerinde dört köşe (sol üstten saat yönünde); kalemde yok */
 export function handles(shape: { kind: MarkupKind; points: Pt[] }): Pt[] {
-  if (shape.kind === 'pen') return [];
+  // Damga boyutlandırılmaz (içerik kırpılırdı), yalnızca taşınır
+  if (shape.kind === 'pen' || shape.kind === 'stamp') return [];
   const [a, b] = shape.points as [Pt, Pt];
   if (!BOX_KINDS.includes(shape.kind)) return [a, b];
   const { x, y, w, h } = boxOf(a, b);
@@ -126,7 +141,7 @@ export function handles(shape: { kind: MarkupKind; points: Pt[] }): Pt[] {
 
 /** Tutamaç sürüklenince yeni noktalar (kutuda karşı köşe sabit kalır) */
 export function dragHandle(shape: { kind: MarkupKind; points: Pt[] }, index: number, to: Pt): Pt[] {
-  if (shape.kind === 'pen') return shape.points;
+  if (shape.kind === 'pen' || shape.kind === 'stamp') return shape.points;
   if (!BOX_KINDS.includes(shape.kind)) {
     const pts = [...shape.points] as Pt[];
     pts[index] = to;

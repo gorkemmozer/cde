@@ -50,6 +50,8 @@ export interface PdfViewer {
   focus(at: { page: number; x: number; y: number }): Promise<void>;
   /** 2B işaretlemeler (dilim 2.5a); her çağrı listeyi değiştirir */
   setMarkups(markups: Markup2d[]): void;
+  /** Geçerli sayfanın boyutu (PDF noktası, `/Rotate` uygulanmış, kullanıcı döndürmesi yok) */
+  pageSize(): { width: number; height: number } | null;
   /** null: işaretleme etkileşimi yok; 'select': seç/taşı; tür adı: o türü çiz */
   setMarkupTool(tool: MarkupTool): void;
   /** Yeni çizilecek işaretlemelerin stili */
@@ -202,6 +204,12 @@ export function createPdfViewer(container: HTMLElement, opts: PdfViewerOptions):
         const box = boxOf(a, b);
         return [svgEl('rect', { x: box.x, y: box.y, width: box.w, height: box.h })];
       }
+      case 'stamp': {
+        const box = boxOf(a, b);
+        const rounded = shape.stampView?.style.corner === 'rounded';
+        const r = rounded ? Math.min(box.w, box.h) * 0.12 : 0;
+        return [svgEl('rect', { x: box.x, y: box.y, width: box.w, height: box.h, rx: r, ry: r })];
+      }
       case 'ellipse': {
         const box = boxOf(a, b);
         return [
@@ -239,6 +247,33 @@ export function createPdfViewer(container: HTMLElement, opts: PdfViewerOptions):
     for (const el of geometry(shape, style, pts)) {
       el.setAttribute('pointer-events', 'none');
       g.append(el);
+    }
+    if (shape.kind === 'stamp' && shape.stampView) {
+      const v = shape.stampView;
+      g.setAttribute('stroke', v.style.color);
+      g.setAttribute('stroke-width', String(v.style.borderWidth * view.scale));
+      if (v.style.borderWidth === 0) g.setAttribute('stroke', 'none');
+      g.setAttribute('fill', '#ffffff');
+      g.setAttribute('fill-opacity', '0.9');
+      g.setAttribute('opacity', String(v.style.opacity));
+      const box = boxOf(pts[0] as Pt, pts[1] as Pt);
+      const fo = svgEl('foreignObject', { x: box.x, y: box.y, width: box.w, height: box.h });
+      fo.setAttribute('pointer-events', 'none');
+      const div = document.createElement('div');
+      div.dataset.stamp = 'true';
+      const fs = style.fontSize * view.scale;
+      div.style.cssText =
+        `width:100%;height:100%;box-sizing:border-box;padding:${6 * view.scale}px ${8 * view.scale}px;` +
+        `overflow:hidden;text-align:${v.style.align};color:${v.style.color};font-family:sans-serif;` +
+        `word-break:break-word`;
+      for (const l of v.lines) {
+        const line = document.createElement('div');
+        line.textContent = l.text;
+        line.style.cssText = `font-size:${fs * l.scale}px;line-height:1.25;font-weight:${l.bold ? 700 : 400}`;
+        div.append(line);
+      }
+      fo.append(div);
+      g.append(fo);
     }
     if (shape.kind === 'text') {
       const box = boxOf(pts[0] as Pt, pts[1] as Pt);
@@ -753,6 +788,11 @@ export function createPdfViewer(container: HTMLElement, opts: PdfViewerOptions):
         offsetY: h / 2 - v * vp.height * scale,
       };
       schedule();
+    },
+    pageSize() {
+      if (!page) return null;
+      const vp = page.getViewport({ scale: 1, rotation: page.rotate });
+      return { width: vp.width, height: vp.height };
     },
     setMarkups(next) {
       markups = next;

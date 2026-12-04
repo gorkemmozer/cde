@@ -1,11 +1,21 @@
 import { z } from 'zod';
 import { atLeast, type FolderLevel } from './permissions.js';
+import { stampContentSchema } from './stamps.js';
 
 /**
  * 2B işaretlemeler (dilim 2.5). Geometri, Issue pinleri gibi sayfanın kendi yönünde (PDF
  * `/Rotate` uygulanmış, kullanıcı döndürmesi yok) 0–1 sayfa oranıyla saklanır.
  */
-export const MARKUP_KINDS = ['pen', 'line', 'arrow', 'rect', 'ellipse', 'cloud', 'text'] as const;
+export const MARKUP_KINDS = [
+  'pen',
+  'line',
+  'arrow',
+  'rect',
+  'ellipse',
+  'cloud',
+  'text',
+  'stamp',
+] as const;
 export const markupKindSchema = z.enum(MARKUP_KINDS);
 export type MarkupKind = z.infer<typeof markupKindSchema>;
 
@@ -17,6 +27,7 @@ export const MARKUP_KIND_LABELS: Record<MarkupKind, string> = {
   ellipse: 'Elips',
   cloud: 'Bulut',
   text: 'Metin',
+  stamp: 'Damga',
 };
 
 /** Sayfa oranı; sayfa dışına biraz taşmaya izin verilir (kenardaki çizimler) */
@@ -36,6 +47,12 @@ export const markupShapeSchema = z.discriminatedUnion('kind', [
     kind: z.literal('text'),
     points: z.array(point).length(2),
     text: z.string().trim().min(1, 'Metin boş olamaz').max(MAX_MARKUP_TEXT),
+  }),
+  /** Damga (2.10e): yalnızca `POST /versions/:id/stamps` ile oluşur, içeriği değişmez */
+  z.object({
+    kind: z.literal('stamp'),
+    points: z.array(point).length(2),
+    stamp: stampContentSchema,
   }),
 ]);
 export type MarkupShape = z.infer<typeof markupShapeSchema>;
@@ -101,6 +118,8 @@ export type Markup = z.infer<typeof markupSchema>;
 export const markupListSchema = z.object({
   items: z.array(markupSchema),
   canCreate: z.boolean(),
+  /** Damga yerleştirebilir mi (2.10e) */
+  canStamp: z.boolean(),
 });
 export type MarkupList = z.infer<typeof markupListSchema>;
 

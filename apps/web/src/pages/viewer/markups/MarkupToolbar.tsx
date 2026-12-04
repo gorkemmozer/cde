@@ -77,11 +77,14 @@ export function MarkupToolbar({
   onTool,
   style,
   onStyle,
+  onStamp,
 }: {
   tool: ToolChoice;
   onTool: (t: ToolChoice) => void;
   style: MarkupStyle;
   onStyle: (s: MarkupStyle) => void;
+  /** Damga penceresini açar (2.10e); yalnızca damga yerleştirebilene verilir */
+  onStamp?: () => void;
 }) {
   return (
     <Paper withBorder shadow="sm" p={6} role="toolbar" aria-label="İşaretleme araçları">
@@ -100,6 +103,13 @@ export function MarkupToolbar({
               </ActionIcon>
             </Tooltip>
           ))}
+          {onStamp && (
+            <Tooltip label={MARKUP_KIND_LABELS.stamp} withArrow>
+              <ActionIcon size="md" variant="default" aria-label="Damga" onClick={onStamp}>
+                <span aria-hidden>⎔</span>
+              </ActionIcon>
+            </Tooltip>
+          )}
         </Group>
         <Divider />
         <Group gap={6}>

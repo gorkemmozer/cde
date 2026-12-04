@@ -20,3 +20,4 @@ export * from './file-attributes.js';
 export * from './file-activity.js';
 export * from './file-download.js';
 export * from './pdf-export.js';
+export * from './stamps.js';

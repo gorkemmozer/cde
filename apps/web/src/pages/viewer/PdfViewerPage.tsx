@@ -17,6 +17,8 @@ import {
   MARKUP_KIND_LABELS,
   markupAnchor,
   markupShapeSchema,
+  stampBoxSize,
+  stampTextLines,
   type Markup,
   type Issue,
   type IssueStatus,
@@ -31,8 +33,10 @@ import {
   useMarkupMutations,
   useMarkups,
   useMe,
+  usePlaceStamp,
   useViewUrl,
 } from '../../api/hooks.js';
+import { StampModal, type StampPreset } from './markups/StampModal.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
 import { CreateIssueModal } from '../project/issues/CreateIssueModal.js';
 import { IssueDrawer } from '../project/issues/IssueDrawer.js';
@@ -103,6 +107,11 @@ export function PdfViewerPage() {
     [markupItems, markupFilter, meId],
   );
   const [newMarkupIds, setNewMarkupIds] = useState<string[]>([]);
+  // --- Damgalar (dilim 2.10e) ---
+  const [stampOpen, setStampOpen] = useState(false);
+  /** Yerleştirilmeyi bekleyen damga: paftaya tıklanan nokta sol üst köşesi olur */
+  const [stampPreset, setStampPreset] = useState<StampPreset | null>(null);
+  const placeStamp = usePlaceStamp(versionId);
   /** İşaretlemeden Issue: pin işaretlemenin anlamlı noktasına, işaretleme Issue'ya bağlanır */
   const createIssueFromMarkup = (m: Markup) => {
     const [x, y] = markupAnchor(m.shape);
@@ -125,7 +134,8 @@ export function PdfViewerPage() {
     saveMarkupStyle(next);
     // Hızlı stil seçimi seçili işaretlemeye de uygulanır (Forma gibi); yalnızca değişen alan,
     // kalınlık/yazı boyutu bugünkü ölçeğe göre sayfa noktasına çevrilerek
-    if (!selectedMarkup?.can.edit) return;
+    // Damganın stili yerleştirmede belirlenir, sonra değişmez (2.10e)
+    if (!selectedMarkup?.can.edit || selectedMarkup.shape.kind === 'stamp') return;
     const scaled = styleForScale(next, viewerRef.current?.state().scale ?? 1);
     const style = { ...selectedMarkup.style };
     if (next.stroke !== prev.stroke) style.stroke = next.stroke;
@@ -164,6 +174,26 @@ export function PdfViewerPage() {
       },
       onPinClick: (id) => setOpenIssue(id),
       onPlace: (at) => {
+        if (stampPreset) {
+          const page = viewerRef.current?.pageSize();
+          if (!page) return;
+          const size = stampBoxSize(stampPreset.preview);
+          const { templateId, status, comments, legal, style } = stampPreset;
+          placeStamp.mutate({
+            templateId,
+            page: at.page,
+            points: [
+              [at.x, at.y],
+              [at.x + size.width / page.width, at.y + size.height / page.height],
+            ],
+            status,
+            comments,
+            legal,
+            style,
+          });
+          setStampPreset(null);
+          return;
+        }
         const placement: PlacementInput = { kind: 'pdf', versionId, ...at };
         if (placing === 'new') setNewPlacement(placement);
         else if (placing) issues.update.mutate({ id: placing, placement });
@@ -230,14 +260,23 @@ export function PdfViewerPage() {
       ),
     );
   }, [placed, opened, versionId]);
-  useEffect(() => viewerRef.current?.setPlacing(placing !== null), [placing, opened]);
+  useEffect(
+    () => viewerRef.current?.setPlacing(placing !== null || stampPreset !== null),
+    [placing, stampPreset, opened],
+  );
 
   useEffect(() => {
     viewerRef.current?.setMarkups(
       shownMarkups.map((m) => ({
         id: m.id,
         page: m.page,
-        shape: m.shape,
+        shape:
+          m.shape.kind === 'stamp'
+            ? {
+                ...m.shape,
+                stampView: { lines: stampTextLines(m.shape.stamp), style: m.shape.stamp.style },
+              }
+            : m.shape,
         style: m.style,
         editable: m.can.edit,
         title: `${MARKUP_KIND_LABELS[m.shape.kind]} – ${m.createdBy.name}`,
@@ -246,8 +285,10 @@ export function PdfViewerPage() {
   }, [shownMarkups, opened]);
   // Issue yerleştirilirken işaretleme etkileşimi kapalı; araç çubuğu kapalıyken yalnızca seçim
   useEffect(() => {
-    viewerRef.current?.setMarkupTool(placing ? null : markupsOpen ? markupTool : 'select');
-  }, [placing, markupsOpen, markupTool, opened]);
+    viewerRef.current?.setMarkupTool(
+      placing || stampPreset ? null : markupsOpen ? markupTool : 'select',
+    );
+  }, [placing, stampPreset, markupsOpen, markupTool, opened]);
   useEffect(() => viewerRef.current?.setMarkupStyle(markupStyle), [markupStyle, opened]);
   // Delete/Backspace seçili işaretlemeyi siler (metin alanında yazarken değil)
   useEffect(() => {
@@ -310,6 +351,11 @@ export function PdfViewerPage() {
               }}
             >
               Issues ({placed.length})
+            </Button>
+          )}
+          {stampPreset && (
+            <Button size="xs" color="orange" onClick={() => setStampPreset(null)}>
+              İptal – damgayı yerleştirmek için paftaya tıklayın
             </Button>
           )}
           {fileIssues.data?.canCreate && (
@@ -425,7 +471,8 @@ export function PdfViewerPage() {
           issues.update.error ??
           markupOps.create.error ??
           markupOps.update.error ??
-          markupOps.remove.error
+          markupOps.remove.error ??
+          placeStamp.error
         }
       />
       <Box pos="relative" style={{ flex: 1, minHeight: 0, overflow: 'hidden', borderRadius: 4 }}>
@@ -437,13 +484,14 @@ export function PdfViewerPage() {
         {!state && !loadError && (
           <Loader pos="absolute" top="50%" left="50%" aria-label="PDF yükleniyor" />
         )}
-        {markupsOpen && !placing && (
+        {markupsOpen && !placing && !stampPreset && (
           <Box pos="absolute" top={8} right={8}>
             <MarkupToolbar
               tool={markupTool}
               onTool={setMarkupTool}
               style={markupStyle}
               onStyle={changeStyle}
+              {...(markups.data?.canStamp ? { onStamp: () => setStampOpen(true) } : {})}
             />
           </Box>
         )}
@@ -530,6 +578,17 @@ export function PdfViewerPage() {
           </Paper>
         )}
       </Box>
+      <StampModal
+        projectId={projectId}
+        me={me.data?.name ?? me.data?.username ?? ''}
+        opened={stampOpen}
+        onClose={() => setStampOpen(false)}
+        onPlace={(preset) => {
+          setStampOpen(false);
+          setStampPreset(preset);
+          setSelectedMarkupId(null);
+        }}
+      />
       <CreateIssueModal
         projectId={projectId}
         opened={newPlacement !== null}

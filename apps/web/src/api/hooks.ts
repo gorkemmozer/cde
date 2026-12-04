@@ -6,6 +6,11 @@ import {
   fileAttributeSchema,
   fileActivityListSchema,
   zipDownloadTicketSchema,
+  stampTemplateListSchema,
+  stampTemplateSchema,
+  type CreateStampTemplateInput,
+  type UpdateStampTemplateInput,
+  type PlaceStampInput,
   type CreateZipDownloadInput,
   type CreatePdfExportInput,
   folderSubscriptionSchema,
@@ -1437,5 +1442,60 @@ export function usePdfExport(projectId: string) {
       openDownload(ticket.path);
       return ticket;
     },
+  });
+}
+
+// --- Damgalar (2.10e) ---
+
+export function useStampTemplates(projectId: string) {
+  const { getToken, enabled } = useToken();
+  const qc = useQueryClient();
+  const key = ['projects', projectId, 'stamp-templates'];
+  const refresh = () => qc.invalidateQueries({ queryKey: key });
+  return {
+    query: useQuery({
+      queryKey: key,
+      queryFn: () =>
+        apiFetch(`/projects/${projectId}/stamp-templates`, getToken, (d) =>
+          stampTemplateListSchema.parse(d),
+        ),
+      enabled,
+    }),
+    create: useMutation({
+      mutationFn: (input: CreateStampTemplateInput) =>
+        apiFetch(
+          `/projects/${projectId}/stamp-templates`,
+          getToken,
+          (d) => stampTemplateSchema.parse(d),
+          { method: 'POST', body: input },
+        ),
+      onSuccess: refresh,
+    }),
+    update: useMutation({
+      mutationFn: ({ id, ...input }: UpdateStampTemplateInput & { id: string }) =>
+        apiFetch(`/stamp-templates/${id}`, getToken, (d) => stampTemplateSchema.parse(d), {
+          method: 'PATCH',
+          body: input,
+        }),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({
+      mutationFn: (id: string) =>
+        apiFetch(`/stamp-templates/${id}`, getToken, none, { method: 'DELETE' }),
+      onSuccess: refresh,
+    }),
+  };
+}
+
+export function usePlaceStamp(versionId: string) {
+  const { getToken } = useToken();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: PlaceStampInput) =>
+      apiFetch(`/versions/${versionId}/stamps`, getToken, (d) => markupSchema.parse(d), {
+        method: 'POST',
+        body: input,
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: markupKey(versionId) }),
   });
 }

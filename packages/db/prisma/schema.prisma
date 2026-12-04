@@ -89,6 +89,7 @@ model User {
   notifications       Notification[]
   folderSubscriptions FolderSubscription[]
   downloadTickets     DownloadTicket[]
+  stampTemplates      StampTemplate[]
   notificationPrefs   NotificationPreference[]
   markups             Markup[]
   issueFilters        IssueSavedFilter[]
@@ -123,6 +124,7 @@ model Project {
   records         Record[]
   notifications   Notification[]
   downloadTickets DownloadTicket[]
+  stampTemplates  StampTemplate[]
 
   @@map("projects")
 }
@@ -821,4 +823,24 @@ model DownloadTicket {
 
   @@index([expiresAt])
   @@map("download_tickets")
+}
+
+/// Damga şablonu (2.10e, ADR 0024): proje düzeyi; öğeler ve stil JSON (`stampElementsSchema`,
+/// `stampStyleSchema`). Yerleştirilen damga içeriği işaretlemede dondurulur, şablona bağlı kalmaz.
+model StampTemplate {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  projectId   String   @map("project_id") @db.Uuid
+  name        String
+  nameSearch  String   @map("name_search")
+  elements    Json
+  style       Json
+  createdById String   @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy User    @relation(fields: [createdById], references: [id])
+
+  @@index([projectId])
+  @@map("stamp_templates")
 }

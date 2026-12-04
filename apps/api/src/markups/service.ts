@@ -72,7 +72,8 @@ export function toMarkup(
       edit: canMarkup(level, state, 'edit'),
       delete: canMarkup(level, state, 'delete'),
       publish: canMarkup(level, state, 'publish'),
-      unpublish: canMarkup(level, state, 'unpublish'),
+      // Damga yayımdan kaldırılamaz (2.10e)
+      unpublish: row.kind !== 'stamp' && canMarkup(level, state, 'unpublish'),
     },
   };
 }
@@ -92,7 +93,10 @@ export async function promoteMarkups(
     select: { id: true },
   });
   if (!previous) return 0;
-  const rows = await tx.markup.findMany({ where: { versionId: previous.id } });
+  // Damgalar yeni sürüme aktarılmaz (Forma; onay o sürüme aittir)
+  const rows = await tx.markup.findMany({
+    where: { versionId: previous.id, kind: { not: 'stamp' } },
+  });
   if (!rows.length) return 0;
   await tx.markup.createMany({
     data: rows.map((m) => ({

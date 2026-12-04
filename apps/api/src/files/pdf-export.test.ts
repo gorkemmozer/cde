@@ -158,6 +158,47 @@ describe('exportPdf', () => {
     ).rejects.toBeInstanceOf(PdfExportError);
   });
 
+  it('damga: satırlar sayfada, Türkçe ve kalın yazı tipiyle', async () => {
+    const out = await exportPdf(
+      await samplePdf(0),
+      [
+        {
+          page: 1,
+          shape: {
+            kind: 'stamp',
+            points: [
+              [0.2, 0.2],
+              [0.8, 0.6],
+            ],
+            stamp: {
+              template: 'İnceleme',
+              style: {
+                color: '#c92a2a',
+                opacity: 1,
+                borderWidth: 2,
+                corner: 'rounded',
+                align: 'center',
+              },
+              lines: [
+                { type: 'title', value: 'Uygulama Onayı' },
+                { type: 'status', value: 'Yorumlarla onaylandı' },
+              ],
+            },
+          },
+          style: { ...style, fontSize: 10 },
+        },
+      ],
+      [],
+    );
+    const pdf = await getDocument({ data: out.slice() }).promise;
+    const items = (await (await pdf.getPage(1)).getTextContent()).items.map((i) =>
+      'str' in i ? i.str : '',
+    );
+    expect(items).toContain('Uygulama Onayı');
+    expect(items).toContain('Yorumlarla onaylandı');
+    await pdf.cleanup();
+  });
+
   it('metin kutu genişliğine sarılır; uzun kelime bölünür', async () => {
     const doc = await PDFDocument.create();
     const font = await doc.embedFont(StandardFonts.Helvetica);

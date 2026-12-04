@@ -189,6 +189,10 @@ Bir iş kırmızıyken dal `main`'e birleştirilmez.
   `exportPdf` (pdf-lib) şekilleri görünen sayfa uzayında `displayMatrix` ile çizer (döndürülmüş
   sayfa), yazı tipi tam gömülür (`subset` glifleri düşürür). Görünürlük `overlayLoader`'da
   görüntüleyiciyle aynı kurallarla; işaretleme türü eklenirse `drawMarkup`'a da eklenir
+- Damgalar 2.10e (ADR 0024): şablon `stamp_templates`; damga `kind: 'stamp'` işaretlemesi, yalnızca
+  `POST /versions/:id/stamps` ile (içerik sunucuda çözülüp şekle dondurulur); yalnızca taşınır
+  (`sameStampMove`), yayımdan kaldırılmaz, `promoteMarkups` atlar. Satır/boyut `stampTextLines` /
+  `stampBoxSize` görüntüleyici, önizleme ve PDF'te ortak
 - Bildirim e-postası worker'da (`email` kuyruğu, `processEmail` idempotent); `SMTP_HOST` boşsa
   kapalı. Geliştirmede Mailpit: SMTP `localhost:1025`, gelen kutusu http://localhost:8025
 - Mantine `Popover` içeriği jsdom'da rol sorgularında gizli sayılır: testte `getByLabelText`/`getByText`

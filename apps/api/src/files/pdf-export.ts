@@ -24,7 +24,9 @@ import {
   normalizeRotation,
   type MarkupShape,
   type MarkupStyle,
+  stampTextLines,
   type PdfBox,
+  type StampContent,
 } from '@cde/shared';
 
 const require = createRequire(import.meta.url);
@@ -173,6 +175,7 @@ function drawMarkup(
   m: ExportMarkup,
   size: { width: number; height: number },
   font: PDFFont,
+  bold: PDFFont,
 ) {
   const pts = m.shape.points.map(([u, v]) => [u * size.width, v * size.height] as const);
   const { style, shape } = m;
@@ -218,6 +221,10 @@ function drawMarkup(
     case 'cloud':
       drawPath(page, cloudPath(boxOf(a, b), Math.max(5, sw * 4)), { ...stroke, ...fill });
       return;
+    case 'stamp': {
+      drawStamp(page, boxOf(a, b), shape.stamp, style.fontSize, font, bold);
+      return;
+    }
     case 'text': {
       const r = boxOf(a, b);
       drawPath(
@@ -266,6 +273,66 @@ function drawMarkup(
       return;
     }
   }
+}
+
+/** Damga (2.10e): görüntüleyicideki gibi çerçeve, beyaz zemin ve hizalı satırlar */
+function drawStamp(
+  page: PDFPage,
+  r: { x: number; y: number; w: number; h: number },
+  stamp: StampContent,
+  fontSize: number,
+  font: PDFFont,
+  bold: PDFFont,
+) {
+  const { color, opacity, borderWidth, corner, align } = stamp.style;
+  const rad = corner === 'rounded' ? Math.min(r.w, r.h) * 0.12 : 0;
+  const path =
+    rad > 0
+      ? `M${f(r.x + rad)} ${f(r.y)} L${f(r.x + r.w - rad)} ${f(r.y)} A${f(rad)} ${f(rad)} 0 0 1 ${f(r.x + r.w)} ${f(r.y + rad)} ` +
+        `L${f(r.x + r.w)} ${f(r.y + r.h - rad)} A${f(rad)} ${f(rad)} 0 0 1 ${f(r.x + r.w - rad)} ${f(r.y + r.h)} ` +
+        `L${f(r.x + rad)} ${f(r.y + r.h)} A${f(rad)} ${f(rad)} 0 0 1 ${f(r.x)} ${f(r.y + r.h - rad)} ` +
+        `L${f(r.x)} ${f(r.y + rad)} A${f(rad)} ${f(rad)} 0 0 1 ${f(r.x + rad)} ${f(r.y)} Z`
+      : polyPath(
+          [
+            [r.x, r.y],
+            [r.x + r.w, r.y],
+            [r.x + r.w, r.y + r.h],
+            [r.x, r.y + r.h],
+          ],
+          true,
+        );
+  drawPath(page, path, {
+    ...(borderWidth > 0 ? { stroke: color, width: borderWidth, opacity } : {}),
+    fill: '#ffffff',
+    fillOpacity: 0.9 * opacity,
+  });
+  const [padX, padY] = [8, 6];
+  const inner = Math.max(1, r.w - padX * 2);
+  page.pushOperators(
+    pushGraphicsState(),
+    rectangle(r.x, -(r.y + r.h), r.w, r.h),
+    clip(),
+    endPath(),
+  );
+  let top = r.y + padY;
+  for (const line of stampTextLines(stamp)) {
+    const lf = line.bold ? bold : font;
+    const size = fontSize * line.scale;
+    const lh = size * 1.25;
+    for (const t of wrapText(line.text, lf, size, inner)) {
+      const w = lf.widthOfTextAtSize(t, size);
+      const x =
+        align === 'left'
+          ? r.x + padX
+          : align === 'right'
+            ? r.x + r.w - padX - w
+            : r.x + (r.w - w) / 2;
+      const baseline = top + (lh - size) / 2 + lf.heightAtSize(size, { descender: false });
+      page.drawText(t, { x, y: -baseline, size, font: lf, color: hexColor(color), opacity });
+      top += lh;
+    }
+  }
+  page.pushOperators(popGraphicsState());
 }
 
 function drawPin(
@@ -337,7 +404,8 @@ export async function exportPdf(
   doc.registerFontkit(fontkit);
   const [regular, bold] = await loadFonts();
   const font = await doc.embedFont(regular);
-  const boldFont = pins.length ? await doc.embedFont(bold) : font;
+  const needsBold = pins.length > 0 || markups.some((m) => m.shape.kind === 'stamp');
+  const boldFont = needsBold ? await doc.embedFont(bold) : font;
   const pages = doc.getPages();
   pages.forEach((page, i) => {
     const onPage = markups.filter((m) => m.page === i + 1);
@@ -348,7 +416,7 @@ export async function exportPdf(
     const size = displaySize(rotation, box);
     const [ma, mb, mc, md, me, mf] = displayMatrix(rotation, box);
     page.pushOperators(pushGraphicsState(), concatTransformationMatrix(ma, mb, mc, md, me, mf));
-    for (const m of onPage) drawMarkup(page, m, size, font);
+    for (const m of onPage) drawMarkup(page, m, size, font, boldFont);
     for (const p of pinsOnPage) drawPin(page, p, size, boldFont);
     page.pushOperators(popGraphicsState());
   });

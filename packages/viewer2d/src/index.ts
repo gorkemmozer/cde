@@ -14,6 +14,7 @@ export {
   type MarkupShape2d,
   type MarkupStyle2d,
   type MarkupTool,
+  type StampView2d,
   type Pt,
 } from './markups.js';
 export * from './compare.js';
