@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                                                                                                           |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Son güncelleme     | 2026-12-04                                                                                                                                                |
-| Faz                | **Faz 2** (Issues, işaretleme, DWG)                                                                                                                       |
-| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–c (2.1 bekliyor)                                                           |
-| **Sıradaki dilim** | **2.10d** işaretlemeli PDF dışa aktarma; ardından 2.10e damgalar (Faz 2'nin açık kısımları — 2.1/2.8 DWG, Revit BCF denemesi, 3B karşılaştırma — en sona) |
-| `main`             | CI yeşil; birim 217, entegrasyon 216, e2e 80 (+ prod yığınına karşı)                                                                                      |
+|                    |                                                                                                             |
+| ------------------ | ----------------------------------------------------------------------------------------------------------- |
+| Son güncelleme     | 2026-12-04                                                                                                  |
+| Faz                | **Faz 2** (Issues, işaretleme, DWG)                                                                         |
+| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–d (2.1 bekliyor)             |
+| **Sıradaki dilim** | **2.10e** damgalar (Faz 2'nin açık kısımları — 2.1/2.8 DWG, Revit BCF denemesi, 3B karşılaştırma — en sona) |
+| `main`             | CI yeşil; birim 217, entegrasyon 216, e2e 80 (+ prod yığınına karşı)                                        |
 
 ### Şu an çalışan özellikler
 
@@ -336,8 +336,8 @@ Agreement – kurum içi dönüştürme serbest görünüyor, ticari ürüne gö
 | 2.10a     | ✅                          | Dosya öznitelikleri (metin/tarih/liste; proje tanımı, klasörde devralınan ayar, zorunlu → "Eksik"), listede sütunlar, toplu düzenleme, ayrıntılar paneli                                                                                                 |
 | 2.10b     | ✅                          | Klasör aboneliği (bu klasör / alt klasörleriyle; yükleme ve kopyada birleştirilmiş bildirim + e-posta), dosya etkinlikleri (Düzenle+; dönemler, süzgeç, CSV)                                                                                             |
 | 2.10c     | ✅                          | Toplu indirme (ZIP): dosya ve klasör seçimi, akışla ZIP (zip64), tek kullanımlık bilet, dosya adına öznitelik ekleme                                                                                                                                     |
-| **2.10d** | ⏳ **sıradaki**             | Dışa aktarma: PDF'e işaretlemeler ve Issue pinleri (yayımlanmış/yayımlanmamış), birden çoksa ZIP                                                                                                                                                         |
-| 2.10e     | ⏳                          | Damgalar: proje şablonları (öğeler, stil), yerleştirme (yayımlanmış, yeni sürüme geçmez)                                                                                                                                                                 |
+| 2.10d     | ✅                          | İşaretlemeli PDF dışa aktarma: işaretlemeler ve Issue pinleri (yayımlanmış/taslak seçenekleri), döndürülmüş sayfalar, tek dosya PDF / birden çoğu ZIP                                                                                                    |
+| **2.10e** | ⏳ **sıradaki**             | Damgalar: proje şablonları (öğeler, stil), yerleştirme (yayımlanmış, yeni sürüme geçmez)                                                                                                                                                                 |
 | 2.11      | ⏳                          | Yönetim: işlem kaydı ekranı/dışa aktarım, konumlar, proje ayarları, bildirim tercihleri; çıkarılan üyenin kilitleri                                                                                                                                      |
 | 2.12      | ⏳                          | Faz sonu güvenlik/yetki denetimi (ayrı oturum)                                                                                                                                                                                                           |
 | SKP       | ⏸️ ertelendi                | SketchUp C SDK erişilebilir olunca Windows worker ile                                                                                                                                                                                                    |
@@ -512,6 +512,13 @@ ad öznitelikleri) ve `routes/zip-download.ts`: `POST /projects/:id/zip-download
 satırlarında da seçim, başlıkta "İndir (n)" (yalnızca İndir seviyesindeki seçimler),
 `ZipDownload.tsx` penceresi (öznitelik ekleme, ayraç, biçim önizlemesi); `openDownload` bileti
 gezinmeyle açar.
+
+**2.10d ✅ İşaretlemeli PDF – yapılanlar (ADR 0023):** `packages/shared/src/pdf-export.ts`
+(seçenekler, sınırlar, `ISSUE_PIN_COLORS` — görüntüleyici de kullanır, `displayToPdf`,
+`displayMatrix`). API `files/pdf-export.ts` (`exportPdf`: pdf-lib, tam gömülü Noto Sans, bulut/ok/
+metin sarma görüntüleyiciyle aynı), `files/pdf-export-plan.ts` (`planPdfExport`, `overlayLoader`),
+`POST /projects/:id/pdf-exports` + ortak bilet (`kind: 'pdf'`). Web: "Dışa aktar (n)" (seçili
+PDF'ler), `PdfExport.tsx`; ad biçimi alanları ZIP ile ortak (`useNameFormat`, `NameFormatFields`).
 
 **Bekleyen kritik işler (kullanıcı kararı 2026-12-01: sonra yapılacak, unutulmamalı):**
 
@@ -849,7 +856,7 @@ requestChecksumCalculation: 'WHEN_REQUIRED' })` (`apps/api/src/infra/s3.ts`, ADR
     → `require.resolve('web-ifc')` dizini (.wasm dosyaları orada).
 61. **İşçi süreci yeniden başlayınca Docker açılmadı:** `dockerd` "timeout waiting for containerd"
     verdi; eski konteyner görevlerini geri yüklerken yavaş. `containerd`'ı bir kez elle
-    (`timeout 20 containerd --config /var/run/docker/containerd/containerd.toml`) çalıştırmak
+    (`nohup containerd --config /var/run/docker/containerd/containerd.toml &`; `timeout` ile değil, bkz. 207) çalıştırmak
     temizledi, ardından `dockerd` açıldı. Pid dosyası silmek gerekmedi.
 62. **Kullanım sınırı / süreç yeniden başlaması işi yarıda kesebilir.** → uzun dilimlerde ara
     noktada dala "wip" commit atılıp push edilir; dilim sonunda tek commit'e toplanmaz, geçmişte kalır.
@@ -1131,6 +1138,30 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
 141. **Mutasyon "başka projenin sürümü" denetimini yakalamadı:** test rastgele kimlik kullandığı
      için istek o satıra hiç ulaşmıyordu. → kişinin gerçekten görebildiği başka projedeki PDF ile test.
 
+### 5.37 Dilim 2.10d'de eklenenler
+
+203. **Dışa aktarılan PDF'te metin ve pin numaralarının çoğu harfi yoktu** (pdftoppm görüntüsünde);
+     birim testi geçiyordu çünkü metin çıkarma ToUnicode'dan okur, glifler eksik olsa da çalışır.
+     Sebep pdf-lib + fontkit alt kümelemesi (`subset: true`). → yazı tipi tam gömülür (~550 KB);
+     testte çıktı boyutu denetlenir (mutasyonla doğrulandı).
+204. **pdf-lib bozuk dosyayı hata vermeden açtı** (`%PDF-1.4 bozuk` → sayfasız ya da sonra
+     `TypeError`); işaretlemeler sessizce kaybolacaktı. → yükleme ve sayfa sayısı aynı `try`'da;
+     sayfasız PDF `PdfExportError`. Testte boş PDF `save({ addDefaultPage: false })` ile (pdf-lib
+     boş belgeye varsayılan sayfa ekler).
+205. **Döndürülmüş sayfa:** oranlar görünen yönde; dört `/Rotate` için matris pdf.js
+     `convertToViewportPoint` ile karşılaştırıldı (kaydırılmış medya ve kırpma kutusuyla). Çizim
+     görünen uzayda tek matrisle yapıldığı için bulut yayları ve metin de doğru yönde kalır.
+206. **E2E'de çıktının gerçekten işaretlemeli olduğu:** indirilen PDF projeye geri yüklenip
+     görüntüleyicide açılır, tuvaldeki kırmızı pikseller sayılır (orijinalde 0; görüntüleyici
+     işaretlemeyi tuvale değil SVG katmanına çizer).
+207. **Docker kurtarma notu (61. madde) eksikti:** `timeout 20 containerd …` containerd'yi 20 sn
+     sonra kapatır; konteynerler çalışır ama imaj işlemleri ve sağlık denetimleri "containerd.sock:
+     timeout" verir (Mailpit unhealthy). → `nohup containerd --config
+/var/run/docker/containerd/containerd.toml &` ile kalıcı başlatılır, sonra `dockerd &`.
+208. **Mutasyon:** silinen Issue'ya bağlı işaretleme ve eski sürüm pininin soluk çizimi test
+     edilmiyordu → testler eklendi. SQL'deki "yalnızca kendi taslağım" süzgeci ile `canMarkup`
+     çift katman (her biri tek başına yeterli).
+
 ### 5.36 Dilim 2.10c'de eklenenler
 
 197. **Büyük ZIP'i tarayıcıya indirmek:** `apiDownload` (fetch + blob) 10 GB'ı belleğe alırdı;
@@ -1217,7 +1248,7 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      6 ile eski kod kırılır, yenisi geçer. Sürükleme sırasında pencere boyutu değiştirilerek yarış her
      ortamda üretilir.
 184. **Kullanım sınırı sonrası konteyner yeniden başlayınca Docker yine açılmadı** (§61 ile aynı:
-     "timeout waiting for containerd") → `timeout 20 containerd --config …` sonra `dockerd`.
+     "timeout waiting for containerd") → `nohup containerd --config … &` sonra `dockerd` (bkz. 207).
 
 ### 5.32 Dilim 2.7'de eklenenler
 

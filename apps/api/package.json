@@ -19,6 +19,7 @@
     "@cde/shared": "workspace:*",
     "@expo-google-fonts/noto-sans": "0.4.2",
     "@fastify/rate-limit": "11.2.2",
+    "@pdf-lib/fontkit": "1.1.1",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "archiver": "8.0.0",
@@ -30,6 +31,7 @@
     "fflate": "0.8.3",
     "ioredis": "6.1.0",
     "jose": "6.2.18",
+    "pdf-lib": "1.17.1",
     "pdfkit": "0.20.2",
     "zod": "4.6.7"
   },

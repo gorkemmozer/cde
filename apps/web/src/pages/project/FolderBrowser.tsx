@@ -51,6 +51,7 @@ import {
 } from './FileAttributes.js';
 import { FileActivityDrawer, SubscriptionButton } from './FileActivity.js';
 import { ZipDownloadModal } from './ZipDownload.js';
+import { PdfExportModal } from './PdfExport.js';
 
 export function FolderBrowser() {
   const project = useOutletContext<Project>();
@@ -68,6 +69,7 @@ export function FolderBrowser() {
   const [selected, setSelected] = useState<string[]>([]);
   const [selectedFolderIds, setSelectedFolderIds] = useState<string[]>([]);
   const [zipOpen, setZipOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const ops = useFileOperations();
@@ -129,6 +131,8 @@ export function FolderBrowser() {
     (f) => selectedFolderIds.includes(f.id) && canFolder(f.myLevel, 'document.download'),
   );
   const downloadCount = downloadDocs.length + downloadFolders.length;
+  // PDF dışa aktarma (2.10d): yalnızca seçili PDF'ler (klasörler değil)
+  const exportDocs = downloadDocs.filter((d) => isBrowserViewable(d.name));
   // Toplu öznitelik düzenleme yalnızca kullanıcının düzenleyebildiği dosyaları alır (ADR 0011)
   const editableSelected = selectedDocs.filter(
     (d) =>
@@ -169,6 +173,11 @@ export function FolderBrowser() {
           {downloadCount > 0 && (
             <Button size="xs" variant="light" onClick={() => setZipOpen(true)}>
               İndir ({downloadCount})
+            </Button>
+          )}
+          {exportDocs.length > 0 && (
+            <Button size="xs" variant="light" onClick={() => setExportOpen(true)}>
+              Dışa aktar ({exportDocs.length})
             </Button>
           )}
           {editableSelected.length > 0 && attributes.length > 0 && (
@@ -463,6 +472,16 @@ export function FolderBrowser() {
 
       <CreateFolderModal parentId={folderId} opened={creating} onClose={() => setCreating(false)} />
       <DocumentDetailsDrawer documentId={detailsOf} onClose={() => setDetailsOf(null)} />
+      <PdfExportModal
+        projectId={project.id}
+        documents={exportDocs}
+        opened={exportOpen}
+        onClose={() => setExportOpen(false)}
+        onExported={() => {
+          setSelected([]);
+          setSelectedFolderIds([]);
+        }}
+      />
       <ZipDownloadModal
         projectId={project.id}
         documents={downloadDocs}

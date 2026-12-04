@@ -56,21 +56,9 @@ export function ZipDownloadModal({
   );
 }
 
-function ZipForm({
-  projectId,
-  documents,
-  folders,
-  onCancel,
-  onDone,
-}: {
-  projectId: string;
-  documents: { id: string; name: string }[];
-  folders: { id: string; name: string }[];
-  onCancel: () => void;
-  onDone: () => void;
-}) {
+/** Dosya adına öznitelik ekleme durumu (ZIP ve PDF dışa aktarmada ortak) */
+export function useNameFormat(projectId: string) {
   const attributes = useFileAttributes(projectId);
-  const download = useZipDownload(projectId);
   const [append, setAppend] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const [delimiter, setDelimiter] = useState<NameDelimiter>('_');
@@ -87,13 +75,73 @@ function ZipForm({
       items: (attributes.data ?? []).map((a) => ({ value: `custom:${a.id}`, label: a.name })),
     },
   ];
-  const labelOf = (v: string) =>
-    options.flatMap((g) => g.items).find((i) => i.value === v)?.label ?? v;
-  const sample = documents[0]?.name ?? 'Dosya.pdf';
   const nameAttributes = append
     ? picked.map(toAttr).filter((a): a is NameAttribute => a !== null)
     : [];
+  return { append, setAppend, picked, setPicked, delimiter, setDelimiter, options, nameAttributes };
+}
 
+export function NameFormatFields({
+  format: f,
+  sample,
+}: {
+  format: ReturnType<typeof useNameFormat>;
+  sample: string;
+}) {
+  const labelOf = (v: string) =>
+    f.options.flatMap((g) => g.items).find((i) => i.value === v)?.label ?? v;
+  return (
+    <>
+      <Switch
+        label="Dosya adına öznitelik değerleri ekle"
+        checked={f.append}
+        onChange={(e) => {
+          const on = e.currentTarget.checked;
+          f.setAppend(on);
+        }}
+      />
+      {f.append && (
+        <>
+          <MultiSelect
+            label="Öznitelikler"
+            description={`En çok ${NAME_ATTRIBUTE_LIMIT}; seçim sırası addaki sıradır. Yalnızca doğrudan seçilen dosyalara eklenir.`}
+            data={f.options}
+            value={f.picked}
+            onChange={f.setPicked}
+            maxValues={NAME_ATTRIBUTE_LIMIT}
+            searchable
+          />
+          <Select
+            label="Ayraç"
+            data={NAME_DELIMITERS.map((d) => ({ value: d, label: NAME_DELIMITER_LABELS[d] }))}
+            value={f.delimiter}
+            allowDeselect={false}
+            onChange={(v) => v && f.setDelimiter(v as NameDelimiter)}
+          />
+          <Text size="sm" c="dimmed" data-testid="zip-name-format">
+            Biçim: {appendToFileName(sample, f.picked.map(labelOf), f.delimiter)}
+          </Text>
+        </>
+      )}
+    </>
+  );
+}
+
+function ZipForm({
+  projectId,
+  documents,
+  folders,
+  onCancel,
+  onDone,
+}: {
+  projectId: string;
+  documents: { id: string; name: string }[];
+  folders: { id: string; name: string }[];
+  onCancel: () => void;
+  onDone: () => void;
+}) {
+  const download = useZipDownload(projectId);
+  const format = useNameFormat(projectId);
   return (
     <Stack>
       <Text size="sm" data-testid="zip-summary">
@@ -106,39 +154,7 @@ function ZipForm({
         ZIP olarak indirilecek. Her dosyanın güncel sürümü alınır.
       </Text>
       {documents.length > 0 && (
-        <>
-          <Switch
-            label="Dosya adına öznitelik değerleri ekle"
-            checked={append}
-            onChange={(e) => {
-              const on = e.currentTarget.checked;
-              setAppend(on);
-            }}
-          />
-          {append && (
-            <>
-              <MultiSelect
-                label="Öznitelikler"
-                description={`En çok ${NAME_ATTRIBUTE_LIMIT}; seçim sırası addaki sıradır. Yalnızca doğrudan seçilen dosyalara eklenir.`}
-                data={options}
-                value={picked}
-                onChange={setPicked}
-                maxValues={NAME_ATTRIBUTE_LIMIT}
-                searchable
-              />
-              <Select
-                label="Ayraç"
-                data={NAME_DELIMITERS.map((d) => ({ value: d, label: NAME_DELIMITER_LABELS[d] }))}
-                value={delimiter}
-                allowDeselect={false}
-                onChange={(v) => v && setDelimiter(v as NameDelimiter)}
-              />
-              <Text size="sm" c="dimmed" data-testid="zip-name-format">
-                Biçim: {appendToFileName(sample, picked.map(labelOf), delimiter)}
-              </Text>
-            </>
-          )}
-        </>
+        <NameFormatFields format={format} sample={documents[0]?.name ?? 'Dosya.pdf'} />
       )}
       <ErrorAlert error={download.error} />
       <Group justify="flex-end">
@@ -152,8 +168,8 @@ function ZipForm({
               {
                 documentIds: documents.map((d) => d.id),
                 folderIds: folders.map((f) => f.id),
-                nameAttributes,
-                delimiter,
+                nameAttributes: format.nameAttributes,
+                delimiter: format.delimiter,
               },
               { onSuccess: onDone },
             )

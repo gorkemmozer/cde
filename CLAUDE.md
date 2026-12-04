@@ -185,6 +185,10 @@ Bir iş kırmızıyken dal `main`'e birleştirilmez.
   tarayıcı `openDownload` ile herkese açık `GET /downloads/:bilet`'i açar (gezinme başlık gönderemez);
   ZIP `planZip` (yetki burada, indirmede yeniden) + `archiver` ile S3'ten akışla, dosyalar sırayla
   açılır. Büyük dosya yanıtı `fetch` + blob ile alınmaz
+- PDF dışa aktarma 2.10d (ADR 0023): `POST /projects/:id/pdf-exports` aynı bilet (`kind: 'pdf'`);
+  `exportPdf` (pdf-lib) şekilleri görünen sayfa uzayında `displayMatrix` ile çizer (döndürülmüş
+  sayfa), yazı tipi tam gömülür (`subset` glifleri düşürür). Görünürlük `overlayLoader`'da
+  görüntüleyiciyle aynı kurallarla; işaretleme türü eklenirse `drawMarkup`'a da eklenir
 - Bildirim e-postası worker'da (`email` kuyruğu, `processEmail` idempotent); `SMTP_HOST` boşsa
   kapalı. Geliştirmede Mailpit: SMTP `localhost:1025`, gelen kutusu http://localhost:8025
 - Mantine `Popover` içeriği jsdom'da rol sorgularında gizli sayılır: testte `getByLabelText`/`getByText`

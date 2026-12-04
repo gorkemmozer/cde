@@ -7,6 +7,7 @@ import {
   fileActivityListSchema,
   zipDownloadTicketSchema,
   type CreateZipDownloadInput,
+  type CreatePdfExportInput,
   folderSubscriptionSchema,
   type SubscribeFolderInput,
   folderAttributesSchema,
@@ -1412,6 +1413,23 @@ export function useZipDownload(projectId: string) {
     mutationFn: async (input: CreateZipDownloadInput) => {
       const ticket = await apiFetch(
         `/projects/${projectId}/zip-downloads`,
+        getToken,
+        (d) => zipDownloadTicketSchema.parse(d),
+        { method: 'POST', body: input },
+      );
+      openDownload(ticket.path);
+      return ticket;
+    },
+  });
+}
+
+/** İşaretlemeli PDF dışa aktarma (2.10d): aynı bilet akışı; tek dosya PDF, birden çoğu ZIP */
+export function usePdfExport(projectId: string) {
+  const { getToken } = useToken();
+  return useMutation({
+    mutationFn: async (input: CreatePdfExportInput) => {
+      const ticket = await apiFetch(
+        `/projects/${projectId}/pdf-exports`,
         getToken,
         (d) => zipDownloadTicketSchema.parse(d),
         { method: 'POST', body: input },

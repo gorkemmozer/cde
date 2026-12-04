@@ -5,19 +5,23 @@ import { createHash, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import type { Readable } from 'node:stream';
 import {
+  createPdfExportSchema,
   createZipDownloadSchema,
+  PDF_EXPORT_LIMITS,
   ZIP_TICKET_TTL_SECONDS,
   zipDownloadTicketSchema,
 } from '@cde/shared';
-import type { PrismaClient } from '@cde/db';
+import type { Prisma, PrismaClient } from '@cde/db';
 import { ZipArchive } from 'archiver';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { getActor } from '../access/access.js';
 import { audit } from '../access/audit.js';
+import { exportPdf, PdfExportError } from '../files/pdf-export.js';
+import { overlayLoader, planPdfExport, type PdfExportRequest } from '../files/pdf-export-plan.js';
 import { planZip, type ZipRequest } from '../files/zip.js';
-import { notFound } from '../http/errors.js';
+import { HttpError, notFound } from '../http/errors.js';
 import { contentDisposition, type FileStorage } from '../infra/storage.js';
 import type { UserStore } from './me.js';
 
@@ -42,6 +46,41 @@ export function zipDownloadRoutes({
   return async (app: FastifyInstance) => {
     const r = app.withTypeProvider<ZodTypeProvider>();
 
+    /** Tek kullanımlık bilet (yalnızca özeti saklanır); bilet isteği türüyle (`kind`) saklanır */
+    const issueTicket = async (
+      userId: string,
+      projectId: string,
+      body: Prisma.InputJsonObject,
+      plan: { files: unknown[]; totalBytes: number },
+    ) => {
+      const token = randomBytes(32).toString('base64url');
+      const now = new Date();
+      await db.$transaction(async (tx) => {
+        // Süresi geçmiş biletler burada temizlenir (ayrı tarama gerekmez)
+        await tx.downloadTicket.deleteMany({
+          where: { expiresAt: { lt: new Date(now.getTime() - 86_400_000) } },
+        });
+        const ticket = await tx.downloadTicket.create({
+          data: {
+            tokenHash: hash(token),
+            userId,
+            projectId,
+            request: body,
+            expiresAt: new Date(now.getTime() + ZIP_TICKET_TTL_SECONDS * 1000),
+          },
+        });
+        await audit(tx, {
+          projectId,
+          actorId: userId,
+          action: 'download.ticket',
+          entityType: 'download_ticket',
+          entityId: ticket.id,
+          data: { kind: String(body.kind), files: plan.files.length, bytes: plan.totalBytes },
+        });
+      });
+      return token;
+    };
+
     r.post(
       '/projects/:projectId/zip-downloads',
       {
@@ -55,34 +94,48 @@ export function zipDownloadRoutes({
         const actor = await getActor(request, users);
         const { projectId } = request.params;
         const plan = await planZip(db, actor, projectId, request.body);
-        const token = randomBytes(32).toString('base64url');
         const now = new Date();
-        await db.$transaction(async (tx) => {
-          // Süresi geçmiş biletler burada temizlenir (ayrı tarama gerekmez)
-          await tx.downloadTicket.deleteMany({
-            where: { expiresAt: { lt: new Date(now.getTime() - 86_400_000) } },
-          });
-          const ticket = await tx.downloadTicket.create({
-            data: {
-              tokenHash: hash(token),
-              userId: actor.id,
-              projectId,
-              request: request.body satisfies ZipRequest,
-              expiresAt: new Date(now.getTime() + ZIP_TICKET_TTL_SECONDS * 1000),
-            },
-          });
-          await audit(tx, {
-            projectId,
-            actorId: actor.id,
-            action: 'download.ticket',
-            entityType: 'download_ticket',
-            entityId: ticket.id,
-            data: { files: plan.files.length, bytes: plan.totalBytes },
-          });
-        });
+        const token = await issueTicket(
+          actor.id,
+          projectId,
+          { kind: 'zip', ...request.body },
+          plan,
+        );
         return reply.code(201).send({
           path: `/downloads/${token}`,
           fileName: `${plan.baseName}_${stamp(now)}.zip`,
+          fileCount: plan.files.length,
+          totalBytes: plan.totalBytes,
+          expiresInSeconds: ZIP_TICKET_TTL_SECONDS,
+        });
+      },
+    );
+
+    // İşaretlemeli PDF dışa aktarma (2.10d): aynı bilet; tek dosya PDF, birden çoğu ZIP iner
+    r.post(
+      '/projects/:projectId/pdf-exports',
+      {
+        schema: {
+          params: z.object({ projectId: z.uuid() }),
+          body: createPdfExportSchema,
+          response: { 201: zipDownloadTicketSchema },
+        },
+      },
+      async (request, reply) => {
+        const actor = await getActor(request, users);
+        const { projectId } = request.params;
+        const plan = await planPdfExport(db, actor, projectId, request.body);
+        const now = new Date();
+        const token = await issueTicket(
+          actor.id,
+          projectId,
+          { kind: 'pdf', ...request.body },
+          plan,
+        );
+        const single = plan.files.length === 1 ? plan.files[0] : undefined;
+        return reply.code(201).send({
+          path: `/downloads/${token}`,
+          fileName: single ? single.path : `Dışa aktarılan_${stamp(now)}.zip`,
           fileCount: plan.files.length,
           totalBytes: plan.totalBytes,
           expiresInSeconds: ZIP_TICKET_TTL_SECONDS,
@@ -113,12 +166,98 @@ export function zipDownloadRoutes({
 
         // Bilet alındıktan sonra yetki değişmiş olabilir: plan yeniden yapılır
         const actor = { id: ticket.userId, roles: [] };
-        const plan = await planZip(
-          db,
-          actor,
-          ticket.projectId,
-          ticket.request as unknown as ZipRequest,
-        );
+        const body = ticket.request as { kind?: string };
+        if (body.kind === 'pdf') {
+          const input = ticket.request as unknown as PdfExportRequest;
+          const plan = await planPdfExport(db, actor, ticket.projectId, input);
+          const overlays = await overlayLoader(db, actor, ticket.projectId, input.options);
+          await db.$transaction(async (tx) => {
+            await audit(tx, {
+              projectId: ticket.projectId,
+              actorId: ticket.userId,
+              action: 'download.pdf_export',
+              entityType: 'download_ticket',
+              entityId: ticket.id,
+              data: { files: plan.files.length, options: input.options },
+            });
+            // Dosya etkinliklerinde "Dışa aktarıldı"
+            await tx.auditLog.createMany({
+              data: plan.files.map((f) => ({
+                projectId: ticket.projectId,
+                actorId: ticket.userId,
+                action: 'version.export',
+                entityType: 'version',
+                entityId: f.versionId,
+                data: { ticket: ticket.id },
+              })),
+            });
+          });
+          /** Dosyayı işler; PDF okunamazsa (parola, bozuk) hata nedeni döner */
+          const render = async (f: (typeof plan.files)[number]) => {
+            const bytes = await storage.read(f.storageKey, PDF_EXPORT_LIMITS.fileBytes);
+            if (!bytes) throw new Error(`S3 nesnesi okunamadı: ${f.storageKey}`);
+            const { markups, pins } = await overlays(f, plan.folderOf.get(f.documentId) ?? '');
+            return exportPdf(new Uint8Array(bytes), markups, pins);
+          };
+
+          const single = plan.files.length === 1 ? plan.files[0] : undefined;
+          if (single) {
+            const out = await render(single).catch((err: unknown) => {
+              if (err instanceof PdfExportError)
+                throw new HttpError(422, 'export_failed', `${single.path}: ${err.message}`);
+              throw err;
+            });
+            return reply
+              .header('content-type', 'application/pdf')
+              .header('content-disposition', contentDisposition(single.path))
+              .header('cache-control', 'no-store')
+              .header('x-content-type-options', 'nosniff')
+              .send(Buffer.from(out));
+          }
+          const archive = new ZipArchive({ store: true });
+          let stopped = false;
+          request.raw.on('close', () => {
+            stopped = true;
+          });
+          archive.on('error', (err) => {
+            request.log.error({ err, ticket: ticket.id }, 'export zip failed');
+            stopped = true;
+          });
+          const produce = async () => {
+            const failed: string[] = [];
+            for (const f of plan.files) {
+              if (stopped) return;
+              // Dosyalar sırayla işlenir: bellekte aynı anda tek PDF
+              const out = await render(f).catch((err: unknown) => {
+                if (!(err instanceof PdfExportError)) throw err;
+                failed.push(`${f.path}: ${err.message}`);
+                return null;
+              });
+              if (!out) continue;
+              const done = once(archive, 'entry');
+              archive.append(Buffer.from(out), { name: f.path, date: f.date });
+              await done;
+            }
+            if (failed.length)
+              archive.append(`Dışa aktarılamayan dosyalar:\r\n${failed.join('\r\n')}\r\n`, {
+                name: 'Dışa aktarma hataları.txt',
+              });
+            if (!stopped) await archive.finalize();
+          };
+          produce().catch((err: unknown) => {
+            request.log.error({ err, ticket: ticket.id }, 'export build failed');
+            archive.abort();
+            reply.raw.destroy();
+          });
+          return reply
+            .header('content-type', 'application/zip')
+            .header('content-disposition', contentDisposition(`Dışa aktarılan_${stamp(now)}.zip`))
+            .header('cache-control', 'no-store')
+            .header('x-content-type-options', 'nosniff')
+            .send(archive);
+        }
+
+        const plan = await planZip(db, actor, ticket.projectId, body as unknown as ZipRequest);
         await db.$transaction(async (tx) => {
           await audit(tx, {
             projectId: ticket.projectId,

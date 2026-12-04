@@ -65,6 +65,7 @@ export const FILE_ACTIVITY_LABELS = {
   'document.attributes': 'Öznitelikler güncellendi',
   'version.view': 'Görüntülendi',
   'version.download': 'İndirildi',
+  'version.export': 'Dışa aktarıldı',
 } as const;
 export type FileActivityAction = keyof typeof FILE_ACTIVITY_LABELS;
 export const FILE_ACTIVITY_ACTIONS = Object.keys(FILE_ACTIVITY_LABELS) as FileActivityAction[];
