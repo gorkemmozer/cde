@@ -99,3 +99,16 @@ export function saveBlob(blob: Blob, fileName: string) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
+
+/**
+ * API'nin kimliksiz indirme yolunu (tek kullanımlık bilet, 2.10c) tarayıcıya açtırır. Yanıt
+ * `attachment` olduğu için sayfa değişmez; dosya akışla iner.
+ */
+export function openDownload(path: string) {
+  const a = document.createElement('a');
+  a.href = `${config.apiBaseUrl}${path}`;
+  a.rel = 'noopener';
+  document.body.append(a);
+  a.click();
+  a.remove();
+}

@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                                                                                            |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Son güncelleme     | 2026-12-04                                                                                                                                 |
-| Faz                | **Faz 2** (Issues, işaretleme, DWG)                                                                                                        |
-| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–b (2.1 bekliyor)                                            |
-| **Sıradaki dilim** | **2.10c** ZIP indirme, işaretlemeli PDF, damgalar (Faz 2'nin açık kısımları — 2.1/2.8 DWG, Revit BCF denemesi, 3B karşılaştırma — en sona) |
-| `main`             | CI yeşil; birim 213, entegrasyon 211, e2e 78 (+ prod yığınına karşı)                                                                       |
+|                    |                                                                                                                                                           |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Son güncelleme     | 2026-12-04                                                                                                                                                |
+| Faz                | **Faz 2** (Issues, işaretleme, DWG)                                                                                                                       |
+| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–c (2.1 bekliyor)                                                           |
+| **Sıradaki dilim** | **2.10d** işaretlemeli PDF dışa aktarma; ardından 2.10e damgalar (Faz 2'nin açık kısımları — 2.1/2.8 DWG, Revit BCF denemesi, 3B karşılaştırma — en sona) |
+| `main`             | CI yeşil; birim 213, entegrasyon 211, e2e 78 (+ prod yığınına karşı)                                                                                      |
 
 ### Şu an çalışan özellikler
 
@@ -335,7 +335,9 @@ Agreement – kurum içi dönüştürme serbest görünüyor, ticari ürüne gö
 | 2.9       | ✅                          | PDF karşılaştırma: üst üste (A mavi, B kırmızı, ortak koyu), katmanlar, renkler, hizalama, yan yana; sürüm/sayfa/başka PDF. DWG 2.8 ile, 3B karşılaştırma sona                                                                                           |
 | 2.10a     | ✅                          | Dosya öznitelikleri (metin/tarih/liste; proje tanımı, klasörde devralınan ayar, zorunlu → "Eksik"), listede sütunlar, toplu düzenleme, ayrıntılar paneli                                                                                                 |
 | 2.10b     | ✅                          | Klasör aboneliği (bu klasör / alt klasörleriyle; yükleme ve kopyada birleştirilmiş bildirim + e-posta), dosya etkinlikleri (Düzenle+; dönemler, süzgeç, CSV)                                                                                             |
-| **2.10c** | ⏳ **sıradaki**             | ZIP indirme, işaretlemeli PDF, damgalar                                                                                                                                                                                                                  |
+| 2.10c     | ✅                          | Toplu indirme (ZIP): dosya ve klasör seçimi, akışla ZIP (zip64), tek kullanımlık bilet, dosya adına öznitelik ekleme                                                                                                                                     |
+| **2.10d** | ⏳ **sıradaki**             | Dışa aktarma: PDF'e işaretlemeler ve Issue pinleri (yayımlanmış/yayımlanmamış), birden çoksa ZIP                                                                                                                                                         |
+| 2.10e     | ⏳                          | Damgalar: proje şablonları (öğeler, stil), yerleştirme (yayımlanmış, yeni sürüme geçmez)                                                                                                                                                                 |
 | 2.11      | ⏳                          | Yönetim: işlem kaydı ekranı/dışa aktarım, konumlar, proje ayarları, bildirim tercihleri; çıkarılan üyenin kilitleri                                                                                                                                      |
 | 2.12      | ⏳                          | Faz sonu güvenlik/yetki denetimi (ayrı oturum)                                                                                                                                                                                                           |
 | SKP       | ⏸️ ertelendi                | SketchUp C SDK erişilebilir olunca Windows worker ile                                                                                                                                                                                                    |
@@ -501,6 +503,15 @@ tamamlama ve kopyada transaction içinde (50 sn birleştirme, e-posta 60 sn geci
 `FileActivity.tsx`: klasör başlığında "Abone ol" / "Abone olundu" / "Abone (üst klasör)" ve
 pencere; dosya menüsünde "Etkinlikler" çekmecesi (süzgeç, dönem grupları, "Dışa aktar (CSV)"); zil
 dosya bildirimini klasöre açar.
+
+**2.10c ✅ Toplu indirme – yapılanlar (ADR 0022):** `packages/shared/src/file-download.ts`
+(`createZipDownloadSchema`, `ZIP_LIMITS`, `safeFileName`, `appendToFileName`, `uniquePath`). Tablo
+`download_tickets` (özet, 5 dk, tek kullanım). API `files/zip.ts` `planZip` (yetki, alt ağaç, yollar,
+ad öznitelikleri) ve `routes/zip-download.ts`: `POST /projects/:id/zip-downloads` → bilet,
+`GET /downloads/:bilet` (herkese açık) → `archiver` ile akış; `FileStorage.stream`. Web: klasör
+satırlarında da seçim, başlıkta "İndir (n)" (yalnızca İndir seviyesindeki seçimler),
+`ZipDownload.tsx` penceresi (öznitelik ekleme, ayraç, biçim önizlemesi); `openDownload` bileti
+gezinmeyle açar.
 
 **Bekleyen kritik işler (kullanıcı kararı 2026-12-01: sonra yapılacak, unutulmamalı):**
 
@@ -1119,6 +1130,21 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      tıklama sırasında düğme değişip tık kaybolabilirdi. → `useMemo` ile yalnızca veri değişince.
 141. **Mutasyon "başka projenin sürümü" denetimini yakalamadı:** test rastgele kimlik kullandığı
      için istek o satıra hiç ulaşmıyordu. → kişinin gerçekten görebildiği başka projedeki PDF ile test.
+
+### 5.36 Dilim 2.10c'de eklenenler
+
+197. **Büyük ZIP'i tarayıcıya indirmek:** `apiDownload` (fetch + blob) 10 GB'ı belleğe alırdı;
+     gezinmeyle indirme ise `Authorization` başlığı gönderemez. → kimlikli istekle tek kullanımlık
+     bilet, herkese açık `GET /downloads/:bilet` akışla yanıt verir (ADR 0022).
+198. **1000 dosyalık ZIP için 1000 S3 bağlantısı açılacaktı** (`archive.append` hepsini kuyruğa
+     alır) → her dosyadan sonra `once(archive, 'entry')` beklenir, sıradaki akış o zaman açılır.
+199. **4 GB üstü ZIP:** `archiver` varsayılan ZIP32 yazar → toplam 4 GiB ya da 65 535 girdi
+     aşılınca `forceZip64`; iki biçim de Python `zipfile` ve `unzip` ile açıldı, Türkçe adlar UTF-8
+     bayraklı.
+200. **Mutasyon: doğrudan seçilen dosyada İndir denetimi ve çöpteki klasörün altı test
+     edilmiyordu** → Görüntüle klasöründeki dosya 403, silinen klasörün alt klasöründeki dosya/klasör
+     404 testleri. `hidden` denetimi `traversable` ile çift katman (yakalanmaması beklenen).
+     Öznitelik değerinin ayrıca temizlenmesi gereksizdi (bütün ad temizleniyor), kaldırıldı.
 
 ### 5.35 Dilim 2.10b'de eklenenler
 

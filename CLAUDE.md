@@ -181,6 +181,10 @@ Bir iş kırmızıyken dal `main`'e birleştirilmez.
   `queueEmails(…, { delayMs: FILE_EMAIL_DELAY_MS })` ile kuyruklar (aynı kişi+klasör bildirimleri
   birleşir). Etkinlik listesi `audit_logs`'tan (`FILE_ACTIVITY_LABELS`); dosyaya yeni bir denetim
   eylemi eklenirse oraya da eklenir. Arayüz `pages/project/FileActivity.tsx`
+- Toplu indirme 2.10c (ADR 0022): `POST /projects/:id/zip-downloads` tek kullanımlık bilet döner,
+  tarayıcı `openDownload` ile herkese açık `GET /downloads/:bilet`'i açar (gezinme başlık gönderemez);
+  ZIP `planZip` (yetki burada, indirmede yeniden) + `archiver` ile S3'ten akışla, dosyalar sırayla
+  açılır. Büyük dosya yanıtı `fetch` + blob ile alınmaz
 - Bildirim e-postası worker'da (`email` kuyruğu, `processEmail` idempotent); `SMTP_HOST` boşsa
   kapalı. Geliştirmede Mailpit: SMTP `localhost:1025`, gelen kutusu http://localhost:8025
 - Mantine `Popover` içeriği jsdom'da rol sorgularında gizli sayılır: testte `getByLabelText`/`getByText`

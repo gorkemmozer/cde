@@ -1,3 +1,5 @@
+import { Readable } from 'node:stream';
+import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import {
   AbortMultipartUploadCommand,
   CompleteMultipartUploadCommand,
@@ -27,6 +29,8 @@ export interface FileStorage {
   delete(key: string): Promise<void>;
   /** Küçük nesneyi belleğe okur (rapor fotoğrafları); `maxBytes`'tan büyükse ya da yoksa null */
   read(key: string, maxBytes: number): Promise<Buffer | null>;
+  /** Nesneyi akış olarak okur (ZIP, 2.10c); yoksa null. Akışı çağıran tüketir ya da yok eder */
+  stream(key: string): Promise<Readable | null>;
   /** Sunucuda üretilen/açılan küçük dosyayı yazar (BCF içe aktarma ekleri); yüklemeler presigned */
   put(key: string, bytes: Uint8Array, contentType: string): Promise<void>;
   presignDownload(key: string, fileName: string): Promise<string>;
@@ -125,6 +129,20 @@ export function createS3Storage(s3: S3Client, publicS3: S3Client, bucket: string
           return null;
         }
         return Buffer.from(await r.Body.transformToByteArray());
+      } catch (err) {
+        if ((err as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404)
+          return null;
+        throw err;
+      }
+    },
+    async stream(key) {
+      try {
+        const r = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+        if (!r.Body) return null;
+        // Node'da gövde zaten Readable (IncomingMessage); değilse web akışından çevrilir
+        return r.Body instanceof Readable
+          ? r.Body
+          : Readable.fromWeb(r.Body.transformToWebStream() as WebReadableStream);
       } catch (err) {
         if ((err as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404)
           return null;

@@ -5,6 +5,8 @@ import {
   documentDetailsSchema,
   fileAttributeSchema,
   fileActivityListSchema,
+  zipDownloadTicketSchema,
+  type CreateZipDownloadInput,
   folderSubscriptionSchema,
   type SubscribeFolderInput,
   folderAttributesSchema,
@@ -77,7 +79,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from 'react-oidc-context';
 import { z } from 'zod';
 import type { UploaderPorts } from '../upload/uploader.js';
-import { apiDownload, apiFetch, saveBlob } from './client.js';
+import { apiDownload, apiFetch, openDownload, saveBlob } from './client.js';
 
 function useToken() {
   const auth = useAuth();
@@ -1398,5 +1400,24 @@ export function useFileActivities(documentId: string | null) {
         fileActivityListSchema.parse(d),
       ),
     enabled: enabled && !!documentId,
+  });
+}
+
+// --- Toplu indirme (2.10c) ---
+
+/** Bilet alır ve tarayıcıya ZIP'i indirtir (gezinme; büyük dosya belleğe alınmaz) */
+export function useZipDownload(projectId: string) {
+  const { getToken } = useToken();
+  return useMutation({
+    mutationFn: async (input: CreateZipDownloadInput) => {
+      const ticket = await apiFetch(
+        `/projects/${projectId}/zip-downloads`,
+        getToken,
+        (d) => zipDownloadTicketSchema.parse(d),
+        { method: 'POST', body: input },
+      );
+      openDownload(ticket.path);
+      return ticket;
+    },
   });
 }

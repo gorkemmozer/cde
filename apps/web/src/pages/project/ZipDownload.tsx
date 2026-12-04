@@ -1,0 +1,167 @@
+// Toplu indirme (dilim 2.10c, ADR 0022; Forma: Download Source Files): seçilen dosya ve klasörler ZIP
+// olarak; doğrudan seçilen dosyaların adına en çok 5 öznitelik eklenebilir.
+import {
+  appendToFileName,
+  NAME_ATTRIBUTE_LIMIT,
+  NAME_DELIMITER_LABELS,
+  NAME_DELIMITERS,
+  SYSTEM_NAME_ATTRIBUTE_LABELS,
+  SYSTEM_NAME_ATTRIBUTES,
+  type NameAttribute,
+  type NameDelimiter,
+} from '@cde/shared';
+import { Button, Group, Modal, MultiSelect, Select, Stack, Switch, Text } from '@mantine/core';
+import { useState } from 'react';
+import { useFileAttributes, useZipDownload } from '../../api/hooks.js';
+import { ErrorAlert } from '../../components/ErrorAlert.js';
+
+/** Seçenek değeri: "system:version" / "custom:<id>" */
+const toAttr = (v: string): NameAttribute | null => {
+  const [kind, rest] = [v.slice(0, v.indexOf(':')), v.slice(v.indexOf(':') + 1)];
+  if (kind === 'custom') return { kind: 'custom', id: rest };
+  const key = SYSTEM_NAME_ATTRIBUTES.find((k) => k === rest);
+  return kind === 'system' && key ? { kind: 'system', key } : null;
+};
+
+export function ZipDownloadModal({
+  projectId,
+  documents,
+  folders,
+  opened,
+  onClose,
+  onDownloaded,
+}: {
+  projectId: string;
+  documents: { id: string; name: string }[];
+  folders: { id: string; name: string }[];
+  opened: boolean;
+  onClose: () => void;
+  onDownloaded: () => void;
+}) {
+  return (
+    <Modal opened={opened} onClose={onClose} title="Dosyaları indir">
+      {opened && (
+        <ZipForm
+          projectId={projectId}
+          documents={documents}
+          folders={folders}
+          onCancel={onClose}
+          onDone={() => {
+            onDownloaded();
+            onClose();
+          }}
+        />
+      )}
+    </Modal>
+  );
+}
+
+function ZipForm({
+  projectId,
+  documents,
+  folders,
+  onCancel,
+  onDone,
+}: {
+  projectId: string;
+  documents: { id: string; name: string }[];
+  folders: { id: string; name: string }[];
+  onCancel: () => void;
+  onDone: () => void;
+}) {
+  const attributes = useFileAttributes(projectId);
+  const download = useZipDownload(projectId);
+  const [append, setAppend] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [delimiter, setDelimiter] = useState<NameDelimiter>('_');
+  const options = [
+    {
+      group: 'Sistem',
+      items: SYSTEM_NAME_ATTRIBUTES.map((k) => ({
+        value: `system:${k}`,
+        label: SYSTEM_NAME_ATTRIBUTE_LABELS[k],
+      })),
+    },
+    {
+      group: 'Öznitelikler',
+      items: (attributes.data ?? []).map((a) => ({ value: `custom:${a.id}`, label: a.name })),
+    },
+  ];
+  const labelOf = (v: string) =>
+    options.flatMap((g) => g.items).find((i) => i.value === v)?.label ?? v;
+  const sample = documents[0]?.name ?? 'Dosya.pdf';
+  const nameAttributes = append
+    ? picked.map(toAttr).filter((a): a is NameAttribute => a !== null)
+    : [];
+
+  return (
+    <Stack>
+      <Text size="sm" data-testid="zip-summary">
+        {[
+          documents.length && `${documents.length} dosya`,
+          folders.length && `${folders.length} klasör (alt klasörleriyle)`,
+        ]
+          .filter(Boolean)
+          .join(' ve ')}{' '}
+        ZIP olarak indirilecek. Her dosyanın güncel sürümü alınır.
+      </Text>
+      {documents.length > 0 && (
+        <>
+          <Switch
+            label="Dosya adına öznitelik değerleri ekle"
+            checked={append}
+            onChange={(e) => {
+              const on = e.currentTarget.checked;
+              setAppend(on);
+            }}
+          />
+          {append && (
+            <>
+              <MultiSelect
+                label="Öznitelikler"
+                description={`En çok ${NAME_ATTRIBUTE_LIMIT}; seçim sırası addaki sıradır. Yalnızca doğrudan seçilen dosyalara eklenir.`}
+                data={options}
+                value={picked}
+                onChange={setPicked}
+                maxValues={NAME_ATTRIBUTE_LIMIT}
+                searchable
+              />
+              <Select
+                label="Ayraç"
+                data={NAME_DELIMITERS.map((d) => ({ value: d, label: NAME_DELIMITER_LABELS[d] }))}
+                value={delimiter}
+                allowDeselect={false}
+                onChange={(v) => v && setDelimiter(v as NameDelimiter)}
+              />
+              <Text size="sm" c="dimmed" data-testid="zip-name-format">
+                Biçim: {appendToFileName(sample, picked.map(labelOf), delimiter)}
+              </Text>
+            </>
+          )}
+        </>
+      )}
+      <ErrorAlert error={download.error} />
+      <Group justify="flex-end">
+        <Button variant="default" onClick={onCancel}>
+          Vazgeç
+        </Button>
+        <Button
+          loading={download.isPending}
+          onClick={() =>
+            download.mutate(
+              {
+                documentIds: documents.map((d) => d.id),
+                folderIds: folders.map((f) => f.id),
+                nameAttributes,
+                delimiter,
+              },
+              { onSuccess: onDone },
+            )
+          }
+        >
+          İndir
+        </Button>
+      </Group>
+    </Stack>
+  );
+}

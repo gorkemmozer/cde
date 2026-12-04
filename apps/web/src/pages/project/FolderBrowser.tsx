@@ -50,6 +50,7 @@ import {
   FolderAttributesModal,
 } from './FileAttributes.js';
 import { FileActivityDrawer, SubscriptionButton } from './FileActivity.js';
+import { ZipDownloadModal } from './ZipDownload.js';
 
 export function FolderBrowser() {
   const project = useOutletContext<Project>();
@@ -65,6 +66,8 @@ export function FolderBrowser() {
   const [activitiesOf, setActivitiesOf] = useState<{ id: string; name: string } | null>(null);
   const [attributesOpen, setAttributesOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
+  const [selectedFolderIds, setSelectedFolderIds] = useState<string[]>([]);
+  const [zipOpen, setZipOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const ops = useFileOperations();
@@ -120,6 +123,12 @@ export function FolderBrowser() {
   const docs = folder.data?.documents ?? [];
   const selectedDocs = docs.filter((d) => selected.includes(d.id));
   const allSelected = docs.length > 0 && selectedDocs.length === docs.length;
+  // İndirme: dosyalar bu klasörün seviyesiyle, alt klasörler kendi seviyesiyle (ADR 0022)
+  const downloadDocs = canFolder(level, 'document.download') ? selectedDocs : [];
+  const downloadFolders = (folder.data?.folders ?? []).filter(
+    (f) => selectedFolderIds.includes(f.id) && canFolder(f.myLevel, 'document.download'),
+  );
+  const downloadCount = downloadDocs.length + downloadFolders.length;
   // Toplu öznitelik düzenleme yalnızca kullanıcının düzenleyebildiği dosyaları alır (ADR 0011)
   const editableSelected = selectedDocs.filter(
     (d) =>
@@ -155,6 +164,11 @@ export function FolderBrowser() {
           {level && level !== 'none' && (
             <Button size="xs" variant="subtle" onClick={() => setTrashOpen(true)}>
               Silinenler
+            </Button>
+          )}
+          {downloadCount > 0 && (
+            <Button size="xs" variant="light" onClick={() => setZipOpen(true)}>
+              İndir ({downloadCount})
             </Button>
           )}
           {editableSelected.length > 0 && attributes.length > 0 && (
@@ -284,8 +298,19 @@ export function FolderBrowser() {
             </Table.Thead>
             <Table.Tbody>
               {folder.data.folders.map((f) => (
-                <Table.Tr key={f.id}>
-                  <Table.Td />
+                <Table.Tr key={f.id} data-testid={`folder-${f.name}`}>
+                  <Table.Td>
+                    <Checkbox
+                      aria-label={`${f.name} klasörünü seç`}
+                      checked={selectedFolderIds.includes(f.id)}
+                      onChange={(e) => {
+                        const on = e.currentTarget.checked;
+                        setSelectedFolderIds((s) =>
+                          on ? [...s, f.id] : s.filter((x) => x !== f.id),
+                        );
+                      }}
+                    />
+                  </Table.Td>
                   <Table.Td>
                     <Anchor component={Link} to={link(f.id)}>
                       📁 {f.name}
@@ -438,6 +463,17 @@ export function FolderBrowser() {
 
       <CreateFolderModal parentId={folderId} opened={creating} onClose={() => setCreating(false)} />
       <DocumentDetailsDrawer documentId={detailsOf} onClose={() => setDetailsOf(null)} />
+      <ZipDownloadModal
+        projectId={project.id}
+        documents={downloadDocs}
+        folders={downloadFolders}
+        opened={zipOpen}
+        onClose={() => setZipOpen(false)}
+        onDownloaded={() => {
+          setSelected([]);
+          setSelectedFolderIds([]);
+        }}
+      />
       <FileActivityDrawer
         document={activitiesOf}
         projectName={project.name}

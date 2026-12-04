@@ -88,6 +88,7 @@ model User {
   recordAttachments   RecordAttachment[]
   notifications       Notification[]
   folderSubscriptions FolderSubscription[]
+  downloadTickets     DownloadTicket[]
   notificationPrefs   NotificationPreference[]
   markups             Markup[]
   issueFilters        IssueSavedFilter[]
@@ -121,6 +122,7 @@ model Project {
   fileAttributes  FileAttribute[]
   records         Record[]
   notifications   Notification[]
+  downloadTickets DownloadTicket[]
 
   @@map("projects")
 }
@@ -799,4 +801,24 @@ model FolderSubscription {
   @@id([folderId, userId])
   @@index([userId])
   @@map("folder_subscriptions")
+}
+
+/// Toplu indirme bileti (2.10c, ADR 0022): tarayıcı ZIP'i doğrudan gezinmeyle indirir (Authorization
+/// başlığı gönderemez); kısa ömürlü, tek kullanımlık. Bilet değerinin yalnızca SHA-256 özeti saklanır.
+model DownloadTicket {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  userId    String    @map("user_id") @db.Uuid
+  projectId String    @map("project_id") @db.Uuid
+  /// Doğrulanmış istek (`createZipDownloadSchema`); kullanımda yetki yeniden denetlenir
+  request   Json
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("download_tickets")
 }
