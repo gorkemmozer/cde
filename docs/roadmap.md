@@ -25,7 +25,7 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 | Faz                | **Faz 2** (Issues, işaretleme, DWG)                                                                                                        |
 | Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–b (2.1 bekliyor)                                            |
 | **Sıradaki dilim** | **2.10c** ZIP indirme, işaretlemeli PDF, damgalar (Faz 2'nin açık kısımları — 2.1/2.8 DWG, Revit BCF denemesi, 3B karşılaştırma — en sona) |
-| `main`             | CI yeşil; birim 206, entegrasyon 204, e2e 76 (+ prod yığınına karşı)                                                                       |
+| `main`             | CI yeşil; birim 213, entegrasyon 211, e2e 78 (+ prod yığınına karşı)                                                                       |
 
 ### Şu an çalışan özellikler
 
@@ -1137,6 +1137,9 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      sonraki yeniden denetim aynı kuralı uygular (yarış için; bilinçli çift katman). İkisi birlikte
      kaldırılınca test kırılıyor. İşlemi yapanın dışlanması ve abonelik GET yetkisi ilk testte
      sınanmıyordu → yükleyen de abone yapıldı, görmeyenin GET'i 404 bekleniyor.
+196. **"Ayrıntılar" kopyalama penceresini de açtı** (2.10a e2e'si tüm koşuda yakaladı): menü işleyicisine
+     eklenen `if (a === 'activities')` satırı `else if` zincirini kopardı; `details` son `else`'e
+     (kopyala) düştü. → `else if`; zincirli dallanmada ekleme yaparken zincir korunur.
 
 ### 5.34 Dilim 2.10a'da eklenenler
 

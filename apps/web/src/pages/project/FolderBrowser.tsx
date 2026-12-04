@@ -409,7 +409,7 @@ export function FolderBrowser() {
                         userId={userId}
                         onAction={(a) => {
                           if (a === 'details') setDetailsOf(d.id);
-                          if (a === 'activities') setActivitiesOf({ id: d.id, name: d.name });
+                          else if (a === 'activities') setActivitiesOf({ id: d.id, name: d.name });
                           else if (a === 'lock' || a === 'unlock')
                             run(ops.lockDocument.mutateAsync({ id: d.id, locked: a === 'lock' }));
                           else if (a === 'delete') {
