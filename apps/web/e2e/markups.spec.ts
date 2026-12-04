@@ -58,6 +58,8 @@ test.afterAll(async ({ browser }) => {
 });
 
 test('dikdörtgen çizilir, kalıcıdır, taşınır; taslak başkasına görünmez', async ({ browser }) => {
+  // Dört kez görüntüleyici açar, iki oturum kurar: CI'da ~24 sn, yavaş çalıştırıcıda 30 sn'yi aşar
+  test.slow();
   const page = await session(browser, 'editor');
   await page.goto(`/projects/${project.id}`);
   await page.getByTestId('file-input').setInputFiles(PDF);

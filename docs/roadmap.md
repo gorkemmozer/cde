@@ -1148,6 +1148,10 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
 201. **Tam e2e koşusunda bir kez `permissions.spec` "yetki kaldırılınca…" 30 sn'de zaman aşımına
      uğradı;** tek başına ve ikinci tam koşuda (80/80) geçti. Yük altında kararsızlık; CI'da 1 yeniden
      deneme var. Tekrarlarsa iz (trace) ile incelenecek.
+202. **CI'da `markups.spec` "dikdörtgen çizilir…" iki denemede de 30 sn'de düştü** (yerelde 10 sn): test
+     önceki yeşil koşuda da 23,9 sn sürmüştü (dört görüntüleyici açılışı, iki oturum); çalıştırıcı bu
+     kez ~1,5 kat yavaştı (e2e 12,5 → 18,6 dk). → bu teste `test.slow()` (süre üç katı). Sınıra yakın
+     uzun testler aynı şekilde işaretlenir, genel zaman aşımı artırılmaz.
 
 ### 5.35 Dilim 2.10b'de eklenenler
 
