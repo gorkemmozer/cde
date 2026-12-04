@@ -25,7 +25,7 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 | Faz                | **Faz 2** (Issues, işaretleme, DWG)                                                                                                                       |
 | Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–c (2.1 bekliyor)                                                           |
 | **Sıradaki dilim** | **2.10d** işaretlemeli PDF dışa aktarma; ardından 2.10e damgalar (Faz 2'nin açık kısımları — 2.1/2.8 DWG, Revit BCF denemesi, 3B karşılaştırma — en sona) |
-| `main`             | CI yeşil; birim 213, entegrasyon 211, e2e 78 (+ prod yığınına karşı)                                                                                      |
+| `main`             | CI yeşil; birim 217, entegrasyon 216, e2e 80 (+ prod yığınına karşı)                                                                                      |
 
 ### Şu an çalışan özellikler
 
@@ -1145,6 +1145,9 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      edilmiyordu** → Görüntüle klasöründeki dosya 403, silinen klasörün alt klasöründeki dosya/klasör
      404 testleri. `hidden` denetimi `traversable` ile çift katman (yakalanmaması beklenen).
      Öznitelik değerinin ayrıca temizlenmesi gereksizdi (bütün ad temizleniyor), kaldırıldı.
+201. **Tam e2e koşusunda bir kez `permissions.spec` "yetki kaldırılınca…" 30 sn'de zaman aşımına
+     uğradı;** tek başına ve ikinci tam koşuda (80/80) geçti. Yük altında kararsızlık; CI'da 1 yeniden
+     deneme var. Tekrarlarsa iz (trace) ile incelenecek.
 
 ### 5.35 Dilim 2.10b'de eklenenler
 
