@@ -171,6 +171,11 @@ Bir iş kırmızıyken dal `main`'e birleştirilmez.
 - Karşılaştırma 2.9 (ADR 0019): `@cde/viewer2d` `createPdfCompare` (birleştirme modlarıyla renk;
   tuval `data-testid="compare-canvas"`, e2e pikselleri sayar), sayfa `ComparePage.tsx`; adres
   parametreleri tek `setSearchParams` çağrısında güncellenir (art arda çağrılar birbirini ezer)
+- Dosya öznitelikleri 2.10a (ADR 0020): tanım proje düzeyi (`file_attributes`), klasör ayarı
+  `folder_attributes` yalnızca `own_attributes` klasörde, diğerleri en yakın üstten devralır
+  (`attributeSource`); değer sürüme bağlı (`version_attribute_values`), yeni sürüm oluşturan her yol
+  `promoteAttributes`/`copyAttributeValues` çağırır. Yazma eylemi `editAttributes`; uç noktalar
+  `apps/api/src/routes/file-attributes.ts`, arayüz `pages/project/FileAttributes.tsx`
 - Bildirim e-postası worker'da (`email` kuyruğu, `processEmail` idempotent); `SMTP_HOST` boşsa
   kapalı. Geliştirmede Mailpit: SMTP `localhost:1025`, gelen kutusu http://localhost:8025
 - Mantine `Popover` içeriği jsdom'da rol sorgularında gizli sayılır: testte `getByLabelText`/`getByText`

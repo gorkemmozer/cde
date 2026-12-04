@@ -2,6 +2,13 @@ import {
   companySchema,
   documentSchema,
   documentVersionsSchema,
+  documentDetailsSchema,
+  fileAttributeSchema,
+  folderAttributesSchema,
+  type BulkAttributeValuesInput,
+  type CreateFileAttributeInput,
+  type SetFolderAttributesInput,
+  type UpdateFileAttributeInput,
   versionInfoSchema,
   downloadUrlSchema,
   folderContentsSchema,
@@ -462,6 +469,127 @@ export function useTrash(folderId: string | null) {
 }
 
 /** Dosya ve klasör işlemleri; her işlem klasör, sürüm ve arama önbelleğini yeniler */
+// --- Dosya öznitelikleri ve ayrıntılar (dilim 2.10a) ---
+
+export function useFileAttributes(projectId: string) {
+  const { getToken, enabled } = useToken();
+  return useQuery({
+    queryKey: ['projects', projectId, 'file-attributes'],
+    queryFn: () =>
+      apiFetch(`/projects/${projectId}/file-attributes`, getToken, (d) =>
+        z.array(fileAttributeSchema).parse(d),
+      ),
+    enabled,
+  });
+}
+
+export function useFileAttributeMutations(projectId: string) {
+  const { getToken } = useToken();
+  const qc = useQueryClient();
+  const onSuccess = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: ['projects', projectId, 'file-attributes'] }),
+      qc.invalidateQueries({ queryKey: ['folders'] }),
+    ]);
+  const parse = (d: unknown) => fileAttributeSchema.parse(d);
+  return {
+    create: useMutation({
+      mutationFn: (input: CreateFileAttributeInput) =>
+        apiFetch(`/projects/${projectId}/file-attributes`, getToken, parse, {
+          method: 'POST',
+          body: input,
+        }),
+      onSuccess,
+    }),
+    update: useMutation({
+      mutationFn: ({ id, ...body }: UpdateFileAttributeInput & { id: string }) =>
+        apiFetch(`/file-attributes/${id}`, getToken, parse, { method: 'PATCH', body }),
+      onSuccess,
+    }),
+    remove: useMutation({
+      mutationFn: (id: string) =>
+        apiFetch(`/file-attributes/${id}`, getToken, none, { method: 'DELETE' }),
+      onSuccess,
+    }),
+  };
+}
+
+export function useFolderAttributes(folderId: string | null) {
+  const { getToken, enabled } = useToken();
+  const qc = useQueryClient();
+  const key = ['folders', folderId, 'attributes'];
+  return {
+    query: useQuery({
+      queryKey: key,
+      queryFn: () =>
+        apiFetch(`/folders/${folderId}/attributes`, getToken, (d) =>
+          folderAttributesSchema.parse(d),
+        ),
+      enabled: enabled && !!folderId,
+    }),
+    save: useMutation({
+      mutationFn: (input: SetFolderAttributesInput) =>
+        apiFetch(
+          `/folders/${folderId}/attributes`,
+          getToken,
+          (d) => folderAttributesSchema.parse(d),
+          {
+            method: 'PUT',
+            body: input,
+          },
+        ),
+      // Alt klasörler devraldığı için tüm klasör listeleri yenilenir
+      onSuccess: () => qc.invalidateQueries({ queryKey: ['folders'] }),
+    }),
+  };
+}
+
+export function useDocumentDetails(documentId: string | null) {
+  const { getToken, enabled } = useToken();
+  return useQuery({
+    queryKey: ['documents', documentId, 'details'],
+    queryFn: () =>
+      apiFetch(`/documents/${documentId}/details`, getToken, (d) => documentDetailsSchema.parse(d)),
+    enabled: enabled && !!documentId,
+  });
+}
+
+export function useAttributeValueMutations() {
+  const { getToken } = useToken();
+  const qc = useQueryClient();
+  const onSuccess = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: ['folders'] }),
+      qc.invalidateQueries({ queryKey: ['documents'] }),
+    ]);
+  return {
+    setOne: useMutation({
+      mutationFn: ({
+        documentId,
+        values,
+      }: {
+        documentId: string;
+        values: Record<string, string | null>;
+      }) =>
+        apiFetch(`/documents/${documentId}/attributes`, getToken, (d) => documentSchema.parse(d), {
+          method: 'PUT',
+          body: { values },
+        }),
+      onSuccess,
+    }),
+    setMany: useMutation({
+      mutationFn: ({ folderId, ...body }: BulkAttributeValuesInput & { folderId: string }) =>
+        apiFetch(
+          `/folders/${folderId}/attribute-values`,
+          getToken,
+          (d) => z.object({ updated: z.number() }).parse(d),
+          { method: 'PATCH', body },
+        ),
+      onSuccess,
+    }),
+  };
+}
+
 export function useFileOperations() {
   const { getToken } = useToken();
   const qc = useQueryClient();

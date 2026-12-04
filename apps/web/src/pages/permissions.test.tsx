@@ -35,6 +35,7 @@ const root = (myLevel: string, folders: unknown[] = []) => ({
   path: [{ id: ROOT, name: 'Proje Dosyaları' }],
   folders,
   documents: [],
+  attributes: [],
 });
 const members = [
   {
@@ -210,6 +211,7 @@ describe('yetki bazlı görünürlük', () => {
         derivatives: [],
         restoredFromNumber: null,
       },
+      attributes: {},
     });
     mockApi(
       atRoot(false, [
@@ -242,8 +244,8 @@ describe('yetki bazlı görünürlük', () => {
       await userEvent.keyboard('{Escape}');
       return list;
     };
-    expect(await items('benim.pdf')).toEqual(['Yeniden adlandır', 'Kopyala', 'Sil']);
-    expect(await items('onun.pdf')).toEqual(['Kopyala']);
+    expect(await items('benim.pdf')).toEqual(['Ayrıntılar', 'Yeniden adlandır', 'Kopyala', 'Sil']);
+    expect(await items('onun.pdf')).toEqual(['Ayrıntılar', 'Kopyala']);
     expect(screen.getByLabelText('Kilitli: Veli')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Silinenler' })).toBeInTheDocument();
   });

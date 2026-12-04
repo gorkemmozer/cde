@@ -30,7 +30,8 @@ import { useFolder, useTrash } from '../../api/hooks.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
 import { formatDateTime } from '../../labels.js';
 
-export type DocumentMenuAction = 'rename' | 'move' | 'copy' | 'lock' | 'unlock' | 'delete';
+export type DocumentMenuAction =
+  'details' | 'rename' | 'move' | 'copy' | 'lock' | 'unlock' | 'delete';
 
 /** Dosya satırının "İşlemler" menüsü; yalnızca izin verilen işlemler görünür */
 export function DocumentMenu({
@@ -48,6 +49,7 @@ export function DocumentMenu({
   const can = (a: DocumentAction) =>
     !!userId && decideDocumentAction(level, state, userId, a) === 'ok';
   const items: [DocumentMenuAction, string, boolean][] = [
+    ['details', 'Ayrıntılar', true],
     ['rename', 'Yeniden adlandır', can('rename')],
     ['move', 'Taşı', can('move')],
     ['copy', 'Kopyala', canFolder(level, 'document.download')],

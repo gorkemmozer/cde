@@ -14,6 +14,7 @@ import {
   Box,
   Breadcrumbs,
   Button,
+  Checkbox,
   Group,
   Modal,
   Overlay,
@@ -42,6 +43,12 @@ import {
 import { UploadPanel } from './UploadPanel.js';
 import { FolderPermissionsDrawer } from './FolderPermissionsDrawer.js';
 import { VersionsDrawer } from './VersionsDrawer.js';
+import {
+  AttributeValue,
+  BulkAttributesModal,
+  DocumentDetailsDrawer,
+  FolderAttributesModal,
+} from './FileAttributes.js';
 
 export function FolderBrowser() {
   const project = useOutletContext<Project>();
@@ -52,6 +59,11 @@ export function FolderBrowser() {
   const [historyOf, setHistoryOf] = useState<string | null>(null);
   const [permissionsOf, setPermissionsOf] = useState<string | null>(null);
   const [trashOpen, setTrashOpen] = useState(false);
+  // Öznitelikler (2.10a): ayrıntılar paneli, klasör ayarı, seçim + toplu düzenleme
+  const [detailsOf, setDetailsOf] = useState<string | null>(null);
+  const [attributesOpen, setAttributesOpen] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const ops = useFileOperations();
   const me = useMe();
@@ -102,6 +114,21 @@ export function FolderBrowser() {
 
   const empty =
     folder.data && folder.data.folders.length === 0 && folder.data.documents.length === 0;
+  const attributes = folder.data?.attributes ?? [];
+  const docs = folder.data?.documents ?? [];
+  const selectedDocs = docs.filter((d) => selected.includes(d.id));
+  const allSelected = docs.length > 0 && selectedDocs.length === docs.length;
+  // Toplu öznitelik düzenleme yalnızca kullanıcının düzenleyebildiği dosyaları alır (ADR 0011)
+  const editableSelected = selectedDocs.filter(
+    (d) =>
+      !!userId &&
+      decideDocumentAction(
+        level,
+        { createdById: d.createdById, lockedById: d.lock?.by.id ?? null },
+        userId,
+        'editAttributes',
+      ) === 'ok',
+  );
 
   return (
     <Stack>
@@ -123,6 +150,16 @@ export function FolderBrowser() {
           {level && level !== 'none' && (
             <Button size="xs" variant="subtle" onClick={() => setTrashOpen(true)}>
               Silinenler
+            </Button>
+          )}
+          {editableSelected.length > 0 && attributes.length > 0 && (
+            <Button size="xs" variant="light" onClick={() => setBulkOpen(true)}>
+              Öznitelikleri düzenle ({editableSelected.length})
+            </Button>
+          )}
+          {canFolder(level, 'document.edit') && (
+            <Button size="xs" variant="default" onClick={() => setAttributesOpen(true)}>
+              Öznitelikler
             </Button>
           )}
           {canFolder(level, 'folder.manage') && (
@@ -217,8 +254,23 @@ export function FolderBrowser() {
           <Table highlightOnHover>
             <Table.Thead>
               <Table.Tr>
+                <Table.Th w={32}>
+                  {docs.length > 0 && (
+                    <Checkbox
+                      aria-label="Tüm dosyaları seç"
+                      checked={allSelected}
+                      indeterminate={selectedDocs.length > 0 && !allSelected}
+                      onChange={(e) =>
+                        setSelected(e.currentTarget.checked ? docs.map((d) => d.id) : [])
+                      }
+                    />
+                  )}
+                </Table.Th>
                 <Table.Th>Ad</Table.Th>
                 <Table.Th>Sürüm</Table.Th>
+                {attributes.map((a) => (
+                  <Table.Th key={a.id}>{a.name}</Table.Th>
+                ))}
                 <Table.Th>Boyut</Table.Th>
                 <Table.Th>Son değişiklik</Table.Th>
                 <Table.Th>Durum</Table.Th>
@@ -228,12 +280,16 @@ export function FolderBrowser() {
             <Table.Tbody>
               {folder.data.folders.map((f) => (
                 <Table.Tr key={f.id}>
+                  <Table.Td />
                   <Table.Td>
                     <Anchor component={Link} to={link(f.id)}>
                       📁 {f.name}
                     </Anchor>
                   </Table.Td>
                   <Table.Td />
+                  {attributes.map((a) => (
+                    <Table.Td key={a.id} />
+                  ))}
                   <Table.Td />
                   <Table.Td>{formatDate(f.createdAt)}</Table.Td>
                   <Table.Td />
@@ -259,6 +315,16 @@ export function FolderBrowser() {
                 return (
                   <Table.Tr key={d.id} data-testid={`doc-${d.name}`}>
                     <Table.Td>
+                      <Checkbox
+                        aria-label={`${d.name} seç`}
+                        checked={selected.includes(d.id)}
+                        onChange={(e) => {
+                          const on = e.currentTarget.checked;
+                          setSelected((s) => (on ? [...s, d.id] : s.filter((x) => x !== d.id)));
+                        }}
+                      />
+                    </Table.Td>
+                    <Table.Td>
                       <UnstyledButton
                         onClick={() => setHistoryOf(d.id)}
                         aria-label={`${d.name} sürüm geçmişi`}
@@ -282,6 +348,11 @@ export function FolderBrowser() {
                         v{v.number}
                       </Badge>
                     </Table.Td>
+                    {attributes.map((a) => (
+                      <Table.Td key={a.id} data-testid={`attr-${d.name}-${a.name}`}>
+                        <AttributeValue attribute={a} value={d.attributes[a.id]} />
+                      </Table.Td>
+                    ))}
                     <Table.Td>{formatBytes(v.sizeBytes)}</Table.Td>
                     <Table.Td>
                       <Text size="sm">{formatDateTime(v.createdAt)}</Text>
@@ -332,7 +403,8 @@ export function FolderBrowser() {
                         level={level}
                         userId={userId}
                         onAction={(a) => {
-                          if (a === 'lock' || a === 'unlock')
+                          if (a === 'details') setDetailsOf(d.id);
+                          else if (a === 'lock' || a === 'unlock')
                             run(ops.lockDocument.mutateAsync({ id: d.id, locked: a === 'lock' }));
                           else if (a === 'delete') {
                             if (
@@ -359,6 +431,28 @@ export function FolderBrowser() {
       </Box>
 
       <CreateFolderModal parentId={folderId} opened={creating} onClose={() => setCreating(false)} />
+      <DocumentDetailsDrawer documentId={detailsOf} onClose={() => setDetailsOf(null)} />
+      {folder.data && (
+        <FolderAttributesModal
+          projectId={project.id}
+          folderId={folderId}
+          folderName={folder.data.folder.name}
+          opened={attributesOpen}
+          onClose={() => setAttributesOpen(false)}
+        />
+      )}
+      {bulkOpen && (
+        <BulkAttributesModal
+          folderId={folderId}
+          attributes={attributes}
+          documents={editableSelected}
+          opened={bulkOpen}
+          onClose={() => {
+            setBulkOpen(false);
+            setSelected([]);
+          }}
+        />
+      )}
       <FolderPermissionsDrawer
         projectId={project.id}
         folderId={permissionsOf}

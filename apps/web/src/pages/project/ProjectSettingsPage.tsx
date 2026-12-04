@@ -35,6 +35,7 @@ import {
   useToolPermissions,
 } from '../../api/hooks.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
+import { FileAttributeSettings } from './FileAttributes.js';
 import {
   CustomFieldSettings,
   IssueStatusSettings,
@@ -87,6 +88,14 @@ export function ProjectSettingsPage() {
         Alanlar tiplere "Alanlar" düğmesiyle eklenir. Kullanılan alan silinemez, pasife alınır.
       </Text>
       <CustomFieldSettings projectId={project.id} />
+      <Title order={4} mt="lg">
+        Dosya öznitelikleri
+      </Title>
+      <Text size="sm" c="dimmed">
+        Öznitelikler klasörlere "Öznitelikler" düğmesiyle eklenir; değer girilmiş öznitelik
+        silinemez.
+      </Text>
+      <FileAttributeSettings projectId={project.id} />
       <Title order={4} mt="lg">
         Issue şablonları
       </Title>

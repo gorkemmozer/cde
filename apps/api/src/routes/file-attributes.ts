@@ -1,6 +1,6 @@
 // Dosya öznitelikleri ve ayrıntılar paneli (dilim 2.10a; Forma: File Attributes, Edit Attribute
-// Values, View File Details). Tanımları proje yöneticisi yönetir; klasöre eklemek Düzenle, zorunluluk
-// ve başkasının eklediğini çıkarmak Yönet ister; değerler `editAttributes` (yeniden adlandırmayla aynı).
+// Values, View File Details). Tanımları proje yöneticisi yönetir; klasöre eklemek Düzenle; çıkarmak,
+// zorunluluk ve devrale dönmek Yönet ister; değerler `editAttributes` (yeniden adlandırmayla aynı).
 import {
   bulkAttributeValuesSchema,
   canFolder,
