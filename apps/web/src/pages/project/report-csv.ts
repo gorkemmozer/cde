@@ -16,5 +16,9 @@ export function toCsv(r: PermissionReport): string {
     `${'  '.repeat(f.depth)}${neutralizeFormula(f.name)}`,
     ...(r.levels[i] ?? []).map((l) => FOLDER_LEVEL_LABELS[l]),
   ]);
-  return `${BOM}${[head, ...lines].map((row) => row.map(csvCell).join(';')).join('\r\n')}`;
+  return csvTable([head, ...lines]);
 }
+
+/** Hücreleri tırnaklayıp BOM'lu, noktalı virgüllü CSV'ye çevirir (formül nötrleme çağıranda) */
+export const csvTable = (rows: readonly (readonly string[])[]) =>
+  `${BOM}${rows.map((row) => row.map(csvCell).join(';')).join('\r\n')}`;

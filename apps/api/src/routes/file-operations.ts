@@ -1,4 +1,5 @@
 import {
+  FILE_EMAIL_DELAY_MS,
   canFolder,
   documentSchema,
   lockSchema,
@@ -32,6 +33,8 @@ import {
   nameTaken,
 } from '../files/guard.js';
 import { copyAttributeValues } from '../files/attributes.js';
+import { notifyFolderSubscribers } from '../files/subscriptions.js';
+import { queueEmails } from '../records/service.js';
 import { deletedInfo, documentInclude, toDocument } from '../files/mapping.js';
 import { conflict, forbidden, HttpError, notFound } from '../http/errors.js';
 import type { JobQueue } from '../infra/jobs.js';
@@ -255,7 +258,7 @@ export function fileOperationRoutes({ db, users, jobs }: FileOperationDeps) {
           orderBy: { number: 'desc' },
         });
 
-        const { documentId, versionId, toQueue } = await withVersionRetry(() =>
+        const { documentId, versionId, toQueue, emails } = await withVersionRetry(() =>
           db.$transaction(async (tx) => {
             // Hedefte aynı ad varsa onun yeni sürümü olur (silinmişse geri gelir)
             const same = await tx.document.findUnique({
@@ -298,10 +301,17 @@ export function fileOperationRoutes({ db, users, jobs }: FileOperationDeps) {
                 number: version.number,
               },
             });
-            return { documentId: into.id, versionId: version.id, toQueue };
+            const emails = await notifyFolderSubscribers(tx, {
+              projectId: doc.projectId,
+              folderId: targetFolderId,
+              actorId: actor.id,
+              file: { documentId: into.id, name: into.name, versionNumber: version.number },
+            });
+            return { documentId: into.id, versionId: version.id, toQueue, emails };
           }),
         );
         await enqueue(jobs, request.log, versionId, toQueue);
+        await queueEmails(jobs, request.log, emails, { delayMs: FILE_EMAIL_DELAY_MS });
         return reply.code(201).send(await documentItem(db, documentId));
       },
     );

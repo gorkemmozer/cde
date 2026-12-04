@@ -1,4 +1,9 @@
-import { NOTIFICATION_TEXT } from '@cde/shared';
+import {
+  FILE_NOTIFICATION_KIND,
+  fileNotificationDataSchema,
+  fileNotificationText,
+  NOTIFICATION_TEXT,
+} from '@cde/shared';
 
 export interface NotificationMail {
   kind: string;
@@ -17,8 +22,44 @@ const escapeHtml = (s: string) =>
     (c) => `&${{ '&': 'amp', '<': 'lt', '>': 'gt', '"': 'quot', "'": '#39' }[c]};`,
   );
 
+const FOOTER = 'Bu e-postayı bildirim tercihlerinizden kapatabilirsiniz.';
+
+/** Klasör aboneliği (2.10b): birleştirilmiş dosya listesi ve klasöre bağlantı */
+function composeFileMail(n: NotificationMail, root: string) {
+  const parsed = fileNotificationDataSchema.safeParse(n.data);
+  const d = parsed.success ? parsed.data : null;
+  const project = oneLine(str(n.data.projectName));
+  const line = oneLine(fileNotificationText(n.data));
+  const link =
+    n.projectId && d
+      ? `${root}/projects/${n.projectId}/folders/${d.folderId}`
+      : n.projectId
+        ? `${root}/projects/${n.projectId}`
+        : root;
+  const names = (d?.files ?? []).map(
+    (f) => `${oneLine(f.name)}${f.versionNumber > 1 ? ` (v${f.versionNumber})` : ''}`,
+  );
+  const more = d && d.count > names.length ? d.count - names.length : 0;
+  const listText =
+    names.map((x) => `- ${x}`).join('\n') + (more ? `\n… ve ${more} dosya daha` : '');
+  const subject = oneLine(
+    `[CDE] ${project} · ${d ? d.folderName : 'Klasör'}: ${d && d.count > 1 ? `${d.count} dosya eklendi` : 'dosya eklendi'}`,
+  );
+  const unsubscribe = 'Bu e-postaları klasörün aboneliğini bırakarak durdurabilirsiniz.';
+  const text = `${line}.\n\n${listText}\n\nProje: ${project}\n${link}\n\n${unsubscribe}`;
+  const html =
+    `<p>${escapeHtml(line)}.</p>` +
+    (names.length ? `<ul>${names.map((x) => `<li>${escapeHtml(x)}</li>`).join('')}</ul>` : '') +
+    (more ? `<p>… ve ${more} dosya daha</p>` : '') +
+    `<p>Proje: ${escapeHtml(project)}</p>` +
+    `<p><a href="${escapeHtml(link)}">Klasörü aç</a></p>` +
+    `<p style="color:#888">${unsubscribe}</p>`;
+  return { subject, text, html };
+}
+
 /** Bildirimden e-posta konusu ve gövdesi (Türkçe; düz metin + basit HTML) */
 export function composeNotificationMail(n: NotificationMail, appUrl: string) {
+  if (n.kind === FILE_NOTIFICATION_KIND) return composeFileMail(n, appUrl.replace(/\/$/, ''));
   const d = n.data;
   const ref = `${TOOL_PREFIX[str(d.tool)] ?? 'Kayıt'} #${str(d.number)}`;
   const what = NOTIFICATION_TEXT[n.kind] ?? 'güncellendi';
@@ -34,10 +75,10 @@ export function composeNotificationMail(n: NotificationMail, appUrl: string) {
       : `${root}/projects/${n.projectId}`;
   const subject = oneLine(`[CDE] ${project} · ${ref} ${title}: ${what}`);
   const line = `${actor} – ${ref} "${title}" ${what}.`;
-  const text = `${line}\n\nProje: ${project}\n${link}\n\nBu e-postayı bildirim tercihlerinizden kapatabilirsiniz.`;
+  const text = `${line}\n\nProje: ${project}\n${link}\n\n${FOOTER}`;
   const html =
     `<p>${escapeHtml(line)}</p><p>Proje: ${escapeHtml(project)}</p>` +
     `<p><a href="${escapeHtml(link)}">Projede aç</a></p>` +
-    `<p style="color:#888">Bu e-postayı bildirim tercihlerinizden kapatabilirsiniz.</p>`;
+    `<p style="color:#888">${FOOTER}</p>`;
   return { subject, text, html };
 }

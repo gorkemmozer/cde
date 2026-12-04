@@ -13,8 +13,8 @@ import type { Redis } from 'ioredis';
 export interface JobQueue {
   /** Aynı (sürüm, tür) için tekrar çağrı yeni iş oluşturmaz (jobId). */
   enqueueConvert(job: ConvertJob): Promise<void>;
-  /** Bildirim e-postası; aynı bildirim için tek iş (jobId) */
-  enqueueEmail(job: EmailJob): Promise<void>;
+  /** Bildirim e-postası; aynı bildirim için tek iş (jobId). `delayMs`: birleştirilen bildirimler */
+  enqueueEmail(job: EmailJob, opts?: { delayMs?: number }): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -25,8 +25,12 @@ export function createJobQueue(connection: Redis): JobQueue {
     async enqueueConvert(job) {
       await convert.add('convert', job, { ...CONVERT_JOB_OPTIONS, jobId: convertJobId(job) });
     },
-    async enqueueEmail(job) {
-      await email.add('email', job, { ...EMAIL_JOB_OPTIONS, jobId: emailJobId(job) });
+    async enqueueEmail(job, opts) {
+      await email.add('email', job, {
+        ...EMAIL_JOB_OPTIONS,
+        jobId: emailJobId(job),
+        ...(opts?.delayMs ? { delay: opts.delayMs } : {}),
+      });
     },
     close: async () => {
       await Promise.all([convert.close(), email.close()]);

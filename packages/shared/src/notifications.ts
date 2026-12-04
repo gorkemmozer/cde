@@ -33,4 +33,5 @@ export const NOTIFICATION_TEXT: Record<string, string> = {
   'record.comment': 'yeni yorum',
   'record.watcher': 'izleyici olarak eklendiniz',
   'record.published': 'yayımlandı',
+  'file.added': 'klasöre dosya eklendi',
 };

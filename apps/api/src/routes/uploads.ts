@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  FILE_EMAIL_DELAY_MS,
   completeUploadSchema,
   contentTypeFor,
   derivativeKindsFor,
@@ -21,6 +22,8 @@ import { audit } from '../access/audit.js';
 import { promoteMarkups } from '../markups/service.js';
 import { assertCanAddVersion, lockDocumentRow } from '../files/guard.js';
 import { promoteAttributes } from '../files/attributes.js';
+import { notifyFolderSubscribers } from '../files/subscriptions.js';
+import { queueEmails } from '../records/service.js';
 import { documentInclude, toDocument } from '../files/mapping.js';
 import { Prisma, type PrismaClient } from '@cde/db';
 import { conflict, HttpError, notFound } from '../http/errors.js';
@@ -218,7 +221,7 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
         if (!folderId || !level) throw notFound('Yükleme');
         const kinds = derivativeKindsFor(upload.fileName);
         // Sürüm numarası tamamlanırken verilir; eşzamanlı tamamlanmada benzersizlik ihlali → tekrar dene
-        let created: { documentId: string; versionId: string } | undefined;
+        let created: { documentId: string; versionId: string; emails: string[] } | undefined;
         for (let attempt = 1; !created; attempt++) {
           try {
             created = await db.$transaction(async (tx) => {
@@ -283,7 +286,13 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
                   sizeBytes: Number(upload.sizeBytes),
                 },
               });
-              return { documentId: doc.id, versionId: version.id };
+              const emails = await notifyFolderSubscribers(tx, {
+                projectId: upload.projectId,
+                folderId,
+                actorId: actor.id,
+                file: { documentId: doc.id, name: doc.name, versionNumber: version.number },
+              });
+              return { documentId: doc.id, versionId: version.id, emails };
             });
           } catch (err) {
             if (
@@ -307,6 +316,8 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
               );
             });
         }
+
+        await queueEmails(jobs, request.log, created.emails, { delayMs: FILE_EMAIL_DELAY_MS });
 
         const doc = await db.document.findUniqueOrThrow({
           where: { id: created.documentId },

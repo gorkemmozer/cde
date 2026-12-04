@@ -31,7 +31,7 @@ import { ErrorAlert } from '../../components/ErrorAlert.js';
 import { formatDateTime } from '../../labels.js';
 
 export type DocumentMenuAction =
-  'details' | 'rename' | 'move' | 'copy' | 'lock' | 'unlock' | 'delete';
+  'details' | 'activities' | 'rename' | 'move' | 'copy' | 'lock' | 'unlock' | 'delete';
 
 /** Dosya satırının "İşlemler" menüsü; yalnızca izin verilen işlemler görünür */
 export function DocumentMenu({
@@ -50,6 +50,8 @@ export function DocumentMenu({
     !!userId && decideDocumentAction(level, state, userId, a) === 'ok';
   const items: [DocumentMenuAction, string, boolean][] = [
     ['details', 'Ayrıntılar', true],
+    // Forma: dosya etkinliklerini Düzenle seviyesi görür
+    ['activities', 'Etkinlikler', canFolder(level, 'document.edit')],
     ['rename', 'Yeniden adlandır', can('rename')],
     ['move', 'Taşı', can('move')],
     ['copy', 'Kopyala', canFolder(level, 'document.download')],

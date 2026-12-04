@@ -19,6 +19,7 @@ import { notificationRoutes } from './routes/notifications.js';
 import { issueRoutes } from './routes/issues.js';
 import { issueSettingsRoutes } from './routes/issue-settings.js';
 import { fileAttributeRoutes } from './routes/file-attributes.js';
+import { fileActivityRoutes } from './routes/file-activity.js';
 import { issueFilterRoutes } from './routes/issue-filters.js';
 import { issueExportRoutes } from './routes/issue-export.js';
 import { issueBcfRoutes } from './routes/issue-bcf.js';
@@ -88,6 +89,7 @@ export function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
   app.register(issueRoutes(deps));
   app.register(issueSettingsRoutes(deps));
   app.register(fileAttributeRoutes(deps));
+  app.register(fileActivityRoutes(deps));
   app.register(issueFilterRoutes(deps));
   app.register(issueExportRoutes(deps));
   app.register(issueBcfRoutes(deps));

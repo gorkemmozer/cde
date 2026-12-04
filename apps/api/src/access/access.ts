@@ -8,7 +8,7 @@ import {
   type Subject,
 } from '@cde/shared';
 import type { FastifyRequest } from 'fastify';
-import type { PrismaClient } from '@cde/db';
+import type { Prisma, PrismaClient } from '@cde/db';
 import { requireUser } from '../auth/auth.js';
 import type { UserStore } from '../routes/me.js';
 import { forbidden, HttpError, notFound } from '../http/errors.js';
@@ -85,7 +85,7 @@ export interface ProjectFolderLevels {
 
 /** Projenin tüm klasörleri ve özneye uygulanan yetki girdileri iki sorguda okunur. */
 export async function projectFolderLevels(
-  db: PrismaClient,
+  db: PrismaClient | Prisma.TransactionClient,
   projectId: string,
   subject: Subject,
 ): Promise<ProjectFolderLevels> {

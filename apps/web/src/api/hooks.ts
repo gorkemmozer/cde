@@ -4,6 +4,9 @@ import {
   documentVersionsSchema,
   documentDetailsSchema,
   fileAttributeSchema,
+  fileActivityListSchema,
+  folderSubscriptionSchema,
+  type SubscribeFolderInput,
   folderAttributesSchema,
   type BulkAttributeValuesInput,
   type CreateFileAttributeInput,
@@ -1349,4 +1352,51 @@ export function useMarkupMutations(versionId: string, me: { id: string; name: st
       onError: () => resync(),
     }),
   };
+}
+
+// --- Klasör aboneliği ve dosya etkinlikleri (2.10b) ---
+
+export function useFolderSubscription(folderId: string | null) {
+  const { getToken, enabled } = useToken();
+  const qc = useQueryClient();
+  const key = ['folders', folderId, 'subscription'];
+  // Alt klasörlerin "üst klasör aboneliği" bilgisi de değişir
+  const refresh = () => qc.invalidateQueries({ queryKey: ['folders'] });
+  return {
+    query: useQuery({
+      queryKey: key,
+      queryFn: () =>
+        apiFetch(`/folders/${folderId}/subscription`, getToken, (d) =>
+          folderSubscriptionSchema.parse(d),
+        ),
+      enabled: enabled && !!folderId,
+    }),
+    subscribe: useMutation({
+      mutationFn: (input: SubscribeFolderInput) =>
+        apiFetch(
+          `/folders/${folderId}/subscription`,
+          getToken,
+          (d) => folderSubscriptionSchema.parse(d),
+          { method: 'PUT', body: input },
+        ),
+      onSuccess: refresh,
+    }),
+    unsubscribe: useMutation({
+      mutationFn: () =>
+        apiFetch(`/folders/${folderId}/subscription`, getToken, none, { method: 'DELETE' }),
+      onSuccess: refresh,
+    }),
+  };
+}
+
+export function useFileActivities(documentId: string | null) {
+  const { getToken, enabled } = useToken();
+  return useQuery({
+    queryKey: ['documents', documentId, 'activities'],
+    queryFn: () =>
+      apiFetch(`/documents/${documentId}/activities`, getToken, (d) =>
+        fileActivityListSchema.parse(d),
+      ),
+    enabled: enabled && !!documentId,
+  });
 }

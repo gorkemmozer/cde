@@ -1,4 +1,9 @@
-import { NOTIFICATION_TEXT, type NotificationItem } from '@cde/shared';
+import {
+  FILE_NOTIFICATION_KIND,
+  fileNotificationText,
+  NOTIFICATION_TEXT,
+  type NotificationItem,
+} from '@cde/shared';
 import {
   ActionIcon,
   Button,
@@ -22,9 +27,20 @@ const TOOL_PREFIX: Record<string, string> = { issues: 'Issue' };
 
 /** "Ali Veli – Issue #12 "Sızıntı" size atandı" */
 export function notificationText(n: NotificationItem) {
+  if (n.kind === FILE_NOTIFICATION_KIND) return fileNotificationText(n.data);
   const d = n.data;
   const ref = `${TOOL_PREFIX[str(d.tool)] ?? 'Kayıt'} #${str(d.number)}`;
   return `${str(d.actorName)} – ${ref} "${str(d.title)}" ${NOTIFICATION_TEXT[n.kind] ?? 'güncellendi'}`;
+}
+
+/** Bildirimin açtığı sayfa: Issue, abone olunan klasör ya da proje */
+export function notificationLink(n: NotificationItem): string {
+  if (!n.projectId) return '/';
+  if (n.recordId && n.data.tool === 'issues')
+    return `/projects/${n.projectId}/issues/${n.recordId}`;
+  if (n.kind === FILE_NOTIFICATION_KIND && typeof n.data.folderId === 'string')
+    return `/projects/${n.projectId}/folders/${n.data.folderId}`;
+  return `/projects/${n.projectId}`;
 }
 
 /** Üst çubuktaki zil: okunmamış sayısı, son bildirimler, e-posta tercihi (ADR 0013) */
@@ -77,12 +93,7 @@ export function NotificationBell() {
                   {...(n.readAt === null && { bg: 'var(--mantine-color-blue-0)' })}
                   onClick={() => {
                     if (n.readAt === null) m.read.mutate(n.id);
-                    if (n.projectId)
-                      void navigate(
-                        n.recordId && n.data.tool === 'issues'
-                          ? `/projects/${n.projectId}/issues/${n.recordId}`
-                          : `/projects/${n.projectId}`,
-                      );
+                    if (n.projectId) void navigate(notificationLink(n));
                   }}
                 >
                   <Text size="sm" fw={n.readAt === null ? 600 : 400}>

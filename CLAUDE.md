@@ -176,6 +176,11 @@ Bir iş kırmızıyken dal `main`'e birleştirilmez.
   (`attributeSource`); değer sürüme bağlı (`version_attribute_values`), yeni sürüm oluşturan her yol
   `promoteAttributes`/`copyAttributeValues` çağırır. Yazma eylemi `editAttributes`; uç noktalar
   `apps/api/src/routes/file-attributes.ts`, arayüz `pages/project/FileAttributes.tsx`
+- Klasör aboneliği ve dosya etkinlikleri 2.10b (ADR 0021): yeni dosya/sürüm oluşturan yükleme ve
+  kopya yolları transaction içinde `notifyFolderSubscribers` çağırır, e-postayı commit sonrası
+  `queueEmails(…, { delayMs: FILE_EMAIL_DELAY_MS })` ile kuyruklar (aynı kişi+klasör bildirimleri
+  birleşir). Etkinlik listesi `audit_logs`'tan (`FILE_ACTIVITY_LABELS`); dosyaya yeni bir denetim
+  eylemi eklenirse oraya da eklenir. Arayüz `pages/project/FileActivity.tsx`
 - Bildirim e-postası worker'da (`email` kuyruğu, `processEmail` idempotent); `SMTP_HOST` boşsa
   kapalı. Geliştirmede Mailpit: SMTP `localhost:1025`, gelen kutusu http://localhost:8025
 - Mantine `Popover` içeriği jsdom'da rol sorgularında gizli sayılır: testte `getByLabelText`/`getByText`

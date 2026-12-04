@@ -38,4 +38,37 @@ describe('composeNotificationMail', () => {
     const m = composeNotificationMail({ ...base, kind: 'x', data: {} }, 'https://cde.ornek.com');
     expect(m.subject).toContain('güncellendi');
   });
+
+  it('klasör aboneliği: dosya listesi (fazlası sayıyla), klasöre bağlantı, kaçışlı ad', () => {
+    const folderId = '0193a5b0-0000-7000-8000-0000000000c1';
+    const file = (name: string, versionNumber = 1) => ({
+      documentId: '0193a5b0-0000-7000-8000-0000000000d1',
+      name,
+      versionNumber,
+    });
+    const m = composeNotificationMail(
+      {
+        kind: 'file.added',
+        projectId: base.projectId,
+        recordId: null,
+        data: {
+          projectName: 'Bulgari',
+          actorId: '0193a5b0-0000-7000-8000-0000000000e1',
+          actorName: 'Ali Veli',
+          folderId,
+          folderName: 'Paftalar',
+          count: 3,
+          files: [file('A.pdf'), file('<b>.pdf', 2)],
+        },
+      },
+      'https://cde.ornek.com/',
+    );
+    expect(m.subject).toBe('[CDE] Bulgari · Paftalar: 3 dosya eklendi');
+    expect(m.text).toContain('Ali Veli – Paftalar klasörüne 3 dosya eklendi.');
+    expect(m.text).toContain('- A.pdf\n- <b>.pdf (v2)\n… ve 1 dosya daha');
+    expect(m.text).toContain(
+      `https://cde.ornek.com/projects/${base.projectId}/folders/${folderId}`,
+    );
+    expect(m.html).toContain('<li>&lt;b&gt;.pdf (v2)</li>');
+  });
 });

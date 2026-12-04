@@ -49,6 +49,7 @@ import {
   DocumentDetailsDrawer,
   FolderAttributesModal,
 } from './FileAttributes.js';
+import { FileActivityDrawer, SubscriptionButton } from './FileActivity.js';
 
 export function FolderBrowser() {
   const project = useOutletContext<Project>();
@@ -61,6 +62,7 @@ export function FolderBrowser() {
   const [trashOpen, setTrashOpen] = useState(false);
   // Öznitelikler (2.10a): ayrıntılar paneli, klasör ayarı, seçim + toplu düzenleme
   const [detailsOf, setDetailsOf] = useState<string | null>(null);
+  const [activitiesOf, setActivitiesOf] = useState<{ id: string; name: string } | null>(null);
   const [attributesOpen, setAttributesOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkOpen, setBulkOpen] = useState(false);
@@ -147,6 +149,9 @@ export function FolderBrowser() {
           )}
         </Breadcrumbs>
         <Group gap="xs">
+          {folder.data && canFolder(level, 'document.read') && (
+            <SubscriptionButton folderId={folderId} folderName={folder.data.folder.name} />
+          )}
           {level && level !== 'none' && (
             <Button size="xs" variant="subtle" onClick={() => setTrashOpen(true)}>
               Silinenler
@@ -404,6 +409,7 @@ export function FolderBrowser() {
                         userId={userId}
                         onAction={(a) => {
                           if (a === 'details') setDetailsOf(d.id);
+                          if (a === 'activities') setActivitiesOf({ id: d.id, name: d.name });
                           else if (a === 'lock' || a === 'unlock')
                             run(ops.lockDocument.mutateAsync({ id: d.id, locked: a === 'lock' }));
                           else if (a === 'delete') {
@@ -432,6 +438,11 @@ export function FolderBrowser() {
 
       <CreateFolderModal parentId={folderId} opened={creating} onClose={() => setCreating(false)} />
       <DocumentDetailsDrawer documentId={detailsOf} onClose={() => setDetailsOf(null)} />
+      <FileActivityDrawer
+        document={activitiesOf}
+        projectName={project.name}
+        onClose={() => setActivitiesOf(null)}
+      />
       {folder.data && (
         <FolderAttributesModal
           projectId={project.id}

@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                                                                                           |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Son güncelleme     | 2026-12-04                                                                                                                                |
-| Faz                | **Faz 2** (Issues, işaretleme, DWG)                                                                                                       |
-| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a (2.1 bekliyor)                                             |
-| **Sıradaki dilim** | **2.10b** klasör aboneliği ve dosya etkinlikleri (Faz 2'nin açık kısımları — 2.1/2.8 DWG, Revit BCF denemesi, 3B karşılaştırma — en sona) |
-| `main`             | CI yeşil; birim 206, entegrasyon 204, e2e 76 (+ prod yığınına karşı)                                                                      |
+|                    |                                                                                                                                            |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Son güncelleme     | 2026-12-04                                                                                                                                 |
+| Faz                | **Faz 2** (Issues, işaretleme, DWG)                                                                                                        |
+| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–b (2.1 bekliyor)                                            |
+| **Sıradaki dilim** | **2.10c** ZIP indirme, işaretlemeli PDF, damgalar (Faz 2'nin açık kısımları — 2.1/2.8 DWG, Revit BCF denemesi, 3B karşılaştırma — en sona) |
+| `main`             | CI yeşil; birim 206, entegrasyon 204, e2e 76 (+ prod yığınına karşı)                                                                       |
 
 ### Şu an çalışan özellikler
 
@@ -334,8 +334,8 @@ Agreement – kurum içi dönüştürme serbest görünüyor, ticari ürüne gö
 | 2.8       | ⏳ (en sona)                | DWG görüntüleyici: katmanlar, layout seçimi, birimli ölçü ve snap (2.1 sonucuna göre)                                                                                                                                                                    |
 | 2.9       | ✅                          | PDF karşılaştırma: üst üste (A mavi, B kırmızı, ortak koyu), katmanlar, renkler, hizalama, yan yana; sürüm/sayfa/başka PDF. DWG 2.8 ile, 3B karşılaştırma sona                                                                                           |
 | 2.10a     | ✅                          | Dosya öznitelikleri (metin/tarih/liste; proje tanımı, klasörde devralınan ayar, zorunlu → "Eksik"), listede sütunlar, toplu düzenleme, ayrıntılar paneli                                                                                                 |
-| **2.10b** | ⏳ **sıradaki**             | Klasör aboneliği, dosya etkinlikleri (ayrıntılar panelinde)                                                                                                                                                                                              |
-| 2.10c     | ⏳                          | ZIP indirme, işaretlemeli PDF, damgalar                                                                                                                                                                                                                  |
+| 2.10b     | ✅                          | Klasör aboneliği (bu klasör / alt klasörleriyle; yükleme ve kopyada birleştirilmiş bildirim + e-posta), dosya etkinlikleri (Düzenle+; dönemler, süzgeç, CSV)                                                                                             |
+| **2.10c** | ⏳ **sıradaki**             | ZIP indirme, işaretlemeli PDF, damgalar                                                                                                                                                                                                                  |
 | 2.11      | ⏳                          | Yönetim: işlem kaydı ekranı/dışa aktarım, konumlar, proje ayarları, bildirim tercihleri; çıkarılan üyenin kilitleri                                                                                                                                      |
 | 2.12      | ⏳                          | Faz sonu güvenlik/yetki denetimi (ayrı oturum)                                                                                                                                                                                                           |
 | SKP       | ⏸️ ertelendi                | SketchUp C SDK erişilebilir olunca Windows worker ile                                                                                                                                                                                                    |
@@ -490,6 +490,17 @@ denetim kaydı). Test örneği `samples/revizyon-A/B.pdf` (sentetik).
 (`files/attributes.ts`). Web `FileAttributes.tsx`: Ayarlar'da "Dosya öznitelikleri", klasörde
 "Öznitelikler" penceresi, listede sütunlar ("Eksik"), seçim + "Öznitelikleri düzenle (n)", satır
 menüsünde "Ayrıntılar" çekmecesi (sürüm, konum, kilit, işaretleme ve Issue sayıları, öznitelikler).
+
+**2.10b ✅ Abonelik ve etkinlikler – yapılanlar (ADR 0021):** `packages/shared/src/file-activity.ts`
+(abonelik şemaları, `file.added` bildirim verisi ve metni, etkinlik eylemleri/etiketleri, dönemler,
+`matchFileActivity`). Tablo `folder_subscriptions`, `audit_logs` (`entity_type`, `entity_id`) indeksi.
+API `routes/file-activity.ts`: `GET/PUT/DELETE /folders/:id/subscription`,
+`GET /documents/:id/activities`; `files/subscriptions.ts` `notifyFolderSubscribers` yükleme
+tamamlama ve kopyada transaction içinde (50 sn birleştirme, e-posta 60 sn gecikmeli:
+`queueEmails(…, { delayMs })`). Worker e-postası dosya listesi ve klasör bağlantısıyla. Web
+`FileActivity.tsx`: klasör başlığında "Abone ol" / "Abone olundu" / "Abone (üst klasör)" ve
+pencere; dosya menüsünde "Etkinlikler" çekmecesi (süzgeç, dönem grupları, "Dışa aktar (CSV)"); zil
+dosya bildirimini klasöre açar.
 
 **Bekleyen kritik işler (kullanıcı kararı 2026-12-01: sonra yapılacak, unutulmamalı):**
 
@@ -1108,6 +1119,24 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      tıklama sırasında düğme değişip tık kaybolabilirdi. → `useMemo` ile yalnızca veri değişince.
 141. **Mutasyon "başka projenin sürümü" denetimini yakalamadı:** test rastgele kimlik kullandığı
      için istek o satıra hiç ulaşmıyordu. → kişinin gerçekten görebildiği başka projedeki PDF ile test.
+
+### 5.35 Dilim 2.10b'de eklenenler
+
+191. **Abonelik penceresi kaydedince kapanmadı** (e2e): form `key={JSON.stringify(veri)}` ile
+     kuruluyordu; kayıt sonrası sorgu yenilenince form yeniden kuruldu ve `mutate(…, { onSuccess })`
+     geri çağrısı (bileşene bağlı) hiç çalışmadı. → form yalnızca pencere açıkken kurulur, anahtar
+     yok (`SubscriptionForm`).
+192. **Mantine `MultiSelect` aranabilir değilken girişi görünmez** (sıfır genişlik): Playwright
+     `combobox`'a tıklayamadı. → süzgeç seçicileri `searchable` (kullanıcıya da kolaylık).
+193. **E2E bildirimi önceki koşunun aynı adlı projesindeki bildirimle karıştı** (zil kişiye ait, tüm
+     projeler) → proje adı her koşuda benzersiz, bildirim proje adıyla da süzülür.
+194. **Toplu yükleme her dosya için e-posta gönderecekti** → aynı kişi + klasör + işlemi yapan için
+     50 sn içinde tek bildirim (satır kilidiyle birleştirme), e-posta 60 sn gecikmeli; BullMQ
+     `jobId` tekilliği tarama ile gelen erken işi de engeller.
+195. **Mutasyon: "okunmuş bildirime ekleme" sorgu süzgeci kaldırılınca test kırılmadı** — kilitten
+     sonraki yeniden denetim aynı kuralı uygular (yarış için; bilinçli çift katman). İkisi birlikte
+     kaldırılınca test kırılıyor. İşlemi yapanın dışlanması ve abonelik GET yetkisi ilk testte
+     sınanmıyordu → yükleyen de abone yapıldı, görmeyenin GET'i 404 bekleniyor.
 
 ### 5.34 Dilim 2.10a'da eklenenler
 

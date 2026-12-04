@@ -168,9 +168,14 @@ export async function notifyRecord(
 }
 
 /** Commit sonrası e-posta işleri; eklenemeyenleri worker taraması yeniden kuyruklar */
-export async function queueEmails(jobs: JobQueue, log: FastifyBaseLogger, ids: string[]) {
+export async function queueEmails(
+  jobs: JobQueue,
+  log: FastifyBaseLogger,
+  ids: string[],
+  opts?: { delayMs?: number },
+) {
   for (const notificationId of ids) {
-    await jobs.enqueueEmail({ notificationId }).catch((err: unknown) => {
+    await jobs.enqueueEmail({ notificationId }, opts).catch((err: unknown) => {
       log.error({ err, notificationId }, 'email job enqueue failed');
     });
   }

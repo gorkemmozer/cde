@@ -71,25 +71,26 @@ model User {
   createdAt     DateTime @default(now()) @map("created_at")
   lastSeenAt    DateTime @default(now()) @map("last_seen_at")
 
-  memberships       ProjectMember[]
-  createdProjects   Project[]
-  createdFolders    Folder[]
-  createdDocuments  Document[]
-  uploadedVersions  Version[]
-  uploads           Upload[]
-  auditLogs         AuditLog[]
-  lockedDocuments   Document[]               @relation("DocumentLock")
-  deletedDocuments  Document[]               @relation("DocumentDelete")
-  deletedFolders    Folder[]                 @relation("FolderDelete")
-  createdRecords    Record[]                 @relation("RecordCreate")
-  deletedRecords    Record[]                 @relation("RecordDelete")
-  recordActivity    RecordActivity[]
-  recordComments    RecordComment[]
-  recordAttachments RecordAttachment[]
-  notifications     Notification[]
-  notificationPrefs NotificationPreference[]
-  markups           Markup[]
-  issueFilters      IssueSavedFilter[]
+  memberships         ProjectMember[]
+  createdProjects     Project[]
+  createdFolders      Folder[]
+  createdDocuments    Document[]
+  uploadedVersions    Version[]
+  uploads             Upload[]
+  auditLogs           AuditLog[]
+  lockedDocuments     Document[]               @relation("DocumentLock")
+  deletedDocuments    Document[]               @relation("DocumentDelete")
+  deletedFolders      Folder[]                 @relation("FolderDelete")
+  createdRecords      Record[]                 @relation("RecordCreate")
+  deletedRecords      Record[]                 @relation("RecordDelete")
+  recordActivity      RecordActivity[]
+  recordComments      RecordComment[]
+  recordAttachments   RecordAttachment[]
+  notifications       Notification[]
+  folderSubscriptions FolderSubscription[]
+  notificationPrefs   NotificationPreference[]
+  markups             Markup[]
+  issueFilters        IssueSavedFilter[]
 
   @@index([email])
   @@map("users")
@@ -198,15 +199,16 @@ model Folder {
   /// Öznitelik ayarı bu klasörün kendisinin mi (2.10a); değilse üst klasörden devralınır
   ownAttributes Boolean   @default(false) @map("own_attributes")
 
-  project     Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  parent      Folder?            @relation("FolderTree", fields: [parentId], references: [id], onDelete: Cascade)
-  children    Folder[]           @relation("FolderTree")
-  createdBy   User               @relation(fields: [createdById], references: [id])
-  deletedBy   User?              @relation("FolderDelete", fields: [deletedById], references: [id], onDelete: SetNull)
-  permissions FolderPermission[]
-  documents   Document[]
-  uploads     Upload[]
-  attributes  FolderAttribute[]
+  project       Project              @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  parent        Folder?              @relation("FolderTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children      Folder[]             @relation("FolderTree")
+  createdBy     User                 @relation(fields: [createdById], references: [id])
+  deletedBy     User?                @relation("FolderDelete", fields: [deletedById], references: [id], onDelete: SetNull)
+  permissions   FolderPermission[]
+  documents     Document[]
+  uploads       Upload[]
+  attributes    FolderAttribute[]
+  subscriptions FolderSubscription[]
 
   /// Aynı klasörde aynı ad bir kez (kökün parentId'si null; kök tekliği uygulamada sağlanır)
   @@unique([parentId, name])
@@ -327,6 +329,8 @@ model AuditLog {
   actor   User     @relation(fields: [actorId], references: [id])
 
   @@index([projectId, createdAt])
+  /// Dosya etkinlikleri (2.10b): bir dosyanın/sürümün kayıtları
+  @@index([entityType, entityId])
   @@map("audit_logs")
 }
 
@@ -779,4 +783,20 @@ model Markup {
   @@index([versionId])
   @@index([issueId])
   @@map("markups")
+}
+
+/// Klasör aboneliği (2.10b, ADR 0021): klasöre dosya yüklenince/kopyalanınca bildirim
+model FolderSubscription {
+  folderId          String   @map("folder_id") @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
+  /// "Bu klasör ve tüm alt klasörleri"
+  includeSubfolders Boolean  @map("include_subfolders")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  folder Folder @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([folderId, userId])
+  @@index([userId])
+  @@map("folder_subscriptions")
 }
