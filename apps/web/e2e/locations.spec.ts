@@ -1,0 +1,107 @@
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import { api, login } from './helpers.js';
+
+// Konumlar (dilim 2.11c, ADR 0028): ayarlarda ağaç, içe aktarma, Issue'da seçim ve süzgeç
+test.describe.configure({ mode: 'serial' });
+
+const RUN = Date.now().toString(36).toUpperCase();
+let project: { id: string };
+
+async function session(browser: Browser, user: string): Promise<Page> {
+  const page = await (await browser.newContext()).newPage();
+  await login(page, user);
+  await expect(page.getByTestId('current-user')).toBeVisible();
+  return page;
+}
+
+test.beforeAll(async ({ browser }) => {
+  const admin = await session(browser, 'admin');
+  project = await api(admin, 'POST', '/projects', {
+    name: `E2E Konum ${RUN}`,
+    code: `E2E-LC-${RUN}`,
+  });
+  await admin.context().close();
+});
+
+test('yönetici konum ağacını kurar, içe aktarır ve sıralar', async ({ browser }) => {
+  const page = await session(browser, 'admin');
+  await page.goto(`/projects/${project.id}/settings`);
+  const panel = page.getByLabel('Konumlar');
+  await expect(panel.getByText('Henüz konum yok.')).toBeVisible();
+
+  await panel.getByRole('button', { name: 'Konum ekle' }).click();
+  let dialog = page.getByRole('dialog', { name: 'Konum ekle' });
+  await dialog.getByLabel('Ad').fill('A Blok');
+  await dialog.getByRole('button', { name: 'Kaydet' }).click();
+  await expect(dialog).toBeHidden();
+
+  await panel.getByTestId('location-A Blok').getByRole('button', { name: 'Alt konum' }).click();
+  dialog = page.getByRole('dialog', { name: 'Konum ekle' });
+  await expect(dialog.getByRole('combobox', { name: 'Üst konum' })).toHaveValue('A Blok');
+  await dialog.getByLabel('Ad').fill('2. Kat');
+  await dialog.getByRole('button', { name: 'Kaydet' }).click();
+  await expect(panel.getByTestId('location-A Blok/2. Kat')).toBeVisible();
+
+  await panel.getByRole('button', { name: 'İçe aktar' }).click();
+  dialog = page.getByRole('dialog', { name: 'Konumları içe aktar' });
+  await dialog.getByLabel('Konumlar').fill('A Blok\n\t1. Kat\n\t\tDaire 3\nB Blok > Zemin');
+  await dialog.getByRole('button', { name: 'İçe aktar' }).click();
+  await expect(dialog.getByTestId('location-import-result')).toHaveText(
+    '4 konum eklendi, 1 konum zaten vardı.',
+  );
+  await dialog.getByRole('button', { name: 'Kapat' }).click();
+  await expect(panel.getByTestId('location-A Blok/1. Kat/Daire 3')).toBeVisible();
+
+  // 1. Kat sona eklendi; yukarı alınınca 2. Kat'tan önce gelir
+  await panel.getByRole('button', { name: '1. Kat yukarı' }).click();
+  await expect
+    .poll(async () =>
+      (await panel.locator('[data-testid^="location-A Blok/"]').allTextContents()).map((t) =>
+        t.replace(/↑↓Alt konumDüzenle×$/, ''),
+      ),
+    )
+    .toEqual(['1. Kat', 'Daire 3', '2. Kat']);
+  await page.context().close();
+});
+
+test('Issue konuma bağlanır, yol gösterilir ve üst konumla süzülür', async ({ browser }) => {
+  const page = await session(browser, 'admin');
+  await page.goto(`/projects/${project.id}/issues`);
+  await page.getByRole('button', { name: 'Yeni Issue' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Yeni Issue' });
+  await dialog.getByLabel('Başlık').fill('Daire 3 banyo sızıntısı');
+  await page.getByRole('combobox', { name: 'Issue tipi' }).click();
+  await page.getByRole('option', { name: 'Eksik iş', exact: true }).click();
+  await dialog.getByRole('combobox', { name: 'Konum' }).fill('Daire');
+  await page.getByRole('option', { name: 'A Blok > 1. Kat > Daire 3', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Oluştur' }).click();
+
+  const drawer = page.getByRole('dialog', { name: '#1 Daire 3 banyo sızıntısı' });
+  await expect(drawer.getByTestId('issue-fields')).toContainText('A Blok > 1. Kat > Daire 3');
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Süzgeçler', exact: true }).click();
+  const filters = page.getByRole('dialog', { name: 'Süzgeçler' });
+  await filters.getByRole('combobox', { name: 'Konum' }).click();
+  await page.getByRole('option', { name: 'B Blok', exact: true }).click();
+  await filters.getByRole('heading', { name: 'Süzgeçler' }).click(); // açılır listeyi kapat
+  await filters.getByRole('button', { name: 'Uygula' }).click();
+  await expect(filters).toBeHidden();
+  await expect(page.getByTestId('issue-1')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Temizle' }).click();
+  await page.getByRole('button', { name: 'Süzgeçler', exact: true }).click();
+  await filters.getByRole('combobox', { name: 'Konum' }).click();
+  await page.getByRole('option', { name: 'A Blok', exact: true }).click();
+  await filters.getByRole('heading', { name: 'Süzgeçler' }).click(); // açılır listeyi kapat
+  await filters.getByRole('button', { name: 'Uygula' }).click();
+  await expect(filters).toBeHidden();
+  await expect(page.getByTestId('issue-1')).toBeVisible();
+
+  // Kullanılan konum silinemez
+  await page.goto(`/projects/${project.id}/settings`);
+  const panel = page.getByLabel('Konumlar');
+  await panel.getByRole('button', { name: 'A Blok konumunu sil' }).click();
+  await expect(panel.getByText(/Issue'da kullanılıyor/)).toBeVisible();
+  await page.context().close();
+});

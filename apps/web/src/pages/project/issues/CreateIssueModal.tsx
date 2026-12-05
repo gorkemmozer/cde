@@ -51,6 +51,7 @@ export function CreateIssueModal({
                 startDate: v.startDate,
                 dueDate: v.dueDate,
                 ...(v.description.trim() && { description: v.description.trim() }),
+                locationId: v.locationId,
                 locationDetail: v.locationDetail.trim() || null,
                 rootCauseId: v.rootCauseId,
                 custom: filledCustom(v.custom),

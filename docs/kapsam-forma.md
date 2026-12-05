@@ -37,7 +37,7 @@ Durum: ✅ var · 🟡 kısmen · ⏳ yok. Faz: hangi fazda yapılacağı (`docs
 | Roller (iş unvanı: Mimar, Şantiye Şefi…) ve rol bazlı varsayılan yetkiler    | 🟡    | 2   | 1.7a ✅: kurum rol listesi, role klasör yetkisi; Issue/RFI/Reviews atamalarında "rol" seçilebilir                           |
 | Proje şirketleri                                                             | ⏳    | 2   |                                                                                                                             |
 | İşlem kaydı (activity log) ekranı, filtre, dışa aktarım                      | ✅    | 2   | 2.11a: proje yöneticisi; kişi/kategori/tarih, sayfalama, CSV (ADR 0025)                                                     |
-| Konumlar (locations): ağaç, içe/dışa aktarım, paftaya bağlama, QR            | ⏳    | 2   | Issue/Form konumu için                                                                                                      |
+| Konumlar (locations): ağaç, içe/dışa aktarım, paftaya bağlama, QR            | ✅/⏳ | 2   | 2.11c (ADR 0028): ağaç, içe/dışa aktarım, Issue konumu ve süzgeç; paftaya bağlama ve QR sonra                               |
 | E-posta bildirim ayarları (proje ve üye bazında)                             | ✅    | 2   | 2.2 zil + araç e-postası; 2.11b konu başına anında/günlük özet/kapalı, özet saati, proje geneli e-posta anahtarı (ADR 0027) |
 | Proje şablonuna kaydetme                                                     | ⏳    | 4   |                                                                                                                             |
 

@@ -47,7 +47,7 @@ export const ACTIVITY_CATEGORY_PREFIXES: Record<ActivityCategory, readonly strin
   members: ['member.', 'company.', 'role.'],
   issues: ['issue.', 'attachment.'],
   markups: ['markup.', 'stamp_template.'],
-  settings: ['project.', 'file_attribute.', 'notification.', 'activity.'],
+  settings: ['project.', 'file_attribute.', 'notification.', 'activity.', 'location.'],
 };
 
 /**
@@ -135,6 +135,10 @@ export const ACTIVITY_ACTION_LABELS: Record<string, string> = {
   'attachment.delete': 'Ek silindi',
   'notification.preference': 'Bildirim tercihi değişti',
   'activity.export': 'İşlem kaydı dışa aktarıldı',
+  'location.create': 'Konum eklendi',
+  'location.update': 'Konum değişti',
+  'location.delete': 'Konum silindi',
+  'location.import': 'Konumlar içe aktarıldı',
 };
 export const activityLabel = (action: string) =>
   ACTIVITY_ACTION_LABELS[action] ?? (action.startsWith('issue.') ? 'Issue ayarı değişti' : action);

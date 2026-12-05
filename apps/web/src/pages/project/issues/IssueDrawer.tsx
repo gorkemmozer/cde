@@ -10,6 +10,7 @@ import {
   type IssueDetail,
   type IssueStatus,
   type UpdateIssueInput,
+  LOCATION_PATH_SEPARATOR,
 } from '@cde/shared';
 import {
   Alert,
@@ -251,6 +252,9 @@ function IssueBody({
         {shown('dueDate') && <Field label="Termin">{issue.dueDate ?? '—'}</Field>}
         {shown('watchers') && (
           <Field label="İzleyiciler">{issue.watchers.map((w) => w.name).join(', ') || '—'}</Field>
+        )}
+        {shown('location') && (
+          <Field label="Konum">{issue.location?.path.join(LOCATION_PATH_SEPARATOR) ?? '—'}</Field>
         )}
         {shown('locationDetail') && (
           <Field label="Konum ayrıntısı">{issue.locationDetail ?? '—'}</Field>

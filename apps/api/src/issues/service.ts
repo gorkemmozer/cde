@@ -10,6 +10,8 @@ import {
   type Placement,
   type PlacementInput,
   isBrowserViewable,
+  type Location,
+  locationPath,
   searchKey,
   type Issue,
   type IssueLevel,
@@ -31,6 +33,7 @@ import { displayName, principalNames } from '../access/principals.js';
 import { forbidden, HttpError, notFound } from '../http/errors.js';
 import { recordState } from '../records/service.js';
 import { customValues } from './config.js';
+import { loadLocations } from '../routes/locations.js';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -137,6 +140,20 @@ export async function loadVisibleIssue(db: Db, actor: Actor, recordId: string) {
   return { row, state, ...access };
 }
 
+/** Konumun yolu ve kökten kimlikleri (süzgeç alt konumları kapsar) */
+export function issueLocation(id: string, items: readonly Location[]) {
+  const byId = new Map(items.map((l) => [l.id, l]));
+  if (!byId.has(id)) return null;
+  const ids: string[] = [];
+  for (
+    let cur = byId.get(id);
+    cur && !ids.includes(cur.id);
+    cur = cur.parentId ? byId.get(cur.parentId) : undefined
+  )
+    ids.unshift(cur.id);
+  return { id, ids, path: locationPath(id, items) };
+}
+
 const dateOut = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
 /** Kayıtları API biçimine çevirir; katılımcı adları tek sorguda çözülür */
@@ -149,6 +166,8 @@ export async function toIssues(db: Db, rows: IssueRow[], access: IssueAccess): P
     rows.flatMap((r) => r.participants),
   );
   // Yerleşim yalnızca dosyayı görebilene gösterilir (klasör yetkisi, ADR 0010)
+  // Konum yolları: projenin konumları bir kez yüklenir
+  const locations = rows.some((r) => r.issue?.locationId) ? await loadLocations(db, projectId) : [];
   const folders = rows.some((r) => r.placement)
     ? await projectFolderLevels(db as PrismaClient, projectId, access.subject)
     : null;
@@ -188,6 +207,7 @@ export async function toIssues(db: Db, rows: IssueRow[], access: IssueAccess): P
       watchers: r.participants.filter((p) => p.kind === 'watcher').map(ref),
       startDate: dateOut(issue.startDate),
       dueDate: dateOut(issue.dueDate),
+      location: issue.locationId ? issueLocation(issue.locationId, locations) : null,
       locationDetail: issue.locationDetail,
       createdBy: { id: r.createdBy.id, name: displayName(r.createdBy) },
       createdAt: r.createdAt.toISOString(),

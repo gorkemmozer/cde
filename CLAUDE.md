@@ -201,6 +201,10 @@ Bir iş kırmızıyken dal `main`'e birleştirilmez.
   alan değişmez), görsel base64 + `sniffImageType`; tarih/gün hesapları projenin `timeZone`'unda
   (`zonedDayStart`). Bildirim oluşturan her yol e-posta alanlarını `emailModes` + `emailFields` ile
   yazar (proje geneli anahtar, konu modu, günlük özet `emailDigest`); yalnız anında olanlar kuyruğa
+- Konumlar 2.11c (ADR 0028): proje ağacı `locations` (`packages/shared/src/locations.ts`), uç
+  noktalar `apps/api/src/routes/locations.ts` (okuma üyelere, değişiklik yöneticiye; Issue'da
+  kullanılan alt ağaç silinmez, 409). Issue `locationId` → API `location { id, path, ids }`
+  (`toIssues`), süzgeç `locationIds` alt konumları kapsar; standart alan `location`
 - Bildirim e-postası worker'da (`email` kuyruğu, `processEmail` idempotent); `SMTP_HOST` boşsa
   kapalı. Geliştirmede Mailpit: SMTP `localhost:1025`, gelen kutusu http://localhost:8025
 - Mantine `Popover` içeriği jsdom'da rol sorgularında gizli sayılır: testte `getByLabelText`/`getByText`

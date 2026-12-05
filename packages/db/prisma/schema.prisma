@@ -142,6 +142,7 @@ model Project {
   notifications   Notification[]
   downloadTickets DownloadTicket[]
   stampTemplates  StampTemplate[]
+  locations       Location[]
 
   @@map("projects")
 }
@@ -599,14 +600,18 @@ model Issue {
   custom         Json      @default("{}")
   /// BCF'den gelen konunun kimliği (2.7); yeniden içe aktarmada aynı Issue güncellenir
   bcfGuid        String?   @map("bcf_guid") @db.Uuid
+  /// Konum (2.11c); kullanılan konum API'de silinemez (409), FK proje silinirken takılmasın diye SetNull
+  locationId     String?   @map("location_id") @db.Uuid
 
   record    Record          @relation(fields: [recordId], references: [id], onDelete: Cascade)
   type      IssueType       @relation(fields: [typeId], references: [id])
   rootCause IssueRootCause? @relation(fields: [rootCauseId], references: [id], onDelete: NoAction)
+  location  Location?       @relation(fields: [locationId], references: [id], onDelete: SetNull)
 
   @@index([typeId])
   @@index([rootCauseId])
   @@index([bcfGuid])
+  @@index([locationId])
   @@index([dueDate])
   @@map("issues")
 }
@@ -878,4 +883,23 @@ model NotificationSettings {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("notification_settings")
+}
+
+/// Konum ağacı (2.11c, ADR 0028): proje başına; kardeşler `position` sırasıyla
+model Location {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  projectId  String   @map("project_id") @db.Uuid
+  parentId   String?  @map("parent_id") @db.Uuid
+  name       String
+  nameSearch String   @map("name_search")
+  position   Int      @default(0)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  project  Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  parent   Location?  @relation("LocationTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children Location[] @relation("LocationTree")
+  issues   Issue[]
+
+  @@index([projectId, parentId])
+  @@map("locations")
 }

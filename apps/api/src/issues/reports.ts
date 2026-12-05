@@ -3,6 +3,7 @@
 import {
   ISSUE_PRIORITY_LABELS,
   ISSUE_STATUS_LABELS,
+  LOCATION_PATH_SEPARATOR,
   neutralizeFormula,
   type CustomField,
   type CustomValue,
@@ -94,6 +95,11 @@ export async function issuesXlsx(d: ReportData): Promise<Buffer> {
     { header: 'Oluşturma', width: 17, value: (i) => new Date(i.createdAt) },
     { header: 'Başlangıç', width: 12, value: (i) => (i.startDate ? new Date(i.startDate) : null) },
     { header: 'Termin', width: 12, value: (i) => (i.dueDate ? new Date(i.dueDate) : null) },
+    {
+      header: 'Konum',
+      width: 28,
+      value: (i) => i.location?.path.join(LOCATION_PATH_SEPARATOR) ?? '',
+    },
     { header: 'Konum ayrıntısı', width: 24, value: (i) => i.locationDetail ?? '' },
     {
       header: 'Kök neden',
@@ -302,6 +308,7 @@ export function issuesDetailPdf(d: ReportData): Promise<Buffer> {
       ['Termin', day(i.dueDate)],
       ['Oluşturan', `${i.createdBy.name} · ${dateTime(i.createdAt)}`],
       ['İzleyiciler', i.watchers.map((w) => w.name).join(', ')],
+      ['Konum', i.location?.path.join(LOCATION_PATH_SEPARATOR) ?? ''],
       ['Konum ayrıntısı', i.locationDetail ?? ''],
       ['Kök neden', i.rootCause ? `${i.rootCause.category} › ${i.rootCause.name}` : ''],
       ['Yerleşim', placementText(i)],

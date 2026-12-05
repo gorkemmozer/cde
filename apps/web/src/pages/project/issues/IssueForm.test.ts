@@ -12,6 +12,7 @@ const issue = {
   watchers: [{ principalType: 'member', principalId: U, name: 'Ali' }],
   startDate: null,
   dueDate: '2026-12-10',
+  location: { id: U, path: ['A Blok'], ids: [U] },
   locationDetail: null,
   rootCause: null,
   custom: { [U]: 'A', b: ['X'] },
@@ -26,6 +27,7 @@ const values = (over: Partial<IssueFormValues> = {}): IssueFormValues => ({
   watchers: [{ principalType: 'member', principalId: U }],
   startDate: null,
   dueDate: '2026-12-10',
+  locationId: U,
   locationDetail: '',
   rootCauseId: null,
   custom: { [U]: 'A', b: ['X'] },
@@ -33,6 +35,11 @@ const values = (over: Partial<IssueFormValues> = {}): IssueFormValues => ({
 });
 
 describe('changedFields', () => {
+  it('konum değişince ya da kaldırılınca locationId', () => {
+    expect(changedFields(issue, values({ locationId: null }))).toEqual({ locationId: null });
+    const L = '0193a5b0-0000-7000-8000-0000000000b2';
+    expect(changedFields(issue, values({ locationId: L }))).toEqual({ locationId: L });
+  });
   it('değişiklik yoksa boş; boş metin null ile aynı sayılır', () => {
     expect(changedFields(issue, values())).toEqual({});
   });

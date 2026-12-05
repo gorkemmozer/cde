@@ -13,6 +13,7 @@ const FIELD_LABELS: Record<string, string> = {
   priority: 'önceliği',
   startDate: 'başlangıç tarihini',
   dueDate: 'termini',
+  location: 'konumu',
   locationDetail: 'konum ayrıntısını',
   assignee: 'atananı',
   watchers: 'izleyicileri',

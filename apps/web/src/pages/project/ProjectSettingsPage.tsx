@@ -36,6 +36,7 @@ import {
 } from '../../api/hooks.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
 import { FileAttributeSettings } from './FileAttributes.js';
+import { LocationSettings } from './Locations.js';
 import { ProjectInfoSettings } from './ProjectInfo.js';
 import {
   CustomFieldSettings,
@@ -61,6 +62,14 @@ export function ProjectSettingsPage() {
     <Stack>
       <Title order={4}>Proje bilgileri</Title>
       <ProjectInfoSettings key={project.id} project={project} />
+      <Title order={4} mt="lg">
+        Konumlar
+      </Title>
+      <Text size="sm" c="dimmed">
+        Issue'lar bir konuma bağlanır (ör. A Blok › 1. Kat › Daire 3); süzgeç alt konumları da
+        kapsar. Issue'da kullanılan konum silinemez.
+      </Text>
+      <LocationSettings projectId={project.id} />
       <Title order={4} mt="lg">
         Araç yetkileri
       </Title>

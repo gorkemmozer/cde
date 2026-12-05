@@ -47,6 +47,10 @@ import {
   type UpdateCustomFieldInput,
   issueDetailSchema,
   issueListSchema,
+  locationImportResultSchema,
+  locationListSchema,
+  locationSchema,
+  type UpdateLocationInput,
   issueSchema,
   type CreateIssueInput,
   type IssueListQuery,
@@ -1593,4 +1597,52 @@ export function useProjectImage(projectId: string, updatedAt: string | null) {
     enabled: enabled && !!updatedAt,
     staleTime: 2 * 60_000,
   });
+}
+
+/** Proje konumları (2.11c): okuma tüm üyelere, değişiklik yöneticiye */
+export function useLocations(projectId: string) {
+  const { getToken, enabled } = useToken();
+  const qc = useQueryClient();
+  const key = ['projects', projectId, 'locations'];
+  // Konum adı/yeri Issue'larda yol olarak görünür
+  const refresh = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: key }),
+      qc.invalidateQueries({ queryKey: issueKeys.list(projectId) }),
+      qc.invalidateQueries({ queryKey: ['issues'] }),
+    ]);
+  const parse = (d: unknown) => locationSchema.parse(d);
+  return {
+    query: useQuery({
+      queryKey: key,
+      queryFn: () =>
+        apiFetch(`/projects/${projectId}/locations`, getToken, (d) => locationListSchema.parse(d)),
+      enabled,
+    }),
+    create: useMutation({
+      mutationFn: (body: { parentId: string | null; name: string }) =>
+        apiFetch(`/projects/${projectId}/locations`, getToken, parse, { method: 'POST', body }),
+      onSuccess: refresh,
+    }),
+    update: useMutation({
+      mutationFn: ({ id, ...body }: UpdateLocationInput & { id: string }) =>
+        apiFetch(`/locations/${id}`, getToken, parse, { method: 'PATCH', body }),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({
+      mutationFn: (id: string) =>
+        apiFetch(`/locations/${id}`, getToken, none, { method: 'DELETE' }),
+      onSuccess: refresh,
+    }),
+    importText: useMutation({
+      mutationFn: (text: string) =>
+        apiFetch(
+          `/projects/${projectId}/locations/import`,
+          getToken,
+          (d) => locationImportResultSchema.parse(d),
+          { method: 'POST', body: { text } },
+        ),
+      onSuccess: refresh,
+    }),
+  };
 }

@@ -67,6 +67,7 @@ describe('tip alan ayarı', () => {
       priority: null,
       startDate: null,
       dueDate: '2026-12-31',
+      location: null,
       locationDetail: null,
       rootCause: null,
       custom: { [ID]: [] },

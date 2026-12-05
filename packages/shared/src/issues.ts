@@ -169,6 +169,8 @@ export const createIssueSchema = z.object({
   watchers: z.array(principalRef).max(100).default([]),
   startDate: dateOnly.nullable().default(null),
   dueDate: dateOnly.nullable().default(null),
+  /** Konum (2.11c): projenin konum ağacından */
+  locationId: z.uuid().nullable().default(null),
   locationDetail: text(500).nullable().default(null),
   placement: placementInputSchema.nullable().default(null),
   /** İşaretlemeden Issue (dilim 2.5b): aynı PDF sürümü ve sayfadaki işaretlemeler bağlanır */
@@ -190,6 +192,7 @@ export const updateIssueSchema = z
     watchers: z.array(principalRef).max(100),
     startDate: dateOnly.nullable(),
     dueDate: dateOnly.nullable(),
+    locationId: z.uuid().nullable(),
     locationDetail: text(500).nullable(),
     placement: placementInputSchema.nullable(),
     rootCauseId: z.uuid().nullable(),
@@ -219,6 +222,10 @@ export const issueSchema = z.object({
   watchers: z.array(principalOut),
   startDate: dateOnly.nullable(),
   dueDate: dateOnly.nullable(),
+  /** Konum ve kökten yolu (`ids` süzgeçte alt konumları kapsamak için) */
+  location: z
+    .object({ id: z.uuid(), path: z.array(z.string()), ids: z.array(z.uuid()) })
+    .nullable(),
   locationDetail: z.string().nullable(),
   createdBy: userRef,
   createdAt: z.iso.datetime(),

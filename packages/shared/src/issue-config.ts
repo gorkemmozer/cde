@@ -138,6 +138,7 @@ export const ISSUE_STANDARD_FIELDS = [
   'priority',
   'startDate',
   'dueDate',
+  'location',
   'locationDetail',
   'rootCause',
 ] as const;
@@ -150,6 +151,7 @@ export const ISSUE_FIELD_LABELS: Record<IssueStandardField, string> = {
   priority: 'Öncelik',
   startDate: 'Başlangıç',
   dueDate: 'Termin',
+  location: 'Konum',
   locationDetail: 'Konum ayrıntısı',
   rootCause: 'Kök neden',
 };
@@ -185,6 +187,8 @@ export interface IssueFieldValues {
   priority: string | null;
   startDate: string | null;
   dueDate: string | null;
+  /** Konum kimliği (2.11c) */
+  location: string | null;
   locationDetail: string | null;
   rootCause: string | null;
   custom: Record<string, unknown>;

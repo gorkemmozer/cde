@@ -33,6 +33,8 @@ import {
   type IssueFieldValues,
   type IssueStatus,
   type PrincipalRef,
+  LOCATION_PATH_SEPARATOR,
+  locationPath,
 } from '@cde/shared';
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
@@ -70,6 +72,7 @@ import { createRecord, notifyRecord, queueEmails, withRecordRetry } from '../rec
 import { assertLinkableMarkups, linkMarkups } from '../markups/service.js';
 import { listIssues } from '../issues/list.js';
 import type { UserStore } from './me.js';
+import { loadLocations } from './locations.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -413,6 +416,7 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
         if (!b.draft && !active.includes(b.status))
           throw badRequest('inactive_status', 'Bu durum projede kullanılmıyor');
         if (b.rootCauseId) await assertRootCause(db, projectId, b.rootCauseId);
+        if (b.locationId) await assertLocation(db, projectId, b.locationId);
         const fields = typeFields(type.fields);
         const custom = mergeCustomValues({}, b.custom, fields, customFields).values;
         if (!b.draft) {
@@ -425,6 +429,7 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
               priority: b.priority,
               startDate: b.startDate,
               dueDate: b.dueDate,
+              location: b.locationId,
               locationDetail: b.locationDetail,
               rootCause: b.rootCauseId,
               custom,
@@ -467,6 +472,7 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
                 startDate: dateIn(b.startDate),
                 dueDate: dateIn(b.dueDate),
                 locationDetail: b.locationDetail || null,
+                locationId: b.locationId,
                 rootCauseId: b.rootCauseId,
                 custom,
               },
@@ -615,6 +621,11 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
           rootCauseChanged && b.rootCauseId
             ? await assertRootCause(db, projectId, b.rootCauseId)
             : null;
+        const locationChanged = b.locationId !== undefined && b.locationId !== issue.locationId;
+        const newLocation =
+          locationChanged && b.locationId
+            ? await assertLocation(db, projectId, b.locationId)
+            : null;
 
         // Özel alanlar ve zorunluluk: değişiklik yeni bir zorunlu alanı boşaltamaz; yayımlanırken
         // (taslaktan çıkarken) hepsi dolu olmalı. Yalnızca durum değiştiren atanan engellenmez.
@@ -634,6 +645,7 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
           priority: b.priority === undefined ? before.priority : b.priority,
           startDate: b.startDate === undefined ? before.startDate : b.startDate,
           dueDate: b.dueDate === undefined ? before.dueDate : b.dueDate,
+          location: b.locationId === undefined ? before.location : b.locationId,
           locationDetail: b.locationDetail === undefined ? before.locationDetail : b.locationDetail,
           rootCause: b.rootCauseId === undefined ? before.rootCause : b.rootCauseId,
           custom: merged.values,
@@ -672,6 +684,12 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
           };
           if (newType) note('type', issue.type.name, newType.name);
           if (rootCauseChanged) note('rootCause', issue.rootCause?.name, newRootCause);
+          if (locationChanged)
+            note(
+              'location',
+              issue.locationId ? await locationLabel(tx, projectId, issue.locationId) : null,
+              newLocation,
+            );
           for (const c of merged.changes)
             changes.push({ field: 'custom', label: c.name, from: c.from, to: c.to });
           if (b.assignee) await assertAssignable(tx, v.row.projectId, v, b.assignee);
@@ -729,6 +747,7 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
               ...(b.dueDate !== undefined && { dueDate: dateIn(b.dueDate) }),
               ...(b.locationDetail !== undefined && { locationDetail: b.locationDetail || null }),
               ...(b.rootCauseId !== undefined && { rootCauseId: b.rootCauseId }),
+              ...(b.locationId !== undefined && { locationId: b.locationId }),
               ...(merged.changes.length && { custom: merged.values }),
             },
           });
@@ -1141,6 +1160,28 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
   };
 }
 
+/** Konum yolu metni ("Bina > Kat"); bulunamazsa null */
+async function locationLabel(
+  db: PrismaClient | Prisma.TransactionClient,
+  projectId: string,
+  id: string,
+) {
+  const items = await loadLocations(db, projectId);
+  const path = locationPath(id, items);
+  return path.length ? path.join(LOCATION_PATH_SEPARATOR) : null;
+}
+
+/** Konum aynı projede olmalı; yol metnini döner */
+async function assertLocation(
+  db: PrismaClient | Prisma.TransactionClient,
+  projectId: string,
+  id: string,
+) {
+  const label = await locationLabel(db, projectId, id);
+  if (!label) throw badRequest('invalid_location', 'Konum bulunamadı');
+  return label;
+}
+
 /** Zorunluluk denetimi için kaydın mevcut alan değerleri */
 function fieldValues(row: IssueRow): IssueFieldValues {
   const issue = row.issue;
@@ -1152,6 +1193,7 @@ function fieldValues(row: IssueRow): IssueFieldValues {
     priority: issue?.priority ?? null,
     startDate: d(issue?.startDate),
     dueDate: d(issue?.dueDate),
+    location: issue?.locationId ?? null,
     locationDetail: issue?.locationDetail ?? null,
     rootCause: issue?.rootCauseId ?? null,
     custom: customValues(issue?.custom),

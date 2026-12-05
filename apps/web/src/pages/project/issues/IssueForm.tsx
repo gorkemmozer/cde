@@ -26,7 +26,8 @@ import {
   TextInput,
 } from '@mantine/core';
 import { useState, type FormEvent } from 'react';
-import { useIssueConfig } from '../../../api/hooks.js';
+import { useIssueConfig, useLocations } from '../../../api/hooks.js';
+import { locationOptions } from '../Locations.js';
 import { ErrorAlert } from '../../../components/ErrorAlert.js';
 import { CustomFieldInput } from './fields.js';
 import { fromRef, toRef, usePrincipalOptions } from './principals.js';
@@ -41,6 +42,7 @@ export interface IssueFormValues {
   watchers: PrincipalRef[];
   startDate: string | null;
   dueDate: string | null;
+  locationId: string | null;
   locationDetail: string;
   rootCauseId: string | null;
   /** Özel alan değerleri; boşaltılan null */
@@ -77,6 +79,7 @@ function emptyValues(issue: Issue | undefined): IssueFormValues {
     watchers: issue?.watchers ?? [],
     startDate: issue?.startDate ?? null,
     dueDate: issue?.dueDate ?? null,
+    locationId: issue?.location?.id ?? null,
     locationDetail: issue?.locationDetail ?? '',
     rootCauseId: issue?.rootCause?.id ?? null,
     custom: issue?.custom ?? {},
@@ -113,6 +116,7 @@ export function IssueForm({
 }) {
   const config = useIssueConfig(projectId);
   const principals = usePrincipalOptions(projectId);
+  const locations = useLocations(projectId).query;
   const forTemplate = mode === 'template';
   const [name, setName] = useState(initialName);
   const [templateId, setTemplateId] = useState<string | null>(null);
@@ -276,6 +280,19 @@ export function IssueForm({
               placeholder="Yok"
             />
           )}
+          {shown('location') && !forTemplate && (
+            <Select
+              withAsterisk={req('location')}
+              label="Konum"
+              aria-label="Konum"
+              data={locationOptions(locations.data?.items ?? [])}
+              value={v.locationId}
+              onChange={(l) => set('locationId', l)}
+              searchable
+              clearable
+              placeholder={locations.data?.items.length ? 'Yok' : 'Projede konum tanımlı değil'}
+            />
+          )}
           {shown('locationDetail') && (
             <TextInput
               withAsterisk={req('locationDetail')}
@@ -377,6 +394,7 @@ export function changedFields(issue: Issue, v: IssueFormValues) {
   if ('watchers' in out) out.watchers = v.watchers;
   cmp('startDate', issue.startDate, v.startDate);
   cmp('dueDate', issue.dueDate, v.dueDate);
+  cmp('locationId', issue.location?.id ?? null, v.locationId);
   cmp('locationDetail', issue.locationDetail ?? '', v.locationDetail.trim());
   cmp('rootCauseId', issue.rootCause?.id ?? null, v.rootCauseId);
   const custom: Record<string, CustomValue | null> = {};
@@ -407,6 +425,7 @@ export function formFieldValues(v: IssueFormValues): IssueFieldValues {
     priority: v.priority,
     startDate: v.startDate,
     dueDate: v.dueDate,
+    location: v.locationId,
     locationDetail: v.locationDetail.trim() || null,
     rootCause: v.rootCauseId,
     custom: v.custom,

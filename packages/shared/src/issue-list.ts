@@ -66,6 +66,8 @@ export const issueListQuerySchema = z.object({
   assignee: csv(assigneeFilterSchema),
   createdBy: csv(z.uuid()),
   rootCauseIds: csv(z.uuid()),
+  /** Konum (2.11c): seçilen konum ya da alt konumundaki Issue'lar */
+  locationIds: csv(z.uuid()),
   priority: csv(z.union([issuePrioritySchema, z.literal('none')])),
   published: flag,
   dueFrom: day,
@@ -106,6 +108,8 @@ export function matchIssue(
   if (q.createdBy.length && !q.createdBy.includes(issue.createdBy.id)) return false;
   if (q.createdByMe === 'true' && issue.createdBy.id !== ctx.userId) return false;
   if (q.rootCauseIds.length && !q.rootCauseIds.includes(issue.rootCause?.id ?? '')) return false;
+  if (q.locationIds.length && !issue.location?.ids.some((id) => q.locationIds.includes(id)))
+    return false;
   if (q.priority.length && !q.priority.includes(issue.priority ?? 'none')) return false;
   if (q.published && (issue.publishedAt !== null) !== (q.published === 'true')) return false;
   if (!inRange(issue.dueDate, q.dueFrom, q.dueTo)) return false;

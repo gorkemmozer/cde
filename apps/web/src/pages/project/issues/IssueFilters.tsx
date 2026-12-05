@@ -27,11 +27,13 @@ import {
 import { useState } from 'react';
 import {
   useIssueConfig,
+  useLocations,
   useIssueExport,
   useIssueFilterMutations,
   useIssueFilters,
   useMembers,
 } from '../../../api/hooks.js';
+import { locationOptions } from '../Locations.js';
 import { ErrorAlert } from '../../../components/ErrorAlert.js';
 import { usePrincipalOptions } from './principals.js';
 
@@ -110,6 +112,7 @@ export function FilterPanel({
   const config = useIssueConfig(projectId);
   const members = useMembers(projectId);
   const principals = usePrincipalOptions(projectId);
+  const locations = useLocations(projectId).query;
   const visible = config.data?.visibleTypeIds ?? null;
   const multi = (key: string) => ({
     value: csvOf(filters, key),
@@ -169,6 +172,12 @@ export function FilterPanel({
             items: c.causes.map((x) => ({ value: x.id, label: x.name })),
           }))}
           {...multi('rootCauseIds')}
+        />
+        <MultiSelect
+          label="Konum"
+          description="Alt konumlar da dahil"
+          data={locationOptions(locations.data?.items ?? [])}
+          {...multi('locationIds')}
         />
         <Group grow>
           {date('dueFrom', 'Termin (başlangıç)')}
