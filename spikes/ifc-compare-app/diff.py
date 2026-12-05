@@ -71,7 +71,10 @@ def signature(verts: np.ndarray, faces: np.ndarray) -> tuple:
     cross = np.cross(b - a, c - a)
     area = float(np.linalg.norm(cross, axis=1).sum() / 2)
     vol = float(abs((a * np.cross(b, c)).sum()) / 6)
-    return (verts.min(axis=0), verts.max(axis=0), area, vol)
+    # Kutu yalnızca üçgenlerin kullandığı köşelerden: ifcopenshell bazı boolean sonuçlarında
+    # kullanılmayan, değeri okumadan okumaya değişen köşeler bırakıyor
+    used = verts[np.unique(faces)]
+    return (used.min(axis=0), used.max(axis=0), area, vol)
 
 
 def same_geometry(s1: tuple, s2: tuple) -> bool:
