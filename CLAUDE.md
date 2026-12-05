@@ -40,7 +40,9 @@ E2E_IGNORE_HTTPS_ERRORS=1 E2E_PASSWORD=…`; yedek `scripts/backup.sh` / `restor
 `.github/workflows/ci.yml` her push ve PR'da iki iş çalıştırır: `checks` (format, lint, typecheck,
 birim testleri, build) ve `integration` (docker compose, `infra:smoke`, `db:deploy`, `db:check`,
 `test:int`, `e2e`) ve `production` (üretim imajları, prod compose, duman testi, prod'a karşı e2e).
-Bir iş kırmızıyken dal `main`'e birleştirilmez.
+Bir iş kırmızıyken dal `main`'e birleştirilmez. Yalnızca `spikes/` değişen push'ta CI çalışmaz
+(`paths-ignore`); deneme kodu ile ürün/belge değişiklikleri ayrı commit'lerde gönderilir. Ürün
+kodu `spikes/`'ten içe aktarmaz.
 
 ## Kurallar
 

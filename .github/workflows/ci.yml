@@ -1,8 +1,12 @@
 name: CI
 
+# Yalnızca deneme kodu (spikes/) değişen push'larda çalışmaz: ürün ona başvurmaz ve CI onu test
+# etmez. Değişikliklerden biri bile spikes/ dışındaysa tam CI çalışır.
 on:
   push:
+    paths-ignore: ['spikes/**']
   pull_request:
+    paths-ignore: ['spikes/**']
 
 concurrency:
   group: ci-${{ github.ref }}

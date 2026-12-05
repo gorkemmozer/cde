@@ -1181,10 +1181,14 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
 
 ### 5.43 DWG deneme uygulaması (2026-12-05)
 
-230. **Karşılaştırmada F1 2. turdan düşük çıktı** (±1 mm'de 0,84): sığdırılmış çiziminin çerçeve oranı
+232. **Yalnızca deneme uygulaması değişen push'ta tam CI (~25 dk) çalıştı** (iş akışı yol bakmıyordu,
+     deneme kodu zaten test edilmiyor). → `ci.yml` `paths-ignore: ['spikes/**']`; karışık push'ta
+     tam CI çalışır, bu yüzden deneme kodu ayrı commit'te gönderilir.
+
+233. **Karşılaştırmada F1 2. turdan düşük çıktı** (±1 mm'de 0,84): sığdırılmış çiziminin çerçeve oranı
      AutoCAD'inkinden %2,3 farklı, dikey ölçek aramanın sınırına (0,98) dayanmıştı. → arama aralığı
      0,95–1,05 ve ±60 px (`spikes/dwg-app/compare.py`); F1 yeniden 0,89 / 0,91 / 0,93.
-231. **pdf.js işçisi yüklenmedi:** yerel kopyanın varlığı `HEAD` ile sorulmuştu, stdlib sunucu
+234. **pdf.js işçisi yüklenmedi:** yerel kopyanın varlığı `HEAD` ile sorulmuştu, stdlib sunucu
      `HEAD`'i desteklemiyor (501) ve CDN'e düşülüyordu. → işçi adresi, modülün yüklendiği yerden.
 
 ### 5.42 Dilim 2.11c'de eklenenler
