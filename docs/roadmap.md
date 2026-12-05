@@ -1182,6 +1182,9 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      kişi testleri.
 225. **E2E proje kodunda `run` küçük harfti, API büyük harfe çeviriyor** (beklenen değer
      `toUpperCase()` ile).
+226. **Prod e2e'de proje görseli görünmedi** (Avatar baş harfe düştü): görsel dosya sunucusunun
+     presigned adresinden `<img>` ile yükleniyor, Caddy CSP `img-src` yalnızca `'self'` idi (geliştirmede
+     CSP yok). → `infra/prod/Caddyfile` `img-src`'e `https://{$FILES_HOST}`.
 
 ### 5.40 DWG spike 2. tur (2026-12-04)
 

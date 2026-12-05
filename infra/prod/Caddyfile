@@ -27,7 +27,7 @@
 	header {
 		X-Frame-Options DENY
 		# Mantine satır içi stil kullanır; wasm (web-ifc/pdf.js) ve worker'lar kendi origin'den
-		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://{$AUTH_HOST} https://{$FILES_HOST}; frame-src https://{$AUTH_HOST}; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://{$AUTH_HOST}; object-src 'none'"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://{$FILES_HOST}; font-src 'self' data:; connect-src 'self' https://{$AUTH_HOST} https://{$FILES_HOST}; frame-src https://{$AUTH_HOST}; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://{$AUTH_HOST}; object-src 'none'"
 	}
 
 	# Çalışma anı yapılandırması (apps/web/src/config.ts)
