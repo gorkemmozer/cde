@@ -1184,6 +1184,8 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
 228. **Mutasyon: kardeşlerin yeniden numaralanması ve taşımada alt ağaç yüksekliği test
      edilmiyordu** (eşit `position` ad sırasıyla tesadüfen doğru görünüyordu) → kök düzeyde ikinciyi
      başa alma ve 9 düzeyli zincirin altına iki düzeyli alt ağaç taşıma testleri.
+229. **CI'da ayarlar sayfası birim testi `findByTestId` 1 sn'de zaman aşımına uğradı** (sayfaya
+     "Konumlar" bölümü eklendi; yerelde geçiyordu) → konum uç noktası sahtelendi, bekleme 5 sn.
 
 ### 5.41 Dilim 2.11b'de eklenenler
 

@@ -119,11 +119,13 @@ describe('araç yetkileri ekranı', () => {
         },
       ],
       [`GET /api/projects/${P}/members`]: [200, []],
+      [`GET /api/projects/${P}/locations`]: [200, { items: [], canManage: true }],
       'GET /api/companies': [200, []],
       'GET /api/roles': [200, []],
     });
     renderWithProviders(<AppRoutes />, { route: `/projects/${P}/settings` });
-    const row = await screen.findByTestId('tool-permission-Yapı Çelik');
+    // Ayarlar sayfası birçok bölüm çiziyor; yavaş CI çalıştırıcısında 1 sn yetmiyor
+    const row = await screen.findByTestId('tool-permission-Yapı Çelik', {}, { timeout: 5000 });
     expect(row).toHaveTextContent('Tüm görünürlük');
     expect(row).toHaveTextContent('Tüm tipler');
     const select = screen.getByRole('combobox', { name: 'Araç yetkisi seviyesi' });
