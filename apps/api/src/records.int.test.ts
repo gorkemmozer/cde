@@ -206,7 +206,7 @@ describe('bildirimler', () => {
     );
 
   it('alıcılar: oluşturan + atanan (şirket açılır) + izleyici; işlemi yapan ve ilgisiz olanlar hariç', async () => {
-    await call('can', 'PUT', '/me/notification-preferences', { tool: 'issues', email: false });
+    await call('can', 'PUT', '/me/notification-settings', { issues: 'off' });
     const r = await newRecord(true, [
       { kind: 'assignee', principalType: 'company', principalId: companyA },
       { kind: 'watcher', principalType: 'member', principalId: id('can') },
@@ -288,8 +288,10 @@ describe('bildirimler', () => {
   });
 
   it('projeden çıkarılınca o projenin bildirimleri görünmez; e-posta tercihi okunur', async () => {
-    expect((await call('can', 'GET', '/me/notification-preferences')).body).toEqual({
-      issues: { email: false },
+    expect((await call('can', 'GET', '/me/notification-settings')).body).toEqual({
+      issues: 'off',
+      files: 'immediate',
+      digestHour: 8,
     });
     expect((await call('can', 'GET', '/notifications')).body.items.length).toBeGreaterThan(0);
     await call('admin', 'DELETE', `/projects/${project.id}/members/${id('can')}`);

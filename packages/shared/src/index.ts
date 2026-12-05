@@ -22,3 +22,4 @@ export * from './file-download.js';
 export * from './pdf-export.js';
 export * from './stamps.js';
 export * from './activity-log.js';
+export * from './project-settings.js';

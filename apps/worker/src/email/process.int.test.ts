@@ -3,7 +3,13 @@ import { randomUUID } from 'node:crypto';
 import { createPrisma } from '@cde/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadConfig } from '../config.js';
-import { processEmail, sweepPendingEmails, type MailSender } from './process.js';
+import {
+  localHour,
+  processEmail,
+  sendDigests,
+  sweepPendingEmails,
+  type MailSender,
+} from './process.js';
 import { createSmtpSender } from './smtp.js';
 
 const config = loadConfig();
@@ -50,6 +56,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await db.notificationSettings.deleteMany({ where: { userId: { in: [verified, unverified] } } });
   await db.project.deleteMany({ where: { id: projectId } });
   await db.user.deleteMany({ where: { id: { in: [verified, unverified] } } });
   await db.$disconnect();
@@ -91,6 +98,48 @@ describe('processEmail', () => {
     await sweepPendingEmails(db, async (id) => void queued.push(id));
     expect(queued).toContain(old.id);
     expect(queued).not.toContain(fresh.id);
+  });
+
+  it('günlük özettekiler tek tek gönderilmez, taramaya girmez', async () => {
+    const d = await note(verified, {
+      emailDigest: true,
+      createdAt: new Date(Date.now() - 5 * 60_000),
+    });
+    expect(await processEmail(db, fake, 'https://cde.test', d.id)).toBe('skipped');
+    const queued: string[] = [];
+    await sweepPendingEmails(db, async (id) => void queued.push(id));
+    expect(queued).not.toContain(d.id);
+  });
+
+  it('günlük özet: saatinde tek e-posta, ikinci kez göndermez; saati değilse göndermez', async () => {
+    const at = new Date('2026-12-05T05:30:00Z'); // İstanbul 08:30
+    expect(localHour(at)).toBe(8);
+    await db.notification.updateMany({
+      where: { userId: verified, emailPending: true },
+      data: { emailPending: false },
+    });
+    await db.notificationSettings.upsert({
+      where: { userId: verified },
+      create: { userId: verified, issues: 'daily', digestHour: 8 },
+      update: { issues: 'daily', digestHour: 8, lastDigestAt: null },
+    });
+    const a = await note(verified, { emailDigest: true });
+    const b = await note(verified, { emailDigest: true });
+    const before = sent.length;
+    // Saati değil (İstanbul 09:30)
+    expect(await sendDigests(db, fake, 'https://cde.test', new Date('2026-12-05T06:30:00Z'))).toBe(
+      0,
+    );
+    expect(await sendDigests(db, fake, 'https://cde.test', at)).toBe(1);
+    expect(sent.length).toBe(before + 1);
+    expect(sent.at(-1)?.subject).toBe('[CDE] Günlük özet: 2 bildirim');
+    const rows = await db.notification.findMany({ where: { id: { in: [a.id, b.id] } } });
+    expect(rows.every((r) => !r.emailPending && r.emailedAt)).toBe(true);
+    // Aynı saat içinde yeni bildirim gelse de ikinci özet ertesi güne kalır
+    await note(verified, { emailDigest: true });
+    expect(await sendDigests(db, fake, 'https://cde.test', new Date(at.getTime() + 600_000))).toBe(
+      0,
+    );
   });
 
   it('gerçek SMTP (Mailpit) ile gider', async () => {

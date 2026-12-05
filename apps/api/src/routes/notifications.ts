@@ -1,9 +1,8 @@
 import {
   notificationListSchema,
-  notificationPrefsSchema,
-  setNotificationPrefSchema,
+  notificationSettingsSchema,
+  updateNotificationSettingsSchema,
   type NotificationList,
-  type NotificationPrefs,
 } from '@cde/shared';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
@@ -12,6 +11,7 @@ import type { Prisma, PrismaClient } from '@cde/db';
 import { getActor } from '../access/access.js';
 import { audit } from '../access/audit.js';
 import { notFound } from '../http/errors.js';
+import { loadNotificationSettings } from '../notifications/settings.js';
 import type { UserStore } from './me.js';
 
 /** Yalnızca hâlâ üyesi olunan, arşivlenmemiş projelerin bildirimleri görünür */
@@ -21,11 +21,6 @@ const visible = (userId: string): Prisma.NotificationWhereInput => ({
 });
 
 export function notificationRoutes(db: PrismaClient, users: UserStore) {
-  const loadPrefs = async (userId: string): Promise<NotificationPrefs> => {
-    const prefs = await db.notificationPreference.findMany({ where: { userId } });
-    const off = (tool: string) => prefs.some((p) => p.tool === tool && !p.email);
-    return { issues: { email: !off('issues') } };
-  };
   return async (app: FastifyInstance) => {
     const r = app.withTypeProvider<ZodTypeProvider>();
 
@@ -91,26 +86,38 @@ export function notificationRoutes(db: PrismaClient, users: UserStore) {
       return reply.code(204).send();
     });
 
+    // E-posta ayarları (2.11b): konu başına anında / günlük özet / kapalı, özet saati
     r.get(
-      '/me/notification-preferences',
-      { schema: { response: { 200: notificationPrefsSchema } } },
+      '/me/notification-settings',
+      { schema: { response: { 200: notificationSettingsSchema } } },
       async (request) => {
         const actor = await getActor(request, users);
-        return loadPrefs(actor.id);
+        return loadNotificationSettings(db, actor.id);
       },
     );
 
     r.put(
-      '/me/notification-preferences',
-      { schema: { body: setNotificationPrefSchema, response: { 200: notificationPrefsSchema } } },
+      '/me/notification-settings',
+      {
+        schema: {
+          body: updateNotificationSettingsSchema,
+          response: { 200: notificationSettingsSchema },
+        },
+      },
       async (request) => {
         const actor = await getActor(request, users);
-        const { tool, email } = request.body;
+        const cur = await loadNotificationSettings(db, actor.id);
+        const b = request.body;
+        const next = {
+          issues: b.issues ?? cur.issues,
+          files: b.files ?? cur.files,
+          digestHour: b.digestHour ?? cur.digestHour,
+        };
         await db.$transaction(async (tx) => {
-          await tx.notificationPreference.upsert({
-            where: { userId_tool: { userId: actor.id, tool } },
-            create: { userId: actor.id, tool, email },
-            update: { email },
+          await tx.notificationSettings.upsert({
+            where: { userId: actor.id },
+            create: { userId: actor.id, ...next },
+            update: next,
           });
           await audit(tx, {
             projectId: null,
@@ -118,10 +125,10 @@ export function notificationRoutes(db: PrismaClient, users: UserStore) {
             action: 'notification.preference',
             entityType: 'user',
             entityId: actor.id,
-            data: { tool, email },
+            data: request.body,
           });
         });
-        return loadPrefs(actor.id);
+        return loadNotificationSettings(db, actor.id);
       },
     );
   };

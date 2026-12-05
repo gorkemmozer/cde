@@ -1,3 +1,4 @@
+import { projectAddressSchema, projectTypeSchema } from './project-settings.js';
 import { z } from 'zod';
 import { effectiveAttributeSchema } from './file-attributes.js';
 import { documentSchema } from './files.js';
@@ -28,6 +29,15 @@ export const projectSchema = z.object({
   /** Proje yöneticisi mi (ADR 0010) */
   isAdmin: z.boolean(),
   createdAt: z.iso.datetime(),
+  // Proje ayarları (2.11b)
+  type: projectTypeSchema.nullable(),
+  address: projectAddressSchema,
+  timeZone: z.string(),
+  startDate: z.string().nullable(),
+  endDate: z.string().nullable(),
+  /** Görsel varsa son değişiklik zamanı (önbellek anahtarı); yoksa null */
+  imageUpdatedAt: z.iso.datetime().nullable(),
+  emailNotifications: z.boolean(),
 });
 export type Project = z.infer<typeof projectSchema>;
 

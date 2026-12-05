@@ -70,17 +70,20 @@ test('yönetici "Tüm üyeler"e Issues yetkisi verir, değiştirir ve kaldırır
   await page.context().close();
 });
 
-test('bildirim zili açılır, e-posta tercihi kaydedilir', async ({ browser }) => {
+test('bildirim zili açılır, e-posta ayarları kaydedilir', async ({ browser }) => {
   const page = await session(browser, 'editor');
   await page.getByRole('button', { name: /^Bildirimler/ }).click();
-  const toggle = page.getByRole('switch', { name: 'Issues e-posta bildirimleri' });
-  await expect(toggle).toBeChecked();
-  await toggle.click({ force: true });
-  await expect(toggle).not.toBeChecked();
-  await page.reload();
-  expect(await api(page, 'GET', '/me/notification-preferences')).toEqual({
-    issues: { email: false },
-  });
-  await api(page, 'PUT', '/me/notification-preferences', { tool: 'issues', email: true });
+  await page.getByRole('button', { name: 'E-posta ayarları' }).click();
+  const modal = page.getByRole('dialog', { name: 'E-posta ayarları' });
+  await modal.getByRole('combobox', { name: 'Klasör abonelikleri' }).click();
+  await page.getByRole('option', { name: 'Günlük özet', exact: true }).click();
+  await modal.getByRole('combobox', { name: 'Özet saati' }).click();
+  await page.getByRole('option', { name: '18:00', exact: true }).click();
+  await expect(modal.getByRole('combobox', { name: 'Özet saati' })).toHaveValue('18:00');
+  await expect
+    .poll(() => api(page, 'GET', '/me/notification-settings'))
+    .toEqual({ issues: 'immediate', files: 'daily', digestHour: 18 });
+  // Diğer testler için geri al
+  await api(page, 'PUT', '/me/notification-settings', { files: 'immediate', digestHour: 8 });
   await page.context().close();
 });

@@ -1,6 +1,14 @@
+import { randomUUID } from 'node:crypto';
 import {
   createProjectSchema,
+  datesInOrder,
+  PROJECT_IMAGE_MAX_BYTES,
+  PROJECT_IMAGE_TYPES,
   projectSchema,
+  projectTypeSchema,
+  sniffImageType,
+  updateProjectSchema,
+  uploadProjectImageSchema,
   searchKey,
   sortByName,
   SYSTEM_ROLES,
@@ -11,8 +19,9 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { getActor, requireProjectAccess } from '../access/access.js';
 import { audit } from '../access/audit.js';
-import type { PrismaClient } from '@cde/db';
-import { conflict, forbidden, notFound } from '../http/errors.js';
+import { Prisma, type PrismaClient } from '@cde/db';
+import { conflict, forbidden, HttpError, notFound } from '../http/errors.js';
+import { PRESIGN_TTL_SECONDS, type FileStorage } from '../infra/storage.js';
 import type { UserStore } from './me.js';
 
 export const ROOT_FOLDER_NAME = 'Proje Dosyaları';
@@ -23,22 +32,27 @@ const projectSelect = {
   code: true,
   description: true,
   createdAt: true,
+  type: true,
+  addressLine: true,
+  city: true,
+  region: true,
+  postalCode: true,
+  country: true,
+  timeZone: true,
+  startDate: true,
+  endDate: true,
+  imageUpdatedAt: true,
+  emailNotifications: true,
   folders: { where: { parentId: null }, select: { id: true }, take: 1 },
 } as const;
 
-function toProject(
-  p: {
-    id: string;
-    name: string;
-    code: string;
-    description: string | null;
-    createdAt: Date;
-    folders: { id: string }[];
-  },
-  isAdmin: boolean,
-): Project {
+type ProjectRow = Prisma.ProjectGetPayload<{ select: typeof projectSelect }>;
+const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+
+function toProject(p: ProjectRow, isAdmin: boolean): Project {
   const root = p.folders[0];
   if (!root) throw new Error(`Projenin kök klasörü yok: ${p.id}`);
+  const type = projectTypeSchema.safeParse(p.type);
   return {
     id: p.id,
     name: p.name,
@@ -47,10 +61,23 @@ function toProject(
     rootFolderId: root.id,
     isAdmin,
     createdAt: p.createdAt.toISOString(),
+    type: type.success ? type.data : null,
+    address: {
+      line: p.addressLine,
+      city: p.city,
+      region: p.region,
+      postalCode: p.postalCode,
+      country: p.country,
+    },
+    timeZone: p.timeZone,
+    startDate: day(p.startDate),
+    endDate: day(p.endDate),
+    imageUpdatedAt: p.imageUpdatedAt?.toISOString() ?? null,
+    emailNotifications: p.emailNotifications,
   };
 }
 
-export function projectRoutes(db: PrismaClient, users: UserStore) {
+export function projectRoutes(db: PrismaClient, users: UserStore, storage: FileStorage) {
   return async (app: FastifyInstance) => {
     const r = app.withTypeProvider<ZodTypeProvider>();
 
@@ -128,6 +155,168 @@ export function projectRoutes(db: PrismaClient, users: UserStore) {
         });
         if (!p) throw notFound('Proje');
         return toProject(p, isAdmin);
+      },
+    );
+
+    const params = z.object({ projectId: z.uuid() });
+
+    // Proje ayarları (2.11b): yalnızca proje yöneticisi; verilmeyen alan değişmez
+    r.patch(
+      '/projects/:projectId',
+      { schema: { params, body: updateProjectSchema, response: { 200: projectSchema } } },
+      async (request) => {
+        const actor = await getActor(request, users);
+        const { projectId } = request.params;
+        await requireProjectAccess(db, actor, projectId, 'project.manage');
+        const b = request.body;
+        const current = await db.project.findUniqueOrThrow({
+          where: { id: projectId },
+          select: { startDate: true, endDate: true },
+        });
+        const start = b.startDate !== undefined ? b.startDate : day(current.startDate);
+        const end = b.endDate !== undefined ? b.endDate : day(current.endDate);
+        if (!datesInOrder(start, end))
+          throw new HttpError(400, 'invalid_dates', 'Başlangıç tarihi bitişten sonra olamaz');
+        const date = (v: string | null) => (v ? new Date(`${v}T00:00:00Z`) : null);
+        try {
+          const p = await db.$transaction(async (tx) => {
+            const updated = await tx.project.update({
+              where: { id: projectId },
+              data: {
+                ...(b.name !== undefined ? { name: b.name } : {}),
+                ...(b.code !== undefined ? { code: b.code } : {}),
+                ...(b.description !== undefined ? { description: b.description || null } : {}),
+                ...(b.type !== undefined ? { type: b.type } : {}),
+                ...(b.address !== undefined
+                  ? {
+                      addressLine: b.address.line || null,
+                      city: b.address.city || null,
+                      region: b.address.region || null,
+                      postalCode: b.address.postalCode || null,
+                      country: b.address.country || null,
+                    }
+                  : {}),
+                ...(b.timeZone !== undefined ? { timeZone: b.timeZone } : {}),
+                ...(b.startDate !== undefined ? { startDate: date(b.startDate) } : {}),
+                ...(b.endDate !== undefined ? { endDate: date(b.endDate) } : {}),
+                ...(b.emailNotifications !== undefined
+                  ? { emailNotifications: b.emailNotifications }
+                  : {}),
+              },
+              select: projectSelect,
+            });
+            await audit(tx, {
+              projectId,
+              actorId: actor.id,
+              action: 'project.update',
+              entityType: 'project',
+              entityId: projectId,
+              data: { fields: Object.keys(b) },
+            });
+            return updated;
+          });
+          return toProject(p, true);
+        } catch (err) {
+          if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')
+            throw conflict(`"${b.code ?? ''}" kodlu bir proje zaten var`);
+          throw err;
+        }
+      },
+    );
+
+    // Proje görseli: küçük dosya, base64 JSON (tür baytlardan anlaşılır; istemciye güvenilmez)
+    r.put(
+      '/projects/:projectId/image',
+      {
+        bodyLimit: Math.ceil(PROJECT_IMAGE_MAX_BYTES * 1.4) + 1024,
+        schema: { params, body: uploadProjectImageSchema, response: { 200: projectSchema } },
+      },
+      async (request) => {
+        const actor = await getActor(request, users);
+        const { projectId } = request.params;
+        await requireProjectAccess(db, actor, projectId, 'project.manage');
+        const bytes = new Uint8Array(Buffer.from(request.body.data, 'base64'));
+        if (bytes.length === 0 || bytes.length > PROJECT_IMAGE_MAX_BYTES)
+          throw new HttpError(400, 'invalid_image', 'Görsel en çok 2 MB olabilir');
+        const type = sniffImageType(bytes);
+        if (!type) throw new HttpError(400, 'invalid_image', 'Görsel PNG, JPEG ya da WebP olmalı');
+        const key = `projects/${projectId}/image-${randomUUID()}.${PROJECT_IMAGE_TYPES[type]}`;
+        await storage.put(key, bytes, type);
+        const prev = await db.project.findUniqueOrThrow({
+          where: { id: projectId },
+          select: { imageKey: true },
+        });
+        const p = await db.$transaction(async (tx) => {
+          const updated = await tx.project.update({
+            where: { id: projectId },
+            data: { imageKey: key, imageUpdatedAt: new Date() },
+            select: projectSelect,
+          });
+          await audit(tx, {
+            projectId,
+            actorId: actor.id,
+            action: 'project.update',
+            entityType: 'project',
+            entityId: projectId,
+            data: { fields: ['image'], bytes: bytes.length },
+          });
+          return updated;
+        });
+        if (prev.imageKey) await storage.delete(prev.imageKey).catch(() => undefined);
+        return toProject(p, true);
+      },
+    );
+
+    r.delete('/projects/:projectId/image', { schema: { params } }, async (request, reply) => {
+      const actor = await getActor(request, users);
+      const { projectId } = request.params;
+      await requireProjectAccess(db, actor, projectId, 'project.manage');
+      const prev = await db.project.findUniqueOrThrow({
+        where: { id: projectId },
+        select: { imageKey: true },
+      });
+      if (!prev.imageKey) throw notFound('Proje görseli');
+      await db.$transaction(async (tx) => {
+        await tx.project.update({
+          where: { id: projectId },
+          data: { imageKey: null, imageUpdatedAt: null },
+        });
+        await audit(tx, {
+          projectId,
+          actorId: actor.id,
+          action: 'project.update',
+          entityType: 'project',
+          entityId: projectId,
+          data: { fields: ['image'], removed: true },
+        });
+      });
+      await storage.delete(prev.imageKey).catch(() => undefined);
+      return reply.code(204).send();
+    });
+
+    r.get(
+      '/projects/:projectId/image-url',
+      {
+        schema: {
+          params,
+          response: { 200: z.object({ url: z.string(), expiresInSeconds: z.number() }) },
+        },
+      },
+      async (request) => {
+        const actor = await getActor(request, users);
+        const { projectId } = request.params;
+        await requireProjectAccess(db, actor, projectId, 'project.read');
+        const p = await db.project.findUniqueOrThrow({
+          where: { id: projectId },
+          select: { imageKey: true },
+        });
+        if (!p.imageKey) throw notFound('Proje görseli');
+        // Anahtarın uzantısı içerik türünü belirler (presign yanıt türünü sabitler)
+        const ext = p.imageKey.slice(p.imageKey.lastIndexOf('.') + 1);
+        return {
+          url: await storage.presignView(p.imageKey, `proje.${ext}`),
+          expiresInSeconds: PRESIGN_TTL_SECONDS,
+        };
       },
     );
 

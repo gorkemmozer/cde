@@ -15,7 +15,7 @@ import { loadConfig } from './config.js';
 import { fragmentsMeta, ifcToFragments } from './convert/ifc.js';
 import { backfillDerivativeMeta, processConvert, type ProcessDeps } from './convert/process.js';
 import { sweepPending } from './convert/sweep.js';
-import { processEmail, sweepPendingEmails } from './email/process.js';
+import { processEmail, sendDigests, sweepPendingEmails } from './email/process.js';
 import { createSmtpSender } from './email/smtp.js';
 import { createRedis } from './queues.js';
 import { createObjectStore, createS3 } from './storage.js';
@@ -100,12 +100,23 @@ function startEmail() {
     })
       .then((n) => n > 0 && console.log(`[email] ${n} bekleyen e-posta yeniden kuyruklandı`))
       .catch((err: unknown) => console.error('[email]', err));
+  // Günlük özet (2.11b): 10 dakikada bir bakılır; kişinin özet saatinde bir kez gönderilir
+  const digests = () =>
+    sendDigests(db, sender, config.APP_URL)
+      .then((n) => n > 0 && console.log(`[email] ${n} günlük özet gönderildi`))
+      .catch((err: unknown) => console.error('[email] özet', err));
   void sweepEmails();
-  const timer = setInterval(sweepEmails, 60_000);
+  void digests();
+  const timer = setInterval(() => {
+    void sweepEmails();
+  }, 60_000);
+  const digestTimer = setInterval(() => {
+    void digests();
+  }, 10 * 60_000);
   console.log(
     `[email] "${QUEUES.email}" kuyruğu dinleniyor (${config.SMTP_HOST}:${config.SMTP_PORT})`,
   );
-  return { worker: w, queue: q, timer };
+  return { worker: w, queue: q, timer, digestTimer };
 }
 if (!email) console.log('[email] SMTP_HOST yok: e-posta bildirimi kapalı');
 
@@ -113,6 +124,7 @@ const shutdown = async () => {
   clearInterval(sweepTimer);
   if (email) {
     clearInterval(email.timer);
+    clearInterval(email.digestTimer);
     await email.worker.close();
     await email.queue.close();
   }

@@ -82,7 +82,7 @@ export function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
   registerAuth(app, deps.auth);
   app.register(healthRoutes(deps.healthChecks, API_VERSION));
   app.register(meRoutes(deps.users));
-  app.register(projectRoutes(deps.db, deps.users));
+  app.register(projectRoutes(deps.db, deps.users, deps.storage));
   app.register(memberRoutes(deps.db, deps.users));
   app.register(directoryRoutes(deps.db, deps.users));
   app.register(folderRoutes(deps.db, deps.users));

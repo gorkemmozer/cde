@@ -82,3 +82,61 @@ export function composeNotificationMail(n: NotificationMail, appUrl: string) {
     `<p style="color:#888">${FOOTER}</p>`;
   return { subject, text, html };
 }
+
+/** Bildirimin tek satırlık metni ve bağlantısı (günlük özet, 2.11b) */
+export function notificationLine(n: NotificationMail, appUrl: string) {
+  const root = appUrl.replace(/\/$/, '');
+  if (n.kind === FILE_NOTIFICATION_KIND) {
+    const d = fileNotificationDataSchema.safeParse(n.data);
+    return {
+      text: oneLine(fileNotificationText(n.data)),
+      link:
+        n.projectId && d.success
+          ? `${root}/projects/${n.projectId}/folders/${d.data.folderId}`
+          : n.projectId
+            ? `${root}/projects/${n.projectId}`
+            : root,
+      project: oneLine(str(n.data.projectName)),
+    };
+  }
+  const d = n.data;
+  const ref = `${TOOL_PREFIX[str(d.tool)] ?? 'Kayıt'} #${str(d.number)}`;
+  const what = NOTIFICATION_TEXT[n.kind] ?? 'güncellendi';
+  return {
+    text: oneLine(`${str(d.actorName)} – ${ref} "${str(d.title)}" ${what}`),
+    link:
+      n.projectId && n.recordId && str(d.tool) === 'issues'
+        ? `${root}/projects/${n.projectId}/issues/${n.recordId}`
+        : n.projectId
+          ? `${root}/projects/${n.projectId}`
+          : root,
+    project: oneLine(str(d.projectName)),
+  };
+}
+
+/** Günlük özet: projeye göre gruplanmış satırlar (en çok `max`, fazlası sayıyla) */
+export function composeDigestMail(items: NotificationMail[], appUrl: string, max = 100) {
+  const lines = items.slice(0, max).map((n) => notificationLine(n, appUrl));
+  const more = items.length - lines.length;
+  const groups = new Map<string, typeof lines>();
+  for (const l of lines) groups.set(l.project, [...(groups.get(l.project) ?? []), l]);
+  const subject = oneLine(`[CDE] Günlük özet: ${items.length} bildirim`);
+  const text =
+    [...groups]
+      .map(([p, ls]) => `${p}\n${ls.map((l) => `- ${l.text}\n  ${l.link}`).join('\n')}`)
+      .join('\n\n') +
+    (more > 0 ? `\n\n… ve ${more} bildirim daha` : '') +
+    `\n\nÖzet saatini ve e-posta tercihlerinizi bildirim ayarlarından değiştirebilirsiniz.`;
+  const html =
+    [...groups]
+      .map(
+        ([p, ls]) =>
+          `<h3>${escapeHtml(p)}</h3><ul>${ls
+            .map((l) => `<li><a href="${escapeHtml(l.link)}">${escapeHtml(l.text)}</a></li>`)
+            .join('')}</ul>`,
+      )
+      .join('') +
+    (more > 0 ? `<p>… ve ${more} bildirim daha</p>` : '') +
+    `<p style="color:#888">Özet saatini ve e-posta tercihlerinizi bildirim ayarlarından değiştirebilirsiniz.</p>`;
+  return { subject, text, html };
+}

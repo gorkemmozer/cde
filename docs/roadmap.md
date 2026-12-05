@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                                                                                                                                                                     |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Son güncelleme     | 2026-12-04                                                                                                                                                                                                          |
-| Faz                | **Faz 2** (Issues, işaretleme, DWG)                                                                                                                                                                                 |
-| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a (2.1 bekliyor)                                                                                                              |
-| **Sıradaki dilim** | **DWG kararı:** ADR 0026 (ücretsiz yol: ODA File Converter + ezdxf → vektör PDF türevi) kullanıcı onayı bekliyor; onaylanırsa **2.8** DWG görüntüleme. Diğer açıklar: 2.11b–c, Revit BCF denemesi, 3B karşılaştırma |
-| `main`             | CI yeşil; birim 236, entegrasyon 233, e2e 86 (+ prod yığınına karşı)                                                                                                                                                |
+|                    |                                                                                                                                                                              |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Son güncelleme     | 2026-12-05                                                                                                                                                                   |
+| Faz                | **Faz 2** (Issues, işaretleme, DWG)                                                                                                                                          |
+| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–b (2.1 bekliyor)                                                                     |
+| **Sıradaki dilim** | **2.11c** konumlar. Açıklar (kullanıcı kararıyla sonra): DWG kararı (ADR 0026 önerildi; lisans teyidi ve ek örnekler bekleniyor) → 2.8, Revit BCF denemesi, 3B karşılaştırma |
+| `main`             | CI yeşil; birim 236, entegrasyon 233, e2e 86 (+ prod yığınına karşı)                                                                                                         |
 
 ### Şu an çalışan özellikler
 
@@ -339,8 +339,8 @@ Agreement – kurum içi dönüştürme serbest görünüyor, ticari ürüne gö
 | 2.10d     | ✅                           | İşaretlemeli PDF dışa aktarma: işaretlemeler ve Issue pinleri (yayımlanmış/taslak seçenekleri), döndürülmüş sayfalar, tek dosya PDF / birden çoğu ZIP                                                                                                    |
 | 2.10e     | ✅                           | Damgalar: proje şablonları (öğeler, stil, önizleme), yerleştirme (içerik sunucuda çözülür, yayımlanmış, değişmez, yalnızca taşınır, yeni sürüme geçmez), PDF dışa aktarmada                                                                              |
 | 2.11a     | ✅                           | İşlem kaydı ekranı (proje yöneticisi; kişi/kategori/tarih süzgeci, sayfalama, CSV), çıkarılan üyenin kilitleri açılır                                                                                                                                    |
-| **2.11b** | ⏳ **sıradaki**              | Proje ayarları (numara, tür, adres, saat dilimi, tarihler, görsel), bildirim tercihleri                                                                                                                                                                  |
-| 2.11c     | ⏳                           | Konumlar: ağaç, içe/dışa aktarım, Issue'ya bağlama                                                                                                                                                                                                       |
+| 2.11b     | ✅                           | Proje ayarları (kod, tür, adres, saat dilimi, tarihler, görsel, proje geneli e-posta), kişi e-posta ayarları (konu başına anında/günlük özet/kapalı, özet saati), günlük özet                                                                            |
+| **2.11c** | ⏳ **sıradaki**              | Konumlar: ağaç, içe/dışa aktarım, Issue'ya bağlama                                                                                                                                                                                                       |
 | 2.12      | ⏳                           | Faz sonu güvenlik/yetki denetimi (ayrı oturum)                                                                                                                                                                                                           |
 | SKP       | ⏸️ ertelendi                 | SketchUp C SDK erişilebilir olunca Windows worker ile                                                                                                                                                                                                    |
 
@@ -536,6 +536,18 @@ ve önekler, `activityCategoryFilter`, Türkçe eylem adları, `activityDetails`
 API `routes/activity-log.ts`: `GET /projects/:id/activity` (yönetici; süzgeç, imleç, hedef adları
 toplu), `POST …/activity/export` (CSV). Üye çıkarılınca kilitleri açılır (`members.ts`). Web
 "İşlem kaydı" sekmesi (`ActivityLogPage.tsx`, `useInfiniteQuery`, "Daha fazla göster").
+
+**2.11b ✅ Proje ayarları ve bildirim tercihleri – yapılanlar (ADR 0027):**
+`packages/shared/src/project-settings.ts` (türler, adres, `timeZoneSchema`, `zonedDayStart`,
+`sniffImageType`, `updateProjectSchema`), `notifications.ts` (e-posta modları ve konuları,
+`notificationSettingsSchema`). DB: `projects` yeni sütunlar (tür, adres, `time_zone`, tarihler,
+`image_key`, `email_notifications`), `notification_settings`, `notifications.email_digest`. API:
+`PATCH /projects/:id`, `PUT/DELETE /projects/:id/image`, `GET …/image-url`,
+`GET/PUT /me/notification-settings`; `notifications/settings.ts` (`emailModes`, `emailFields`)
+`notifyRecord` ve `notifyFolderSubscribers`'ta. Worker `sendDigests` (10 dk, özet saatinde) ve
+`notificationLine`/`composeDigestMail`. İşlem kaydı gün sınırı ve damga saati projenin saat
+diliminde. Web: Ayarlar'da "Proje bilgileri" (`ProjectInfo.tsx`), başlıkta proje görseli, zilde
+"E-posta ayarları" penceresi.
 
 **Bekleyen kritik işler (kullanıcı kararı 2026-12-01: sonra yapılacak, unutulmamalı):**
 
@@ -1154,6 +1166,22 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      tıklama sırasında düğme değişip tık kaybolabilirdi. → `useMemo` ile yalnızca veri değişince.
 141. **Mutasyon "başka projenin sürümü" denetimini yakalamadı:** test rastgele kimlik kullandığı
      için istek o satıra hiç ulaşmıyordu. → kişinin gerçekten görebildiği başka projedeki PDF ile test.
+
+### 5.41 Dilim 2.11b'de eklenenler
+
+221. **Docker yeniden: bayat `docker.pid` ve eski soket** (yeni gün, konteyner yeniden başlamış):
+     süreç yok ama dosyalar duruyor → PID dosyası kaldırılır, `containerd` başlatılır (soketi yeniler),
+     sonra `dockerd --containerd /var/run/docker/containerd/containerd.sock` (madde 209 ile aynı sıra).
+222. **Mantine `Textarea autosize` jsdom'da çöktü** (`document.fonts` yok → `addEventListener`
+     tanımsız) ve ayarlar sayfasının geri kalanı çizilmedi; birim testinde başka bölümün öğesi
+     "bulunamadı". → ayar formunda sabit `rows`.
+223. **Kısmi gövdeyi Prisma'ya yaymak `exactOptionalPropertyTypes`'a takıldı** (`undefined` alanlar)
+     → kayıtlı ayarla alan alan birleştirilir.
+224. **Mutasyon: tarih sırasının kayıtlı değerle denetimi ve eski (2.2) Issues tercihinin alıcı
+     modunda okunması test edilmiyordu** → yalnız bitiş gönderen istek ve yalnız eski tercihi olan
+     kişi testleri.
+225. **E2E proje kodunda `run` küçük harfti, API büyük harfe çeviriyor** (beklenen değer
+     `toUpperCase()` ile).
 
 ### 5.40 DWG spike 2. tur (2026-12-04)
 

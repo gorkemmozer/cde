@@ -22,6 +22,13 @@ const project = (isAdmin: boolean) => ({
   rootFolderId: ROOT,
   isAdmin,
   createdAt: '2026-11-30T10:00:00.000Z',
+  type: null,
+  address: { line: null, city: null, region: null, postalCode: null, country: null },
+  timeZone: 'Europe/Istanbul',
+  startDate: null,
+  endDate: null,
+  imageUpdatedAt: null,
+  emailNotifications: true,
 });
 const folder = (id: string, name: string, myLevel: string) => ({
   id,

@@ -12,6 +12,7 @@ import {
 import type { Prisma } from '@cde/db';
 import { projectFolderLevels } from '../access/access.js';
 import { displayName } from '../access/principals.js';
+import { emailFields, emailModes } from '../notifications/settings.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -88,6 +89,7 @@ export async function notifyFolderSubscribers(
     }),
     tx.project.findUniqueOrThrow({ where: { id: input.projectId }, select: { name: true } }),
   ]);
+  const modes = await emailModes(tx, input.projectId, recipients, 'files');
   const since = new Date(Date.now() - FILE_NOTIFICATION_WINDOW_MS);
   const created: string[] = [];
   for (const userId of recipients) {
@@ -139,12 +141,12 @@ export async function notifyFolderSubscribers(
         projectId: input.projectId,
         kind: FILE_NOTIFICATION_KIND,
         data,
-        // Abonelik e-posta içindir (Forma); istemeyen aboneliği bırakır
-        emailPending: true,
+        // Abonelik e-posta içindir (Forma); kişi kapatabilir ya da günlük özete alabilir (2.11b)
+        ...emailFields(modes.get(userId)),
       },
-      select: { id: true },
+      select: { id: true, emailPending: true, emailDigest: true },
     });
-    created.push(n.id);
+    if (n.emailPending && !n.emailDigest) created.push(n.id);
   }
   return created;
 }

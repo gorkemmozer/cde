@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { toolSchema } from './tools.js';
 
 /** Uygulama içi bildirim (ADR 0013) */
 export const notificationSchema = z.object({
@@ -20,10 +19,42 @@ export const notificationListSchema = z.object({
 });
 export type NotificationList = z.infer<typeof notificationListSchema>;
 
-/** Kişinin araç başına e-posta tercihi (kayıt yoksa açık) */
-export const notificationPrefsSchema = z.object({ issues: z.object({ email: z.boolean() }) });
-export type NotificationPrefs = z.infer<typeof notificationPrefsSchema>;
-export const setNotificationPrefSchema = z.object({ tool: toolSchema, email: z.boolean() });
+// --- E-posta ayarları (2.11b, ADR 0027) ---
+
+export const EMAIL_MODES = ['immediate', 'daily', 'off'] as const;
+export const emailModeSchema = z.enum(EMAIL_MODES);
+export type EmailMode = z.infer<typeof emailModeSchema>;
+export const EMAIL_MODE_LABELS: Record<EmailMode, string> = {
+  immediate: 'Anında',
+  daily: 'Günlük özet',
+  off: 'Kapalı',
+};
+
+/** E-posta konuları: Issue bildirimleri ve klasör abonelikleri */
+export const NOTIFICATION_TOPICS = ['issues', 'files'] as const;
+export type NotificationTopic = (typeof NOTIFICATION_TOPICS)[number];
+export const NOTIFICATION_TOPIC_LABELS: Record<NotificationTopic, string> = {
+  issues: 'Issues',
+  files: 'Klasör abonelikleri',
+};
+
+export const notificationSettingsSchema = z.object({
+  issues: emailModeSchema,
+  files: emailModeSchema,
+  /** Günlük özetin saati (0–23) */
+  digestHour: z.number().int().min(0).max(23),
+});
+export type NotificationSettings = z.infer<typeof notificationSettingsSchema>;
+export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
+  issues: 'immediate',
+  files: 'immediate',
+  digestHour: 8,
+};
+/** Verilmeyen alan değişmez (varsayılansız) */
+export const updateNotificationSettingsSchema = notificationSettingsSchema
+  .partial()
+  .refine((b) => Object.values(b).some((v) => v !== undefined), 'Değişiklik yok');
+export type UpdateNotificationSettingsInput = z.infer<typeof updateNotificationSettingsSchema>;
 
 /** Bildirim türlerinin Türkçe metni (e-posta konusu ve zil listesi) */
 export const NOTIFICATION_TEXT: Record<string, string> = {

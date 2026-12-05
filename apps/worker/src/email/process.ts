@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@cde/db';
-import { composeNotificationMail } from './compose.js';
+import { DEFAULT_TIME_ZONE } from '@cde/shared';
+import { composeDigestMail, composeNotificationMail } from './compose.js';
 
 export interface MailSender {
   send(mail: { to: string; subject: string; text: string; html: string }): Promise<void>;
@@ -20,7 +21,8 @@ export async function processEmail(
     where: { id: notificationId },
     include: { user: { select: { email: true, emailVerified: true } } },
   });
-  if (!n || !n.emailPending || n.emailedAt) return 'skipped';
+  // Günlük özettekiler tek tek gönderilmez (`sendDigests`)
+  if (!n || !n.emailPending || n.emailedAt || n.emailDigest) return 'skipped';
   // Doğrulanmamış adrese bildirim gönderilmez (1.8a: üye eşleşmesi de doğrulanmış e-postayla)
   if (!n.user.email || !n.user.emailVerified) {
     await db.notification.update({ where: { id: n.id }, data: { emailPending: false } });
@@ -52,6 +54,7 @@ export async function sweepPendingEmails(
   const pending = await db.notification.findMany({
     where: {
       emailPending: true,
+      emailDigest: false,
       emailedAt: null,
       createdAt: { lt: new Date(Date.now() - olderThanMs) },
     },
@@ -61,4 +64,73 @@ export async function sweepPendingEmails(
   });
   for (const p of pending) await enqueue(p.id);
   return pending.length;
+}
+
+/** Saat diliminde yerel saat (0–23) */
+export function localHour(at: Date, timeZone = DEFAULT_TIME_ZONE) {
+  return Number(
+    new Intl.DateTimeFormat('en-US', { timeZone, hour: '2-digit', hourCycle: 'h23' }).format(at),
+  );
+}
+
+/**
+ * Günlük özet (2.11b): özet saati gelmiş ve son 20 saatte özet almamış kişilere bekleyen özet
+ * bildirimlerini tek e-postada gönderir. İdempotent: gönderilenler işaretlenir, `lastDigestAt` yazılır;
+ * gönderim hatasında hiçbir şey işaretlenmez (sonraki taramada yeniden denenir).
+ */
+export async function sendDigests(
+  db: PrismaClient,
+  sender: MailSender,
+  appUrl: string,
+  now = new Date(),
+): Promise<number> {
+  const hour = localHour(now);
+  const pending = await db.notification.findMany({
+    where: { emailPending: true, emailDigest: true, emailedAt: null },
+    select: { userId: true },
+    distinct: ['userId'],
+  });
+  let sent = 0;
+  for (const { userId } of pending) {
+    const settings = await db.notificationSettings.findUnique({ where: { userId } });
+    const due =
+      (settings?.digestHour ?? 8) === hour &&
+      (!settings?.lastDigestAt || now.getTime() - settings.lastDigestAt.getTime() > 20 * 3_600_000);
+    if (!due) continue;
+    const user = await db.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { email: true, emailVerified: true },
+    });
+    const items = await db.notification.findMany({
+      where: { userId, emailPending: true, emailDigest: true, emailedAt: null },
+      orderBy: { createdAt: 'asc' },
+    });
+    if (!items.length) continue;
+    const ids = items.map((n) => n.id);
+    if (user.email && user.emailVerified) {
+      const mail = composeDigestMail(
+        items.map((n) => ({
+          kind: n.kind,
+          projectId: n.projectId,
+          recordId: n.recordId,
+          data: (n.data ?? {}) as Record<string, unknown>,
+        })),
+        appUrl,
+      );
+      await sender.send({ to: user.email, ...mail });
+      sent++;
+    }
+    await db.$transaction([
+      db.notification.updateMany({
+        where: { id: { in: ids } },
+        data: { emailPending: false, emailedAt: user.email && user.emailVerified ? now : null },
+      }),
+      db.notificationSettings.upsert({
+        where: { userId },
+        create: { userId, lastDigestAt: now },
+        update: { lastDigestAt: now },
+      }),
+    ]);
+  }
+  return sent;
 }

@@ -12,6 +12,7 @@ import {
 import { Prisma } from '@cde/db';
 import type { FastifyBaseLogger } from 'fastify';
 import { displayName } from '../access/principals.js';
+import { emailFields, emailModes } from '../notifications/settings.js';
 import type { JobQueue } from '../infra/jobs.js';
 
 type Tx = Prisma.TransactionClient;
@@ -131,16 +132,19 @@ export async function notifyRecord(
   );
   if (recipients.length === 0) return [];
 
-  const [actor, prefs] = await Promise.all([
+  const [actor, modes] = await Promise.all([
     tx.user.findUniqueOrThrow({
       where: { id: input.actorId },
       select: { name: true, username: true },
     }),
-    tx.notificationPreference.findMany({
-      where: { tool: record.tool, userId: { in: recipients.map((r) => r.userId) } },
-    }),
+    // Araç = e-posta konusu (2.11b: anında / günlük özet / kapalı, proje geneli anahtar)
+    emailModes(
+      tx,
+      record.projectId,
+      recipients.map((r) => r.userId),
+      record.tool,
+    ),
   ]);
-  const emailOff = new Set(prefs.filter((p) => !p.email).map((p) => p.userId));
   const data = {
     tool: record.tool,
     number: record.number,
@@ -158,13 +162,14 @@ export async function notifyRecord(
           recordId: record.id,
           kind: input.kind,
           data,
-          emailPending: !emailOff.has(r.userId),
+          ...emailFields(modes.get(r.userId)),
         },
-        select: { id: true, emailPending: true },
+        select: { id: true, emailPending: true, emailDigest: true },
       }),
     ),
   );
-  return created.filter((n) => n.emailPending).map((n) => n.id);
+  // Günlük özettekiler anında kuyruğa girmez (worker özet taraması gönderir)
+  return created.filter((n) => n.emailPending && !n.emailDigest).map((n) => n.id);
 }
 
 /** Commit sonrası e-posta işleri; eklenemeyenleri worker taraması yeniden kuyruklar */

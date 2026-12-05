@@ -221,7 +221,7 @@ export function stampRoutes({ db, users }: { db: PrismaClient; users: UserStore 
           throw new HttpError(400, 'invalid_template', 'Damga şablonu bulunamadı');
         const elements = stampElementsSchema.parse(template.elements);
 
-        const [member, user] = await Promise.all([
+        const [member, user, project] = await Promise.all([
           db.projectMember.findUnique({
             where: {
               projectId_userId: { projectId: version.document.projectId, userId: actor.id },
@@ -231,6 +231,10 @@ export function stampRoutes({ db, users }: { db: PrismaClient; users: UserStore 
           db.user.findUniqueOrThrow({
             where: { id: actor.id },
             select: { name: true, username: true },
+          }),
+          db.project.findUniqueOrThrow({
+            where: { id: version.document.projectId },
+            select: { timeZone: true },
           }),
         ]);
         const now = new Date();
@@ -249,7 +253,10 @@ export function stampRoutes({ db, users }: { db: PrismaClient; users: UserStore 
             case 'comments':
               return { type: e.type, value: e.text || (body.comments ?? '') };
             case 'approver':
-              return { type: e.type, value: approverLine(displayName(user), now) };
+              return {
+                type: e.type,
+                value: approverLine(displayName(user), now, project.timeZone),
+              };
             case 'legal':
               return { type: e.type, value: e.text || (body.legal ?? '') };
           }

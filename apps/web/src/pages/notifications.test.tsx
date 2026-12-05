@@ -20,6 +20,13 @@ const project = (isAdmin: boolean) => ({
   rootFolderId: ROOT,
   isAdmin,
   createdAt: '2026-11-30T10:00:00.000Z',
+  type: null,
+  address: { line: null, city: null, region: null, postalCode: null, country: null },
+  timeZone: 'Europe/Istanbul',
+  startDate: null,
+  endDate: null,
+  imageUpdatedAt: null,
+  emailNotifications: true,
 });
 const note = (id: string, read: boolean) => ({
   id,
@@ -54,7 +61,10 @@ describe('bildirim zili', () => {
           ],
         },
       ],
-      'GET /api/me/notification-preferences': [200, { issues: { email: true } }],
+      'GET /api/me/notification-settings': [
+        200,
+        { issues: 'immediate', files: 'daily', digestHour: 8 },
+      ],
       'POST /api/notifications/read-all': [204, null],
     });
     renderWithProviders(<AppRoutes />);
@@ -63,7 +73,7 @@ describe('bildirim zili', () => {
     const items = await screen.findAllByTestId('notification');
     expect(items[0]).toHaveTextContent('Ali Veli – Issue #12 "Sızıntı" size atandı');
     expect(items.map((i) => i.dataset.unread)).toEqual(['true', 'false']);
-    expect(screen.getByLabelText('Issues e-posta bildirimleri')).toBeChecked();
+    expect(screen.getByText('E-posta ayarları')).toBeInTheDocument();
     await userEvent.click(screen.getByText('Tümünü okundu say'));
     await waitFor(() =>
       expect(

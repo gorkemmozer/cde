@@ -71,42 +71,59 @@ model User {
   createdAt     DateTime @default(now()) @map("created_at")
   lastSeenAt    DateTime @default(now()) @map("last_seen_at")
 
-  memberships         ProjectMember[]
-  createdProjects     Project[]
-  createdFolders      Folder[]
-  createdDocuments    Document[]
-  uploadedVersions    Version[]
-  uploads             Upload[]
-  auditLogs           AuditLog[]
-  lockedDocuments     Document[]               @relation("DocumentLock")
-  deletedDocuments    Document[]               @relation("DocumentDelete")
-  deletedFolders      Folder[]                 @relation("FolderDelete")
-  createdRecords      Record[]                 @relation("RecordCreate")
-  deletedRecords      Record[]                 @relation("RecordDelete")
-  recordActivity      RecordActivity[]
-  recordComments      RecordComment[]
-  recordAttachments   RecordAttachment[]
-  notifications       Notification[]
-  folderSubscriptions FolderSubscription[]
-  downloadTickets     DownloadTicket[]
-  stampTemplates      StampTemplate[]
-  notificationPrefs   NotificationPreference[]
-  markups             Markup[]
-  issueFilters        IssueSavedFilter[]
+  memberships          ProjectMember[]
+  createdProjects      Project[]
+  createdFolders       Folder[]
+  createdDocuments     Document[]
+  uploadedVersions     Version[]
+  uploads              Upload[]
+  auditLogs            AuditLog[]
+  lockedDocuments      Document[]               @relation("DocumentLock")
+  deletedDocuments     Document[]               @relation("DocumentDelete")
+  deletedFolders       Folder[]                 @relation("FolderDelete")
+  createdRecords       Record[]                 @relation("RecordCreate")
+  deletedRecords       Record[]                 @relation("RecordDelete")
+  recordActivity       RecordActivity[]
+  recordComments       RecordComment[]
+  recordAttachments    RecordAttachment[]
+  notifications        Notification[]
+  folderSubscriptions  FolderSubscription[]
+  downloadTickets      DownloadTicket[]
+  stampTemplates       StampTemplate[]
+  notificationSettings NotificationSettings?
+  notificationPrefs    NotificationPreference[]
+  markups              Markup[]
+  issueFilters         IssueSavedFilter[]
 
   @@index([email])
   @@map("users")
 }
 
 model Project {
-  id          String    @id @default(uuid(7)) @db.Uuid
-  name        String
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  name               String
   /// Kısa, benzersiz kod (ör. BLG-01); her zaman büyük harf
-  code        String    @unique
-  description String?
-  createdAt   DateTime  @default(now()) @map("created_at")
-  createdById String    @map("created_by_id") @db.Uuid
-  archivedAt  DateTime? @map("archived_at")
+  code               String    @unique
+  description        String?
+  createdAt          DateTime  @default(now()) @map("created_at")
+  createdById        String    @map("created_by_id") @db.Uuid
+  archivedAt         DateTime? @map("archived_at")
+  /// Proje ayarları (2.11b, ADR 0027)
+  type               String?
+  addressLine        String?   @map("address_line")
+  city               String?
+  region             String?
+  postalCode         String?   @map("postal_code")
+  country            String?
+  /// IANA saat dilimi: tarih gösterimi ve gün sınırları (işlem kaydı, damga)
+  timeZone           String    @default("Europe/Istanbul") @map("time_zone")
+  startDate          DateTime? @map("start_date") @db.Date
+  endDate            DateTime? @map("end_date") @db.Date
+  /// Görselin S3 anahtarı (dosyalar bucket'ı) ve son değişiklik
+  imageKey           String?   @map("image_key")
+  imageUpdatedAt     DateTime? @map("image_updated_at")
+  /// Proje genelinde e-posta bildirimleri (2.11b); kapalıyken yalnızca uygulama içi zil
+  emailNotifications Boolean   @default(true) @map("email_notifications")
 
   createdBy       User                     @relation(fields: [createdById], references: [id])
   members         ProjectMember[]
@@ -468,6 +485,8 @@ model Notification {
   readAt       DateTime? @map("read_at")
   emailPending Boolean   @default(false) @map("email_pending")
   emailedAt    DateTime? @map("emailed_at")
+  /// Günlük özetle gönderilecek (2.11b): anında e-posta kuyruğuna girmez, worker özet taramasında
+  emailDigest  Boolean   @default(false) @map("email_digest")
 
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
@@ -843,4 +862,20 @@ model StampTemplate {
 
   @@index([projectId])
   @@map("stamp_templates")
+}
+
+/// Kişinin bildirim e-postası ayarları (2.11b, ADR 0027): konu başına anında / günlük özet / kapalı.
+/// Satır yoksa anında (Issues için eski `notification_preferences` kapalıysa kapalı sayılır).
+model NotificationSettings {
+  userId       String    @id @map("user_id") @db.Uuid
+  issues       String    @default("immediate")
+  files        String    @default("immediate")
+  /// Özetin gönderileceği saat (0–23, varsayılan saat diliminde)
+  digestHour   Int       @default(8) @map("digest_hour")
+  lastDigestAt DateTime? @map("last_digest_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_settings")
 }

@@ -11,6 +11,7 @@ import {
   activityLabel,
   activityLogQuerySchema,
   activityLogSchema,
+  zonedDayStart,
   neutralizeFormula,
   sortByName,
   type AuditLogItem,
@@ -25,12 +26,11 @@ import { displayName } from '../access/principals.js';
 import type { UserStore } from './me.js';
 
 const projectParams = z.object({ projectId: z.uuid() });
-/** Gün sınırları Türkiye saatiyle (UTC+3, yaz saati yok) */
-const TR_OFFSET = '+03:00';
 
 type Query = z.output<typeof activityLogQuerySchema>;
 
-function whereOf(projectId: string, q: Query): Prisma.AuditLogWhereInput {
+/** Gün sınırları projenin saat diliminde (2.11b) */
+function whereOf(projectId: string, q: Query, timeZone: string): Prisma.AuditLogWhereInput {
   const and: Prisma.AuditLogWhereInput[] = [{ projectId }];
   if (q.actors.length) and.push({ actorId: { in: q.actors } });
   if (q.categories.length)
@@ -44,11 +44,13 @@ function whereOf(projectId: string, q: Query): Prisma.AuditLogWhereInput {
         })),
       ),
     });
-  if (q.from) and.push({ createdAt: { gte: new Date(`${q.from}T00:00:00${TR_OFFSET}`) } });
-  if (q.to)
-    and.push({
-      createdAt: { lt: new Date(new Date(`${q.to}T00:00:00${TR_OFFSET}`).getTime() + 86_400_000) },
-    });
+  if (q.from) and.push({ createdAt: { gte: zonedDayStart(q.from, timeZone) } });
+  if (q.to) {
+    // Bitiş günü dahil: ertesi günün başlangıcından önce
+    const next = new Date(`${q.to}T12:00:00Z`);
+    next.setUTCDate(next.getUTCDate() + 1);
+    and.push({ createdAt: { lt: zonedDayStart(next.toISOString().slice(0, 10), timeZone) } });
+  }
   if (q.cursor) and.push({ id: { lt: BigInt(q.cursor) } });
   return { AND: and };
 }
@@ -154,8 +156,12 @@ export function activityLogRoutes({ db, users }: { db: PrismaClient; users: User
         const { projectId } = request.params;
         // Yalnızca proje yöneticisi (her klasörün ve aracın kaydını görür)
         await requireProjectAccess(db, actor, projectId, 'project.manage');
+        const { timeZone } = await db.project.findUniqueOrThrow({
+          where: { id: projectId },
+          select: { timeZone: true },
+        });
         const rows = await db.auditLog.findMany({
-          where: whereOf(projectId, request.query),
+          where: whereOf(projectId, request.query, timeZone),
           include,
           orderBy: { id: 'desc' },
           take: ACTIVITY_PAGE_SIZE + 1,
@@ -189,17 +195,17 @@ export function activityLogRoutes({ db, users }: { db: PrismaClient; users: User
         const { projectId } = request.params;
         await requireProjectAccess(db, actor, projectId, 'project.manage');
         const query = { ...request.body, cursor: undefined };
+        const project = await db.project.findUniqueOrThrow({
+          where: { id: projectId },
+          select: { name: true, code: true, timeZone: true },
+        });
         const rows = await db.auditLog.findMany({
-          where: whereOf(projectId, query),
+          where: whereOf(projectId, query, project.timeZone),
           include,
           orderBy: { id: 'desc' },
           take: ACTIVITY_EXPORT_LIMIT,
         });
         const target = await resolveTargets(db, rows);
-        const project = await db.project.findUniqueOrThrow({
-          where: { id: projectId },
-          select: { name: true, code: true },
-        });
         await db.$transaction((tx) =>
           audit(tx, {
             projectId,
@@ -212,7 +218,7 @@ export function activityLogRoutes({ db, users }: { db: PrismaClient; users: User
         );
         const cell = (v: string) => `"${neutralizeFormula(v).replaceAll('"', '""')}"`;
         const fmt = new Intl.DateTimeFormat('tr-TR', {
-          timeZone: 'Europe/Istanbul',
+          timeZone: project.timeZone,
           dateStyle: 'short',
           timeStyle: 'medium',
         });

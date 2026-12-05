@@ -1,4 +1,9 @@
 import {
+  EMAIL_MODE_LABELS,
+  EMAIL_MODES,
+  NOTIFICATION_TOPIC_LABELS,
+  NOTIFICATION_TOPICS,
+  type EmailMode,
   FILE_NOTIFICATION_KIND,
   fileNotificationText,
   NOTIFICATION_TEXT,
@@ -13,13 +18,19 @@ import {
   Popover,
   ScrollArea,
   Stack,
-  Switch,
+  Modal,
+  Select,
   Text,
   UnstyledButton,
 } from '@mantine/core';
 import { useNavigate } from 'react-router';
-import { useNotificationMutations, useNotificationPrefs, useNotifications } from '../api/hooks.js';
+import {
+  useNotificationMutations,
+  useNotificationSettings,
+  useNotifications,
+} from '../api/hooks.js';
 import { formatDateTime } from '../labels.js';
+import { useState } from 'react';
 import { ErrorAlert } from './ErrorAlert.js';
 
 const str = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '');
@@ -47,78 +58,116 @@ export function notificationLink(n: NotificationItem): string {
 export function NotificationBell() {
   const list = useNotifications();
   const m = useNotificationMutations();
-  const prefs = useNotificationPrefs();
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const navigate = useNavigate();
   const unread = list.data?.unread ?? 0;
 
   return (
-    <Popover width={380} position="bottom-end" shadow="md" withinPortal>
-      <Popover.Target>
-        <Indicator label={unread} size={16} disabled={unread === 0} offset={4}>
-          <ActionIcon
-            variant="subtle"
-            color="gray"
-            size="lg"
-            aria-label={unread ? `Bildirimler (${unread} okunmamış)` : 'Bildirimler'}
-          >
-            🔔
-          </ActionIcon>
-        </Indicator>
-      </Popover.Target>
-      <Popover.Dropdown>
-        <Stack gap="xs">
-          <Group justify="space-between">
-            <Text fw={600}>Bildirimler</Text>
-            {unread > 0 && (
-              <Button size="compact-xs" variant="subtle" onClick={() => m.readAll.mutate()}>
-                Tümünü okundu say
-              </Button>
+    <>
+      <Popover width={380} position="bottom-end" shadow="md" withinPortal>
+        <Popover.Target>
+          <Indicator label={unread} size={16} disabled={unread === 0} offset={4}>
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              size="lg"
+              aria-label={unread ? `Bildirimler (${unread} okunmamış)` : 'Bildirimler'}
+            >
+              🔔
+            </ActionIcon>
+          </Indicator>
+        </Popover.Target>
+        <Popover.Dropdown>
+          <Stack gap="xs">
+            <Group justify="space-between">
+              <Text fw={600}>Bildirimler</Text>
+              {unread > 0 && (
+                <Button size="compact-xs" variant="subtle" onClick={() => m.readAll.mutate()}>
+                  Tümünü okundu say
+                </Button>
+              )}
+            </Group>
+            <ErrorAlert error={list.error ?? m.read.error ?? m.readAll.error} />
+            {list.data && list.data.items.length === 0 && (
+              <Text c="dimmed" size="sm">
+                Bildirim yok.
+              </Text>
             )}
-          </Group>
-          <ErrorAlert error={list.error ?? m.read.error ?? m.readAll.error} />
-          {list.data && list.data.items.length === 0 && (
-            <Text c="dimmed" size="sm">
-              Bildirim yok.
-            </Text>
-          )}
-          <ScrollArea.Autosize mah={360}>
-            <Stack gap={4}>
-              {list.data?.items.map((n) => (
-                <UnstyledButton
-                  key={n.id}
-                  data-testid="notification"
-                  data-unread={n.readAt === null}
-                  p={6}
-                  style={{ borderRadius: 4 }}
-                  {...(n.readAt === null && { bg: 'var(--mantine-color-blue-0)' })}
-                  onClick={() => {
-                    if (n.readAt === null) m.read.mutate(n.id);
-                    if (n.projectId) void navigate(notificationLink(n));
-                  }}
-                >
-                  <Text size="sm" fw={n.readAt === null ? 600 : 400}>
-                    {notificationText(n)}
-                  </Text>
-                  <Text size="xs" c="dimmed">
-                    {str(n.data.projectName)} · {formatDateTime(n.createdAt)}
-                  </Text>
-                </UnstyledButton>
-              ))}
-            </Stack>
-          </ScrollArea.Autosize>
-          <Divider />
-          <Switch
-            size="xs"
-            label="Issues e-posta bildirimleri"
-            checked={prefs.query.data?.issues.email ?? true}
-            disabled={!prefs.query.data}
-            onChange={(e) => {
-              const email = e.currentTarget.checked;
-              prefs.set.mutate({ tool: 'issues', email });
-            }}
-          />
-        </Stack>
-      </Popover.Dropdown>
-    </Popover>
+            <ScrollArea.Autosize mah={360}>
+              <Stack gap={4}>
+                {list.data?.items.map((n) => (
+                  <UnstyledButton
+                    key={n.id}
+                    data-testid="notification"
+                    data-unread={n.readAt === null}
+                    p={6}
+                    style={{ borderRadius: 4 }}
+                    {...(n.readAt === null && { bg: 'var(--mantine-color-blue-0)' })}
+                    onClick={() => {
+                      if (n.readAt === null) m.read.mutate(n.id);
+                      if (n.projectId) void navigate(notificationLink(n));
+                    }}
+                  >
+                    <Text size="sm" fw={n.readAt === null ? 600 : 400}>
+                      {notificationText(n)}
+                    </Text>
+                    <Text size="xs" c="dimmed">
+                      {str(n.data.projectName)} · {formatDateTime(n.createdAt)}
+                    </Text>
+                  </UnstyledButton>
+                ))}
+              </Stack>
+            </ScrollArea.Autosize>
+            <Divider />
+            <Button size="compact-xs" variant="subtle" onClick={() => setSettingsOpen(true)}>
+              E-posta ayarları
+            </Button>
+          </Stack>
+        </Popover.Dropdown>
+      </Popover>
+      <Modal opened={settingsOpen} onClose={() => setSettingsOpen(false)} title="E-posta ayarları">
+        {settingsOpen && <EmailSettingsForm />}
+      </Modal>
+    </>
+  );
+}
+
+const MODE_OPTIONS = EMAIL_MODES.map((value) => ({ value, label: EMAIL_MODE_LABELS[value] }));
+const HOURS = Array.from({ length: 24 }, (_, h) => ({
+  value: String(h),
+  label: `${String(h).padStart(2, '0')}:00`,
+}));
+
+/** Konu başına anında / günlük özet / kapalı; özet saati (2.11b). Uygulama içi zil hep açık */
+function EmailSettingsForm() {
+  const { query, set } = useNotificationSettings();
+  const s = query.data;
+  return (
+    <Stack>
+      <ErrorAlert error={query.error ?? set.error} />
+      <Text size="sm" c="dimmed">
+        Uygulama içi bildirimler (zil) her zaman gelir. E-postayı anında, günde bir kez özet olarak
+        ya da hiç almamayı seçebilirsiniz. Proje yöneticisi bir projede e-postayı kapatabilir.
+      </Text>
+      {NOTIFICATION_TOPICS.map((topic) => (
+        <Select
+          key={topic}
+          label={NOTIFICATION_TOPIC_LABELS[topic]}
+          data={MODE_OPTIONS}
+          value={s?.[topic] ?? null}
+          disabled={!s}
+          allowDeselect={false}
+          onChange={(v) => v && set.mutate({ [topic]: v as EmailMode })}
+        />
+      ))}
+      <Select
+        label="Özet saati"
+        data={HOURS}
+        value={s ? String(s.digestHour) : null}
+        disabled={!s}
+        allowDeselect={false}
+        onChange={(v) => v && set.mutate({ digestHour: Number(v) })}
+      />
+    </Stack>
   );
 }

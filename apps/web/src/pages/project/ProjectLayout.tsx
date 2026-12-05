@@ -1,4 +1,5 @@
 import { canProject } from '@cde/shared';
+import { ProjectAvatar } from './ProjectInfo.js';
 import {
   Anchor,
   Badge,
@@ -48,6 +49,7 @@ export function ProjectLayout() {
         </Anchor>
         {project.data ? (
           <Group gap="sm">
+            <ProjectAvatar project={project.data} />
             <Title order={2}>{project.data.name}</Title>
             <Text c="dimmed">{project.data.code}</Text>
             {project.data.isAdmin && <Badge variant="light">Proje yöneticisi</Badge>}

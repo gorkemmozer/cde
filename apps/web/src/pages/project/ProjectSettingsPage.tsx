@@ -36,6 +36,7 @@ import {
 } from '../../api/hooks.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
 import { FileAttributeSettings } from './FileAttributes.js';
+import { ProjectInfoSettings } from './ProjectInfo.js';
 import {
   CustomFieldSettings,
   IssueStatusSettings,
@@ -58,7 +59,11 @@ export function ProjectSettingsPage() {
   }
   return (
     <Stack>
-      <Title order={4}>Araç yetkileri</Title>
+      <Title order={4}>Proje bilgileri</Title>
+      <ProjectInfoSettings key={project.id} project={project} />
+      <Title order={4} mt="lg">
+        Araç yetkileri
+      </Title>
       <Text size="sm" c="dimmed">
         Yeni üyeler bir aracı yetki verilene kadar görmez. Yetki kişiye, role, şirkete veya tüm
         üyelere verilir; kişinin seviyesi bunların en yükseğidir. Proje yöneticileri her araçta

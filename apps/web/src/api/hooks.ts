@@ -53,7 +53,11 @@ import {
   type UpdateIssueInput,
   myToolLevelsSchema,
   notificationListSchema,
-  notificationPrefsSchema,
+  notificationSettingsSchema,
+  type NotificationSettings,
+  type UpdateNotificationSettingsInput,
+  type UpdateProjectInput,
+  type Project,
   toolPermissionsSchema,
   type SetToolPermissionInput,
   type Tool,
@@ -755,31 +759,31 @@ export function useNotificationMutations() {
   };
 }
 
-export function useNotificationPrefs() {
+/** E-posta ayarları (2.11b): konu başına mod ve özet saati; iyimser güncellenir */
+export function useNotificationSettings() {
   const { getToken, enabled } = useToken();
   const qc = useQueryClient();
+  const key = ['me', 'notification-settings'];
   const query = useQuery({
-    queryKey: ['me', 'notification-preferences'],
+    queryKey: key,
     queryFn: () =>
-      apiFetch('/me/notification-preferences', getToken, (d) => notificationPrefsSchema.parse(d)),
+      apiFetch('/me/notification-settings', getToken, (d) => notificationSettingsSchema.parse(d)),
     enabled,
   });
-  // İyimser: anahtar isteği beklemeden değişir, hata olursa geri alınır
   const set = useMutation({
-    mutationFn: (input: { tool: Tool; email: boolean }) =>
-      apiFetch('/me/notification-preferences', getToken, (d) => notificationPrefsSchema.parse(d), {
+    mutationFn: (input: UpdateNotificationSettingsInput) =>
+      apiFetch('/me/notification-settings', getToken, (d) => notificationSettingsSchema.parse(d), {
         method: 'PUT',
         body: input,
       }),
     onMutate: async (input) => {
-      const key = ['me', 'notification-preferences'];
       await qc.cancelQueries({ queryKey: key });
-      const previous = qc.getQueryData<z.infer<typeof notificationPrefsSchema>>(key);
-      if (previous) qc.setQueryData(key, { ...previous, [input.tool]: { email: input.email } });
+      const previous = qc.getQueryData<NotificationSettings>(key);
+      if (previous) qc.setQueryData(key, { ...previous, ...input });
       return { previous };
     },
-    onError: (_e, _v, ctx) => qc.setQueryData(['me', 'notification-preferences'], ctx?.previous),
-    onSettled: () => qc.invalidateQueries({ queryKey: ['me', 'notification-preferences'] }),
+    onError: (_e, _v, ctx) => qc.setQueryData(key, ctx?.previous),
+    onSettled: () => qc.invalidateQueries({ queryKey: key }),
   });
   return { query, set };
 }
@@ -1537,5 +1541,56 @@ export function useActivityExport(projectId: string) {
       );
       saveBlob(blob, fileName);
     },
+  });
+}
+
+// --- Proje ayarları (2.11b) ---
+
+export function useProjectSettings(projectId: string) {
+  const { getToken } = useToken();
+  const qc = useQueryClient();
+  const refresh = (p: Project) => {
+    qc.setQueryData(queryKeys.project(projectId), p);
+    void qc.invalidateQueries({ queryKey: ['projects'] });
+  };
+  return {
+    update: useMutation({
+      mutationFn: (input: UpdateProjectInput) =>
+        apiFetch(`/projects/${projectId}`, getToken, (d) => projectSchema.parse(d), {
+          method: 'PATCH',
+          body: input,
+        }),
+      onSuccess: refresh,
+    }),
+    uploadImage: useMutation({
+      mutationFn: async (file: File) => {
+        const buf = new Uint8Array(await file.arrayBuffer());
+        let bin = '';
+        for (let i = 0; i < buf.length; i += 0x8000)
+          bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+        return apiFetch(`/projects/${projectId}/image`, getToken, (d) => projectSchema.parse(d), {
+          method: 'PUT',
+          body: { data: btoa(bin) },
+        });
+      },
+      onSuccess: refresh,
+    }),
+    removeImage: useMutation({
+      mutationFn: () =>
+        apiFetch(`/projects/${projectId}/image`, getToken, none, { method: 'DELETE' }),
+      onSuccess: () => qc.invalidateQueries({ queryKey: ['projects'] }),
+    }),
+  };
+}
+
+/** Proje görselinin kısa ömürlü adresi; görsel yoksa istek yapılmaz */
+export function useProjectImage(projectId: string, updatedAt: string | null) {
+  const { getToken, enabled } = useToken();
+  return useQuery({
+    queryKey: ['projects', projectId, 'image', updatedAt],
+    queryFn: () =>
+      apiFetch(`/projects/${projectId}/image-url`, getToken, (d) => downloadUrlSchema.parse(d)),
+    enabled: enabled && !!updatedAt,
+    staleTime: 2 * 60_000,
   });
 }

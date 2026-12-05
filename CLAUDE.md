@@ -197,6 +197,10 @@ Bir iş kırmızıyken dal `main`'e birleştirilmez.
   denetim eylemi eklenirse `ACTIVITY_ACTION_LABELS` ve gerekirse `ACTIVITY_CATEGORY_PREFIXES`'e de
   eklenir (birim testi bilinen her eylemin tek kategoriye düştüğünü denetler). Üye çıkarılınca
   kilitleri açılır
+- Proje ayarları ve bildirim tercihleri 2.11b (ADR 0027): `PATCH /projects/:id` (yönetici, verilmeyen
+  alan değişmez), görsel base64 + `sniffImageType`; tarih/gün hesapları projenin `timeZone`'unda
+  (`zonedDayStart`). Bildirim oluşturan her yol e-posta alanlarını `emailModes` + `emailFields` ile
+  yazar (proje geneli anahtar, konu modu, günlük özet `emailDigest`); yalnız anında olanlar kuyruğa
 - Bildirim e-postası worker'da (`email` kuyruğu, `processEmail` idempotent); `SMTP_HOST` boşsa
   kapalı. Geliştirmede Mailpit: SMTP `localhost:1025`, gelen kutusu http://localhost:8025
 - Mantine `Popover` içeriği jsdom'da rol sorgularında gizli sayılır: testte `getByLabelText`/`getByText`

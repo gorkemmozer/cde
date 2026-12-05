@@ -30,16 +30,16 @@ Durum: ✅ var · 🟡 kısmen · ⏳ yok. Faz: hangi fazda yapılacağı (`docs
 
 ### 1.2 Proje yönetimi
 
-| Özellik                                                                      | Durum | Faz | Not                                                                                               |
-| ---------------------------------------------------------------------------- | ----- | --- | ------------------------------------------------------------------------------------------------- |
-| Proje ayarları: ad, numara, tür, adres, saat dilimi, başlangıç/bitiş, görsel | 🟡    | 2   | Şimdi ad, kod, açıklama                                                                           |
-| Üye yönetimi: ekle/çıkar, rol, şirket, **araç bazlı erişim seviyesi**        | ✅    | 2   | 1.7a yönetici/şirket/rol (ADR 0010); 2.2 araç yetkileri (ADR 0013, varsayılan yok)                |
-| Roller (iş unvanı: Mimar, Şantiye Şefi…) ve rol bazlı varsayılan yetkiler    | 🟡    | 2   | 1.7a ✅: kurum rol listesi, role klasör yetkisi; Issue/RFI/Reviews atamalarında "rol" seçilebilir |
-| Proje şirketleri                                                             | ⏳    | 2   |                                                                                                   |
-| İşlem kaydı (activity log) ekranı, filtre, dışa aktarım                      | ✅    | 2   | 2.11a: proje yöneticisi; kişi/kategori/tarih, sayfalama, CSV (ADR 0025)                           |
-| Konumlar (locations): ağaç, içe/dışa aktarım, paftaya bağlama, QR            | ⏳    | 2   | Issue/Form konumu için                                                                            |
-| E-posta bildirim ayarları (proje ve üye bazında)                             | 🟡    | 2   | 2.2: kişi başına araç e-postası açık/kapalı, zil; proje geneli ayar ve özet 2.11                  |
-| Proje şablonuna kaydetme                                                     | ⏳    | 4   |                                                                                                   |
+| Özellik                                                                      | Durum | Faz | Not                                                                                                                         |
+| ---------------------------------------------------------------------------- | ----- | --- | --------------------------------------------------------------------------------------------------------------------------- |
+| Proje ayarları: ad, numara, tür, adres, saat dilimi, başlangıç/bitiş, görsel | ✅    | 2   | 2.11b: kod, tür, adres, saat dilimi (işlem kaydı ve damgada), tarihler, görsel (ADR 0027)                                   |
+| Üye yönetimi: ekle/çıkar, rol, şirket, **araç bazlı erişim seviyesi**        | ✅    | 2   | 1.7a yönetici/şirket/rol (ADR 0010); 2.2 araç yetkileri (ADR 0013, varsayılan yok)                                          |
+| Roller (iş unvanı: Mimar, Şantiye Şefi…) ve rol bazlı varsayılan yetkiler    | 🟡    | 2   | 1.7a ✅: kurum rol listesi, role klasör yetkisi; Issue/RFI/Reviews atamalarında "rol" seçilebilir                           |
+| Proje şirketleri                                                             | ⏳    | 2   |                                                                                                                             |
+| İşlem kaydı (activity log) ekranı, filtre, dışa aktarım                      | ✅    | 2   | 2.11a: proje yöneticisi; kişi/kategori/tarih, sayfalama, CSV (ADR 0025)                                                     |
+| Konumlar (locations): ağaç, içe/dışa aktarım, paftaya bağlama, QR            | ⏳    | 2   | Issue/Form konumu için                                                                                                      |
+| E-posta bildirim ayarları (proje ve üye bazında)                             | ✅    | 2   | 2.2 zil + araç e-postası; 2.11b konu başına anında/günlük özet/kapalı, özet saati, proje geneli e-posta anahtarı (ADR 0027) |
+| Proje şablonuna kaydetme                                                     | ⏳    | 4   |                                                                                                                             |
 
 ---
 
