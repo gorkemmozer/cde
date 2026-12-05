@@ -1,0 +1,4 @@
+work/
+static/vendor/
+__pycache__/
+.venv/

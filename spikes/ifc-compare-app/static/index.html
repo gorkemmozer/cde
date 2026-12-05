@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>IFC karşılaştırma denemesi</title>
+    <link rel="stylesheet" href="/static/app.css" />
+    <script type="importmap">
+      { "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }
+    </script>
+  </head>
+  <body>
+    <header>
+      <strong>IFC karşılaştırma denemesi</strong>
+      <span id="env" class="muted">Ortam okunuyor…</span>
+      <button id="summary-btn">Sonuç özetini kopyala</button>
+    </header>
+    <main>
+      <aside>
+        <section>
+          <h3>Yeni karşılaştırma</h3>
+          <label>Eski sürüm (IFC) <input id="file-a" type="file" accept=".ifc" /></label>
+          <label>Yeni sürüm (IFC) <input id="file-b" type="file" accept=".ifc" /></label>
+          <button id="run-btn">Karşılaştır</button>
+          <pre id="run-log" class="small"></pre>
+        </section>
+        <section>
+          <h3>Karşılaştırmalar</h3>
+          <ul id="runs"></ul>
+        </section>
+      </aside>
+      <section id="work" hidden>
+        <div class="bar">
+          <strong id="run-title"></strong>
+          <span id="run-info" class="muted small"></span>
+        </div>
+        <div class="split">
+          <div class="list">
+            <div id="filters"></div>
+            <input id="search" placeholder="Ad, sınıf ya da GUID ara" />
+            <ul id="items"></ul>
+          </div>
+          <div class="view">
+            <div id="viewer"></div>
+            <div class="view-bar small">
+              <label><input id="show-old" type="checkbox" checked /> Değişenlerin eski hali (kırmızı tel)</label>
+              <label>Aynı kalanların saydamlığı <input id="ghost" type="range" min="0" max="1" step="0.05" value="0.12" /></label>
+              <button id="fit">Tümünü göster</button>
+            </div>
+          </div>
+          <div class="detail">
+            <div id="detail" class="small muted">Bir öğe seçin (listeden ya da modelde tıklayarak).</div>
+            <h4>Değerlendirme</h4>
+            <div id="checks"></div>
+            <label class="small" for="verdict">Genel değerlendirme</label>
+            <select id="verdict">
+              <option value="">—</option>
+              <option>İyi: değişiklikler doğru ve işe yarar</option>
+              <option>Kabul edilebilir: küçük eksikler var</option>
+              <option>Yetersiz: yanlış ya da gürültülü sonuç</option>
+            </select>
+            <textarea id="comment" rows="4" placeholder="Fark ettikleriniz (yanlış işaretlenen öğeler, eksik değişiklik, yavaşlık…)"></textarea>
+            <button id="save-notes">Kaydet</button>
+          </div>
+        </div>
+      </section>
+    </main>
+    <dialog id="summary-dialog">
+      <p>Özet panoya kopyalandı. Bu metni sohbete yapıştırabilirsiniz.</p>
+      <textarea id="summary-text" rows="18" readonly></textarea>
+      <form method="dialog"><button>Kapat</button></form>
+    </dialog>
+    <script type="module" src="/static/app.js"></script>
+  </body>
+</html>

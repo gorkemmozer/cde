@@ -1,0 +1,37 @@
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px system-ui, sans-serif; color: #222; height: 100vh; display: flex; flex-direction: column; }
+header { display: flex; gap: 12px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #ddd; }
+header #env { flex: 1; }
+main { flex: 1; display: flex; min-height: 0; }
+aside { width: 260px; padding: 8px 12px; border-right: 1px solid #ddd; overflow: auto; }
+aside label, aside input { display: block; width: 100%; margin: 4px 0; }
+h3 { margin: 12px 0 6px; font-size: 15px; }
+h4 { margin: 10px 0 4px; font-size: 13px; }
+ul { list-style: none; padding: 0; margin: 0; }
+li { padding: 3px 6px; border-radius: 4px; cursor: pointer; }
+li:hover { background: #f0f3f8; }
+li.active { background: #dde7f7; }
+.muted { color: #666; }
+.small { font-size: 12px; }
+.err { color: #b00020; }
+pre { white-space: pre-wrap; max-height: 200px; overflow: auto; margin: 6px 0; }
+#work { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.bar { display: flex; gap: 8px; align-items: center; padding: 6px 10px; border-bottom: 1px solid #eee; flex-wrap: wrap; }
+.split { flex: 1; display: grid; grid-template-columns: 300px 1fr 320px; min-height: 0; }
+.list, .detail { overflow: auto; padding: 6px 8px; }
+.list { border-right: 1px solid #eee; display: flex; flex-direction: column; }
+.list #items { overflow: auto; flex: 1; }
+.list #search { width: 100%; margin: 4px 0; }
+.detail { border-left: 1px solid #eee; }
+.view { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#viewer { flex: 1; position: relative; background: #f4f5f7; min-height: 0; overflow: hidden; }
+#viewer canvas { position: absolute; inset: 0; }
+.view-bar { display: flex; gap: 14px; align-items: center; padding: 4px 8px; border-top: 1px solid #eee; flex-wrap: wrap; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+#filters label { display: block; }
+table { border-collapse: collapse; width: 100%; font-size: 12px; }
+th, td { border-bottom: 1px solid #eee; padding: 2px 4px; text-align: left; vertical-align: top; word-break: break-word; }
+textarea, select { width: 100%; }
+#checks label { display: block; margin: 4px 0; }
+#checks select { margin-top: 2px; }
+dialog textarea { width: 70vw; font-family: monospace; }
