@@ -1,0 +1,4 @@
+ezdxf==1.4.2
+PyMuPDF==1.26.4
+numpy==2.5.3
+pillow==13.0.0

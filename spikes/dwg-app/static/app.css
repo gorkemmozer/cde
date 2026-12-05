@@ -1,0 +1,34 @@
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px system-ui, sans-serif; color: #222; height: 100vh; display: flex; flex-direction: column; }
+header { display: flex; gap: 12px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #ddd; }
+header #env { flex: 1; }
+main { flex: 1; display: flex; min-height: 0; }
+aside { width: 300px; padding: 8px 12px; border-right: 1px solid #ddd; overflow: auto; }
+aside label, aside input, aside select { display: block; width: 100%; margin: 4px 0; }
+h3 { margin: 12px 0 6px; font-size: 15px; }
+h4 { margin: 10px 0 4px; font-size: 13px; }
+ul { list-style: none; padding: 0; margin: 0; }
+li { padding: 4px 6px; border-radius: 4px; cursor: pointer; }
+li:hover { background: #f0f3f8; }
+li.active { background: #dde7f7; }
+li .row { display: flex; justify-content: space-between; gap: 6px; align-items: center; }
+.muted { color: #666; }
+.small { font-size: 12px; }
+.err { color: #b00020; }
+#work { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.bar { display: flex; gap: 8px; align-items: center; padding: 6px 10px; border-bottom: 1px solid #eee; flex-wrap: wrap; }
+.tabs button.active { background: #2b5fb4; color: #fff; }
+#scale { width: 80px; }
+button { cursor: pointer; }
+button.on { background: #f5c542; }
+#viewer { flex: 1; position: relative; overflow: hidden; background: #8a8f98; min-height: 200px; touch-action: none; }
+#viewer canvas, #viewer svg { position: absolute; left: 0; top: 0; }
+#viewer canvas { transform-origin: 0 0; }
+#viewer svg { pointer-events: none; width: 100%; height: 100%; }
+#viewer .busy { position: absolute; top: 8px; left: 8px; background: #fffd; padding: 4px 8px; border-radius: 4px; }
+.panels { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; padding: 6px 10px; max-height: 34vh; overflow: auto; border-top: 1px solid #ddd; }
+table { border-collapse: collapse; width: 100%; font-size: 12px; }
+th, td { border-bottom: 1px solid #eee; padding: 2px 4px; text-align: left; }
+td input { width: 100%; }
+textarea { width: 100%; }
+dialog textarea { width: 70vw; font-family: monospace; }

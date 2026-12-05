@@ -1,6 +1,7 @@
 # ADR 0026 – DWG görüntüleme yolu
 
-- Durum: **Önerildi** (2026-12-04, dilim 2.1 2. tur) — kullanıcı onayı bekliyor
+- Durum: **Önerildi** (2026-12-04, dilim 2.1 2. tur) — kullanıcı onayı bekliyor; kullanıcı kendi
+  dosyalarıyla `spikes/dwg-app` deneme uygulamasında deniyor (2026-12-05)
 - Kaynak: `spikes/dwg/README.md` (1. ve 2. tur ölçümleri), roadmap "Bekleyen kritik işler" 1
 
 ## Bağlam

@@ -219,7 +219,10 @@ Bir iş kırmızıyken dal `main`'e birleştirilmez.
   api/worker build'i bunları tsup ile çıktıya gömer
 - Örnek dosyalar `samples/` altında; küçükler (< 25 MB) git'te durur ve testlerde kullanılabilir,
   büyükler `samples/large/` altında git dışında tutulur
-- `spikes/` deneme kodudur: workspace'e, lint'e ve CI'a dahil değildir; karar ADR'dedir
+- `spikes/` deneme kodudur: workspace'e, lint'e ve CI'a dahil değildir; karar ADR'dedir. Karar
+  konuları kullanıcının kendi makinesinde çalışan ayrı bir deneme uygulamasıyla denenir (ör.
+  `spikes/dwg-app`: Python stdlib sunucu + pdf.js, `baslat.bat`/`baslat.sh`), karardan sonra ürüne
+  dilim olarak entegre edilir (deneme kodu kopyalanmaz)
 
 ## Geliştirme adresleri (bkz. docs/adr/0004)
 

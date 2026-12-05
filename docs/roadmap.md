@@ -564,6 +564,10 @@ formunda yol etiketli "Konum", ayrıntıda yol, süzgeçte "Konum".
    (ODA File Converter + ezdxf → vektör PDF türevi, mevcut PDF görüntüleyici). Onay için: ODA File
    Converter'ın kurum içi sunucuda kullanımının lisans teyidi; xref/SHX ağırlıklı 2–3 DWG ve ilk
    örneğin "ceiling RCP", "MB_P", "L-P" layout'larının AutoCAD PDF'leri (ölçüm tekrarı).
+   **Yöntem (kullanıcı kararı 2026-12-05):** karar konuları kullanıcının kendi makinesinde ayrı bir
+   deneme uygulamasıyla denenir, karardan sonra ürüne entegre edilir. DWG için `spikes/dwg-app`
+   (yükle → ODA/LibreDWG → ezdxf vektör PDF → pdf.js'te bakış, ölçü, AutoCAD PDF'iyle F1 ve fark
+   resmi, sonuç özeti). Sırada aynı yöntemle 3B karşılaştırma; Revit BCF denemesi Revit'te yapılır.
 2. **Pilot kurulumu** (1.8b hazır, uygulama sonuna bırakıldı) ve **100 MB+ IFC ölçümü** (Faz 1
    bitti tanımı).
 
@@ -1174,6 +1178,14 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      tıklama sırasında düğme değişip tık kaybolabilirdi. → `useMemo` ile yalnızca veri değişince.
 141. **Mutasyon "başka projenin sürümü" denetimini yakalamadı:** test rastgele kimlik kullandığı
      için istek o satıra hiç ulaşmıyordu. → kişinin gerçekten görebildiği başka projedeki PDF ile test.
+
+### 5.43 DWG deneme uygulaması (2026-12-05)
+
+230. **Karşılaştırmada F1 2. turdan düşük çıktı** (±1 mm'de 0,84): sığdırılmış çiziminin çerçeve oranı
+     AutoCAD'inkinden %2,3 farklı, dikey ölçek aramanın sınırına (0,98) dayanmıştı. → arama aralığı
+     0,95–1,05 ve ±60 px (`spikes/dwg-app/compare.py`); F1 yeniden 0,89 / 0,91 / 0,93.
+231. **pdf.js işçisi yüklenmedi:** yerel kopyanın varlığı `HEAD` ile sorulmuştu, stdlib sunucu
+     `HEAD`'i desteklemiyor (501) ve CDN'e düşülüyordu. → işçi adresi, modülün yüklendiği yerden.
 
 ### 5.42 Dilim 2.11c'de eklenenler
 

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DWG denemesi</title>
+    <link rel="stylesheet" href="/static/app.css" />
+  </head>
+  <body>
+    <header>
+      <strong>DWG denemesi</strong>
+      <span id="env" class="muted">Ortam okunuyor…</span>
+      <button id="summary-btn">Sonuç özetini kopyala</button>
+    </header>
+    <main>
+      <aside>
+        <section>
+          <h3>Dosya yükle</h3>
+          <label>Dönüştürücü
+            <select id="converter">
+              <option value="oda">ODA File Converter</option>
+              <option value="libredwg">LibreDWG (dwg2dxf)</option>
+            </select>
+          </label>
+          <input id="file" type="file" accept=".dwg,.dxf" />
+          <div id="upload-status" class="muted"></div>
+        </section>
+        <section>
+          <h3>Dosyalar</h3>
+          <ul id="files"></ul>
+        </section>
+        <section id="detail" hidden>
+          <h3 id="detail-name"></h3>
+          <div id="detail-info" class="muted small"></div>
+          <h4>Paftalar (layout)</h4>
+          <label class="small">Çizim stili (CTB)
+            <input id="ctb" placeholder="boş = layout'un kendi stili" />
+          </label>
+          <ul id="layouts"></ul>
+        </section>
+      </aside>
+      <section id="work" hidden>
+        <div class="bar">
+          <strong id="layout-title"></strong>
+          <span id="render-info" class="muted small"></span>
+        </div>
+        <div class="bar">
+          <div class="tabs">
+            <button data-tab="ours" class="active">Bizim PDF</button>
+            <button data-tab="ref">AutoCAD PDF</button>
+            <button data-tab="diff">Fark</button>
+          </div>
+          <button id="fit">Sığdır</button>
+          <button id="measure-btn" title="İki noktaya tıklayın">Ölç</button>
+          <label class="small">Ölçek 1:<input id="scale" type="number" step="any" min="0" /></label>
+          <label class="small">AutoCAD PDF'i <input id="ref-file" type="file" accept=".pdf" /></label>
+          <button id="refit-btn" title="Çizgi kalınlıkları mm'dir: AutoCAD başka kâğıda sığdırdıysa bizim çıktı da aynı kâğıda çizilmeli">AutoCAD kâğıdına göre yeniden çiz</button>
+          <button id="compare-btn">Karşılaştır</button>
+        </div>
+        <div id="viewer"></div>
+        <div class="panels">
+          <div>
+            <h4>Ölçüler</h4>
+            <p class="muted small">
+              Ölç'e basıp iki noktaya tıklayın. Çizimdeki ölçü yazısını "Beklenen"e yazın; kâğıt üzerindeki
+              uzunluk × ölçek gösterilir. "Kalibre et" ölçeği bu ölçüye göre ayarlar (ör. sığdırılmış AutoCAD PDF'i).
+            </p>
+            <table id="measurements">
+              <thead><tr><th>Ad</th><th>Görünüm</th><th>Kâğıt (mm)</th><th>Ölçülen</th><th>Beklenen</th><th></th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div>
+            <h4>Karşılaştırma</h4>
+            <div id="compare-out" class="small muted">AutoCAD'den aynı paftanın PDF çıktısını yükleyip "Karşılaştır"a basın.</div>
+            <h4>Değerlendirme</h4>
+            <select id="verdict">
+              <option value="">—</option>
+              <option>İyi: AutoCAD çıktısıyla aynı sayılır</option>
+              <option>Kabul edilebilir: küçük farklar var</option>
+              <option>Yetersiz: işe yaramaz farklar var</option>
+            </select>
+            <textarea id="comment" rows="3" placeholder="Fark ettikleriniz (eksik yazı, yanlış çizgi tipi, yavaşlık…)"></textarea>
+            <button id="save-notes">Kaydet</button>
+          </div>
+        </div>
+      </section>
+    </main>
+    <dialog id="summary-dialog">
+      <p>Özet panoya kopyalandı. Bu metni sohbete yapıştırabilirsiniz.</p>
+      <textarea id="summary-text" rows="18" readonly></textarea>
+      <form method="dialog"><button>Kapat</button></form>
+    </dialog>
+    <script type="module" src="/static/app.js"></script>
+  </body>
+</html>

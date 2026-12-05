@@ -1,0 +1,6 @@
+work/
+static/vendor/
+fonts/
+plot-styles/
+__pycache__/
+.venv/
