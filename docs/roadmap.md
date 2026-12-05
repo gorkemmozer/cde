@@ -567,8 +567,12 @@ formunda yol etiketli "Konum", ayrıntıda yol, süzgeçte "Konum".
    **Yöntem (kullanıcı kararı 2026-12-05):** karar konuları kullanıcının kendi makinesinde ayrı bir
    deneme uygulamasıyla denenir, karardan sonra ürüne entegre edilir. DWG için `spikes/dwg-app`
    (yükle → ODA/LibreDWG → ezdxf vektör PDF → pdf.js'te bakış, ölçü, AutoCAD PDF'iyle F1 ve fark
-   resmi, sonuç özeti). Sırada aynı yöntemle 3B karşılaştırma; Revit BCF denemesi Revit'te yapılır.
-2. **Pilot kurulumu** (1.8b hazır, uygulama sonuna bırakıldı) ve **100 MB+ IFC ölçümü** (Faz 1
+   resmi, sonuç özeti). Revit BCF denemesi Revit'te yapılır.
+2. **3B karşılaştırma (ADR 0029 önerildi).** Deneme uygulaması `spikes/ifc-compare-app` (iki IFC →
+   GUID ile eşleme, geometri imzası, bilgi farkı, GUID'i değişmiş yedek eşleme, three.js'te renkli
+   gösterim, sonuç özeti). Kullanıcıdan: aynı modelin iki gerçek revizyonu ve değiştirmeden iki kez
+   dışa aktarılmış hali (GUID kararlılığı), en büyük model.
+3. **Pilot kurulumu** (1.8b hazır, uygulama sonuna bırakıldı) ve **100 MB+ IFC ölçümü** (Faz 1
    bitti tanımı).
 
 <details><summary>Fazın ilk taslağı (kapsam genişlemesi öncesi)</summary>
@@ -1178,6 +1182,18 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      tıklama sırasında düğme değişip tık kaybolabilirdi. → `useMemo` ile yalnızca veri değişince.
 141. **Mutasyon "başka projenin sürümü" denetimini yakalamadı:** test rastgele kimlik kullandığı
      için istek o satıra hiç ulaşmıyordu. → kişinin gerçekten görebildiği başka projedeki PDF ile test.
+
+### 5.44 3B karşılaştırma deneme uygulaması (2026-12-05)
+
+233. **Aynı model kendisiyle karşılaştırılınca 1–3 kiriş "geometrisi değişti" çıktı, koşudan koşuya
+     farklı öğeler.** İki sebep: (1) ifcopenshell 0.9 `use-world-coords` paylaşılan geometrili bazı
+     öğeleri metrelerce kaydırıyordu (tek iş parçacığında da) → yerel koordinat + `transformation.matrix`;
+     (2) boolean sonuçlarında üçgenlerin kullanmadığı, değeri değişen köşeler kutuyu bozuyordu → kutu
+     yalnızca kullanılan köşelerden (`spikes/ifc-compare-app/diff.py` `signature`). Dört okuma aynı.
+234. **Arayüz sonucu yoklarken yarım `result.json` okudu** (JSONDecodeError, iş "hata" sayıldı) →
+     sonuç geçici dosyaya yazılıp `replace` ile değiştirilir; iş sürerken bellekteki durum döner.
+235. **three.js npm paketinde `.min` derlemesi yok** (CDN'de de yok) → import map `three.module.js`;
+     yerel kopya yoksa sunucu CDN'e yönlendirir (import map tek adres ister).
 
 ### 5.43 DWG deneme uygulaması (2026-12-05)
 
