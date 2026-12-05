@@ -102,7 +102,9 @@ def load(path: Path, log) -> tuple[dict[str, Elem], dict]:
     log(f"{path.name}: açıldı {t_open:.1f} sn, {len(elems)} öğe bilgisi {t_info:.1f} sn")
 
     s = ifcopenshell.geom.settings()
-    s.set("use-world-coords", True)
+    # Dünya koordinatı ayarı (use-world-coords) ifcopenshell 0.9'da kararsız: aynı dosyanın iki
+    # okunuşunda paylaşılan geometrili bazı öğeler başka yerde çıkıyor (tek iş parçacığında da).
+    # Yerel koordinat + öğenin dönüşüm matrisi kararlı ve aynı sonucu veriyor.
     s.set("weld-vertices", True)
     it = ifcopenshell.geom.iterator(s, f, max(1, multiprocessing.cpu_count() - 1))
     t1 = time.time()
@@ -113,6 +115,8 @@ def load(path: Path, log) -> tuple[dict[str, Elem], dict]:
             el = elems.get(sh.guid)
             if el is not None and el.verts is None:
                 v = np.asarray(sh.geometry.verts, dtype=np.float64).reshape(-1, 3)
+                m = np.asarray(sh.transformation.matrix, dtype=np.float64).reshape(4, 4).T  # sütun öncelikli
+                v = v @ m[:3, :3].T + m[:3, 3]
                 fa = np.asarray(sh.geometry.faces, dtype=np.int64).reshape(-1, 3)
                 if len(fa):
                     el.verts, el.faces = v, fa
