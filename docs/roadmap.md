@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                                                                                                                                                     |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Son güncelleme     | 2026-12-05                                                                                                                                                                                          |
-| Faz                | **Faz 2** (Issues, işaretleme, DWG)                                                                                                                                                                 |
-| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–c (2.1 bekliyor)                                                                                            |
-| **Sıradaki dilim** | **2.12** faz sonu güvenlik/yetki denetimi. Açıklar (kullanıcı kararıyla sonra): DWG kararı (ADR 0026 önerildi; lisans teyidi ve ek örnekler bekleniyor) → 2.8, Revit BCF denemesi, 3B karşılaştırma |
-| `main`             | CI yeşil; birim 245, entegrasyon 246, e2e 89 (+ prod yığınına karşı)                                                                                                                                |
+|                    |                                                                                                                                                                                                                                        |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Son güncelleme     | 2026-12-05                                                                                                                                                                                                                             |
+| Faz                | **Faz 2** (Issues, işaretleme, DWG)                                                                                                                                                                                                    |
+| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–c (2.1 bekliyor)                                                                                                                               |
+| **Sıradaki dilim** | **2.12** faz sonu güvenlik/yetki denetimi. Açıklar (kullanıcı kararıyla sonra): DWG kararı (ADR 0026 önerildi: LibreDWG + ezdxf → vektör PDF; kullanıcının dosyalarıyla deneme bekleniyor) → 2.8, Revit BCF denemesi, 3B karşılaştırma |
+| `main`             | CI yeşil; birim 245, entegrasyon 246, e2e 89 (+ prod yığınına karşı)                                                                                                                                                                   |
 
 ### Şu an çalışan özellikler
 
@@ -319,7 +319,7 @@ Agreement – kurum içi dönüştürme serbest görünüyor, ticari ürüne gö
 
 | Dilim    | Durum                        | İçerik                                                                                                                                                                                                                                                   |
 | -------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2.1      | 🟡 2. tur ✅, karar bekliyor | DWG spike: 2. turda AutoCAD PDF referansıyla F1 0,91 (±1 mm), pafta ~1 dk (`spikes/dwg/README.md`); ADR 0026 önerildi (ücretsiz yol, vektör PDF türevi), lisans teyidi ve ek örnekler bekleniyor                                                         |
+| 2.1      | 🟡 2. tur ✅, karar bekliyor | DWG spike: 2. turda AutoCAD PDF referansıyla F1 0,91 (±1 mm), pafta ~1 dk (`spikes/dwg/README.md`); ADR 0026 önerildi (LibreDWG + ezdxf → vektör PDF türevi; LibreDWG F1'i ODA ile aynı), kullanıcı denemesi bekleniyor                                  |
 | 2.2      | ✅                           | Ortak kayıt altyapısı (ADR 0013): araç yetkileri (varsayılan yok) ve ayar ekranı, `records`/katılımcı/etkinlik, numara verme, görünürlük kuralları, bildirimler (zil + e-posta, Mailpit)                                                                 |
 | 2.3a     | ✅                           | Issues çekirdeği – veri ve API: kategori/tip (Türkçe varsayılanlar, yönetici ayarı), durum kuralları, öncelik, atanan/izleyici (kendi şirketi kuralı), termin, yorum, ekler (yükleme akışıyla), etkinlik, liste süzgeçleri, bildirimler                  |
 | 2.3b     | ✅                           | Issues arayüzü: "Issues" sekmesi (araç yetkisi olana), liste/süzgeç/arama, "Yeni Issue" (taslak/oluştur), ayrıntı paneli (durum, yayımla, düzenle, ekler ve görsel önizleme, yorum, etkinlik), Ayarlar'da kategori/tip; zil ve e-posta Issue'yu açar     |
@@ -559,7 +559,9 @@ formunda yol etiketli "Konum", ayrıntıda yol, süzgeçte "Konum".
 
 **Bekleyen kritik işler (kullanıcı kararı 2026-12-01: sonra yapılacak, unutulmamalı):**
 
-1. **DWG kararı (2.1 → ADR 0026, 2.8'in önkoşulu).** 2. tur (2026-12-04): kullanıcının yüklediği
+1. **DWG kararı (2.1 → ADR 0026, 2.8'in önkoşulu).** 2026-12-07: LibreDWG 0.15 denendi, kalite
+   ODA File Converter ile aynı, lisans sorunu yok → ADR 0026'da önerilen dönüştürücü LibreDWG;
+   kullanıcının dosyalarıyla doğrulanacak. 2. tur (2026-12-04): kullanıcının yüklediği
    HSP örneği ve AutoCAD LT PDF'iyle F1 0,91 (±1 mm) ölçüldü; ADR 0026 ücretsiz yolu öneriyor
    (ODA File Converter + ezdxf → vektör PDF türevi, mevcut PDF görüntüleyici). Onay için: ODA File
    Converter'ın kurum içi sunucuda kullanımının lisans teyidi; xref/SHX ağırlıklı 2–3 DWG ve ilk
@@ -1182,6 +1184,19 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      tıklama sırasında düğme değişip tık kaybolabilirdi. → `useMemo` ile yalnızca veri değişince.
 141. **Mutasyon "başka projenin sürümü" denetimini yakalamadı:** test rastgele kimlik kullandığı
      için istek o satıra hiç ulaşmıyordu. → kişinin gerçekten görebildiği başka projedeki PDF ile test.
+
+### 5.45 LibreDWG denemesi (2026-12-07)
+
+236. **LibreDWG ile pafta F1 0,43 çıktı, viewport içi (plan) hiç çizilmemişti; ölçek 1:1 okunuyordu.**
+     LibreDWG 0.15 DXF'te genel kâğıt görünümü ile içerik viewport'unun `id`/`status` değerlerini ters
+     yazıyor, ezdxf kimliği 1 olanı kâğıt sayıp çizmiyor. → kâğıdı 1:1 gösteren viewport genel görünüm
+     sayılıp yeniden numaralanır (`spikes/dwg-app/tools.py` `_fix_viewports`); F1 ODA ile aynı.
+237. **Türkçe harfler yazılarda `\U+0130` kaçışıyla çiziliyordu** (ODA ve LibreDWG çıktısında; HV3'te
+     ~250 yazı, 1. tur bulgusu 3) → okumadan sonra `\U+XXXX` gerçek harfe çevrilir (`_fix_text`,
+     INSERT öznitelikleri dahil). F1 ±1 mm 0,908 → 0,921.
+238. **Büyük dosyanın paftaları iki dönüştürücüde de yalnız anteti çizdi** (viewport'ların baktığı
+     model bölgesi boş; 1. tur bulgusu 5), pafta F1'i anlamsız kaldı → dönüştürücüler veri düzeyinde
+     karşılaştırıldı: 139.330 öğe, adsız blok numaraları dışında 7 farklı öğe.
 
 ### 5.44 3B karşılaştırma deneme uygulaması (2026-12-05)
 
