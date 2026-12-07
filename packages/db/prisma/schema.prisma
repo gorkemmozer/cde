@@ -32,11 +32,17 @@ enum PrincipalType {
 /// Araçlar (ADR 0013); yeni araç buraya ve `packages/shared/src/tools.ts`'e eklenir
 enum Tool {
   issues
+  rfis
 }
 
 enum ParticipantKind {
   assignee
   watcher
+  /// RFI (3.1a): yönetici, koordinatör, zorunlu ve isteğe bağlı inceleyen (yalnızca kişi)
+  manager
+  coordinator
+  reviewer
+  optional_reviewer
 }
 
 enum DerivativeKind {
@@ -85,6 +91,7 @@ model User {
   deletedRecords       Record[]                 @relation("RecordDelete")
   recordActivity       RecordActivity[]
   recordComments       RecordComment[]
+  rfiResponses         RfiResponse[]            @relation("RfiResponseAuthor")
   recordAttachments    RecordAttachment[]
   notifications        Notification[]
   folderSubscriptions  FolderSubscription[]
@@ -133,6 +140,8 @@ model Project {
   toolPermissions ToolPermission[]
   issueCategories IssueCategory[]
   issueSettings   IssueSettings?
+  rfiTypes        RfiType[]
+  rfiSettings     RfiSettings?
   rootCauseCats   IssueRootCauseCategory[]
   customFields    IssueCustomField[]
   issueTemplates  IssueTemplate[]
@@ -433,6 +442,8 @@ model Record {
   attachments   RecordAttachment[]
   uploads       Upload[]
   issue         Issue?
+  rfi           Rfi?
+  rfiResponses  RfiResponse[]
   placement     IssuePlacement?
   markups       Markup[]
 
@@ -875,6 +886,7 @@ model NotificationSettings {
   userId       String    @id @map("user_id") @db.Uuid
   issues       String    @default("immediate")
   files        String    @default("immediate")
+  rfis         String    @default("immediate")
   /// Özetin gönderileceği saat (0–23, varsayılan saat diliminde)
   digestHour   Int       @default(8) @map("digest_hour")
   lastDigestAt DateTime? @map("last_digest_at")
@@ -899,7 +911,100 @@ model Location {
   parent   Location?  @relation("LocationTree", fields: [parentId], references: [id], onDelete: Cascade)
   children Location[] @relation("LocationTree")
   issues   Issue[]
+  rfis     Rfi[]
 
   @@index([projectId, parentId])
   @@map("locations")
+}
+
+/// RFI tipi (3.1a, ADR 0030): iş akışı ve varsayılan katılımcılar
+model RfiType {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  projectId  String   @map("project_id") @db.Uuid
+  name       String
+  nameSearch String   @map("name_search")
+  /// default | coordinator
+  workflow   String
+  active     Boolean  @default(true)
+  isDefault  Boolean  @default(false) @map("is_default")
+  /// Varsayılan yönetici, koordinatör, inceleyenler, izleyiciler, termin (gün)
+  defaults   Json     @default("{}")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  rfis    Rfi[]
+
+  @@index([projectId])
+  @@map("rfi_types")
+}
+
+/// RFI'ya özgü alanlar (ortak `records` satırına bağlı)
+model Rfi {
+  recordId           String    @id @map("record_id") @db.Uuid
+  typeId             String    @map("type_id") @db.Uuid
+  /// default | coordinator (tip değişse de RFI açıldığı akışta kalır)
+  workflow           String
+  /// İncelemede/cevaplandı durumunun sahibi: manager | coordinator | reviewers
+  holder             String?
+  question           String
+  suggestedAnswer    String?   @map("suggested_answer")
+  officialResponse   String?   @map("official_response")
+  officialResponseAt DateTime? @map("official_response_at")
+  officialById       String?   @map("official_by_id") @db.Uuid
+  /// Yöneticinin atladığı zorunlu inceleyenler
+  skipped            String[]  @default([]) @db.Uuid
+  /// Kapanıştan önceki durum ve sahibi (yeniden açma)
+  reopenTo           Json?     @map("reopen_to")
+  dueDate            DateTime? @map("due_date") @db.Date
+  locationId         String?   @map("location_id") @db.Uuid
+  locationDetail     String?   @map("location_detail")
+  costImpact         String?   @map("cost_impact")
+  scheduleImpact     String?   @map("schedule_impact")
+  priority           String?
+  discipline         String?
+  category           String?
+  externalId         String?   @map("external_id")
+  submittedAt        DateTime? @map("submitted_at")
+  closedAt           DateTime? @map("closed_at")
+
+  record   Record    @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  type     RfiType   @relation(fields: [typeId], references: [id])
+  location Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+
+  @@index([typeId])
+  @@index([locationId])
+  @@index([dueDate])
+  @@map("rfis")
+}
+
+/// İnceleyen/koordinatör yanıtı: kişi başına bir yanıt, düzenlenebilir
+model RfiResponse {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  recordId  String   @map("record_id") @db.Uuid
+  authorId  String   @map("author_id") @db.Uuid
+  /// reviewer | optional_reviewer | coordinator
+  kind      String
+  body      String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  record Record @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  author User   @relation("RfiResponseAuthor", fields: [authorId], references: [id])
+
+  @@unique([recordId, authorId])
+  @@map("rfi_responses")
+}
+
+/// RFI gelişmiş ayarları (proje başına)
+model RfiSettings {
+  projectId              String   @id @map("project_id") @db.Uuid
+  reopenClosed           Boolean  @default(false) @map("reopen_closed")
+  closedVisibleToAll     Boolean  @default(true) @map("closed_visible_to_all")
+  openVisibleToReviewers Boolean  @default(true) @map("open_visible_to_reviewers")
+  editOfficialResponse   Boolean  @default(false) @map("edit_official_response")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("rfi_settings")
 }

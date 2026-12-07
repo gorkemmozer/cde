@@ -6,13 +6,14 @@ import {
   type PrincipalType,
   type Subject,
 } from './permissions.js';
+import { RFI_LEVEL_LABELS, RFI_LEVELS } from './rfis.js';
 
 /**
  * Araç yetkileri – ADR 0013. Her aracın sıralı seviyeleri vardır; kişinin seviyesi kendisine,
  * rolüne, şirketine veya tüm üyelere verilen girdilerin en yükseğidir. Proje yöneticisi her araçta
  * `admin`. Varsayılan yetki yoktur (kullanıcı kararı, klasörlerdeki gibi).
  */
-export const TOOLS = ['issues'] as const;
+export const TOOLS = ['issues', 'rfis'] as const;
 export const toolSchema = z.enum(TOOLS);
 export type Tool = z.infer<typeof toolSchema>;
 
@@ -27,13 +28,16 @@ export const ISSUE_LEVELS = [
 export const issueLevelSchema = z.enum(ISSUE_LEVELS);
 export type IssueLevel = z.infer<typeof issueLevelSchema>;
 
-export const TOOL_LEVELS = { issues: ISSUE_LEVELS } as const satisfies Record<
+export const TOOL_LEVELS = { issues: ISSUE_LEVELS, rfis: RFI_LEVELS } as const satisfies Record<
   Tool,
   readonly string[]
 >;
 export type ToolLevel<T extends Tool = Tool> = (typeof TOOL_LEVELS)[T][number];
 
-export const TOOL_LABELS: Record<Tool, string> = { issues: 'Sorunlar (Issues)' };
+export const TOOL_LABELS: Record<Tool, string> = {
+  issues: 'Sorunlar (Issues)',
+  rfis: 'Bilgi talepleri (RFI)',
+};
 export const TOOL_LEVEL_LABELS: { [T in Tool]: Record<ToolLevel<T>, string> } = {
   issues: {
     none: 'Erişim yok',
@@ -43,6 +47,7 @@ export const TOOL_LEVEL_LABELS: { [T in Tool]: Record<ToolLevel<T>, string> } = 
     manage: 'Sorunları yönet',
     admin: 'Yönetici',
   },
+  rfis: RFI_LEVEL_LABELS,
 };
 
 const rank = <T extends Tool>(tool: T, level: ToolLevel<T>) =>
