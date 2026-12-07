@@ -290,6 +290,7 @@ describe('bildirimler', () => {
   it('projeden çıkarılınca o projenin bildirimleri görünmez; e-posta tercihi okunur', async () => {
     expect((await call('can', 'GET', '/me/notification-settings')).body).toEqual({
       issues: 'off',
+      rfis: 'immediate',
       files: 'immediate',
       digestHour: 8,
     });

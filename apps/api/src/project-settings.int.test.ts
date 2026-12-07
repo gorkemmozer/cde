@@ -174,6 +174,7 @@ describe('bildirim e-posta ayarları', () => {
   it('kişi: konu başına mod, özet saati; eski Issues tercihi geriye dönük okunur', async () => {
     expect((await call('veli', 'GET', '/me/notification-settings')).body).toEqual({
       issues: 'immediate',
+      rfis: 'immediate',
       files: 'immediate',
       digestHour: 8,
     });
@@ -185,7 +186,11 @@ describe('bildirim e-posta ayarları', () => {
       files: 'daily',
       digestHour: 18,
     });
-    expect(res.body).toEqual({ issues: 'off', files: 'daily', digestHour: 18 });
+    expect(res.body).toEqual({ issues: 'off', rfis: 'immediate', files: 'daily', digestHour: 18 });
+    // Eski Issues tercihi RFI'yı etkilemez
+    expect((await emailModes(db, project.id, [id('veli')], 'rfis')).get(id('veli'))).toBe(
+      'immediate',
+    );
     expect(
       (await call('veli', 'PUT', '/me/notification-settings', { digestHour: 24 })).status,
     ).toBe(400);

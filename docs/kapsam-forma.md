@@ -92,14 +92,17 @@ Proje yöneticisinin tanımladığı **onay iş akışları** ile dosyaların in
 
 | Özellik                                                                                                                          | Durum | Faz     |
 | -------------------------------------------------------------------------------------------------------------------------------- | ----- | ------- |
-| Roller: Oluşturan, **RFI Yöneticisi**, Koordinatör, İnceleyenler (≤10), İzleyiciler; "ball in court"                             | ⏳    | 3       |
-| Durumlar: Taslak → Açık (gönderim bekliyor / yöneticide / koordinatörde / incelemede / cevaplandı) → Kapalı; yeniden açma; iptal | ⏳    | 3       |
-| **RFI tipleri** ve tip başına iş akışı (yönetici/koordinatör/inceleme yolu), özel alanlar                                        | ⏳    | 3       |
+| Roller: Oluşturan, **RFI Yöneticisi**, Koordinatör, İnceleyenler (≤10), İzleyiciler; "ball in court"                             | 🟡    | 3       |
+| Durumlar: Taslak → Açık (gönderim bekliyor / yöneticide / koordinatörde / incelemede / cevaplandı) → Kapalı; yeniden açma; iptal | 🟡    | 3       |
+| **RFI tipleri** ve tip başına iş akışı (yönetici/koordinatör/inceleme yolu), özel alanlar                                        | 🟡    | 3       |
 | Resmi cevap, inceleyen cevapları, yorumlar, ekler, referanslar (dosya/pafta pin)                                                 | ⏳    | 3       |
-| Termin, maliyet/süre etkisi, öncelik, disiplin, konum                                                                            | ⏳    | 3       |
+| Termin, maliyet/süre etkisi, öncelik, disiplin, konum                                                                            | 🟡    | 3       |
 | Kapanınca dağıtım ve RFI raporunu (PDF) klasöre kaydetme; dışa aktarma; arama/filtre                                             | ⏳    | 3       |
 | E-posta bildirimleri ve **e-postayla cevap**                                                                                     | ⏳    | 3       |
 | Projeler arası paylaşım (Bridge)                                                                                                 | ⏳    | sonrası |
+
+> 3.1a (2026-12-07): 🟡 satırlar API'de hazır (ADR 0030; iki iş akışı, ball in court, tipler,
+> resmi yanıt, alanlar); arayüz 3.1b'de, tip başına özel alanlar 3.1c'de.
 
 ## 6. Meetings (Toplantılar)
 

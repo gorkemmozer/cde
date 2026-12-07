@@ -208,6 +208,12 @@ kodu `spikes/`'ten içe aktarmaz.
   noktalar `apps/api/src/routes/locations.ts` (okuma üyelere, değişiklik yöneticiye; Issue'da
   kullanılan alt ağaç silinmez, 409). Issue `locationId` → API `location { id, path, ids }`
   (`toIssues`), süzgeç `locationIds` alt konumları kapsar; standart alan `location`
+- RFI 3.1a (ADR 0030): kurallar `packages/shared/src/rfis.ts` (`rfiTransitions` = Forma'nın iki iş
+  akışı tablosu, `ballInCourt`, `canViewRfi`, `canRespondRfi`, `canEditRfi`), API
+  `apps/api/src/routes/rfis.ts` + `rfis/service.ts` (`rfiAccess`, `loadVisibleRfi` görünmeyene 404).
+  Ball in court durumdan hesaplanıp her yazışta `assignee` katılımcısına yazılır (`syncBallInCourt`);
+  geçiş/yanıt/atlama satır kilidinde güncel durumla yeniden denetlenir (409). Yeni katılımcı türleri
+  `manager/coordinator/reviewer/optional_reviewer`; konum RFI'da kullanılıyorsa da silinmez
 - Güvenlik denetimi 2.12 (`docs/denetim/2.12-guvenlik-denetimi.md`, regresyon testleri
   `apps/api/src/security-2-12.int.test.ts`): kimlikle nesne eşleyen her yol (ör. BCF içe aktarma)
   eşleşeni görünürlük ve düzenleme kurallarıyla denetler, görünmeyenin varlığını söylemez; dışarıdan

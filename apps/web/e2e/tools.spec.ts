@@ -82,7 +82,7 @@ test('bildirim zili açılır, e-posta ayarları kaydedilir', async ({ browser }
   await expect(modal.getByRole('combobox', { name: 'Özet saati' })).toHaveValue('18:00');
   await expect
     .poll(() => api(page, 'GET', '/me/notification-settings'))
-    .toEqual({ issues: 'immediate', files: 'daily', digestHour: 18 });
+    .toEqual({ issues: 'immediate', rfis: 'immediate', files: 'daily', digestHour: 18 });
   // Diğer testler için geri al
   await api(page, 'PUT', '/me/notification-settings', { files: 'immediate', digestHour: 8 });
   await page.context().close();
