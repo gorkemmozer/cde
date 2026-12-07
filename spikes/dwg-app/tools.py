@@ -58,7 +58,14 @@ def find_oda() -> str | None:
 
 
 def find_libredwg() -> str | None:
-    return os.environ.get("LIBREDWG_DWG2DXF") or shutil.which("dwg2dxf")
+    if os.environ.get("LIBREDWG_DWG2DXF"):
+        return os.environ["LIBREDWG_DWG2DXF"]
+    # Bu klasörün altındaki libredwg\ (Windows paketi buraya açılabilir)
+    for name in ("dwg2dxf.exe", "dwg2dxf"):
+        hits = sorted(HERE.glob(f"libredwg*/**/{name}"))
+        if hits:
+            return str(hits[0])
+    return shutil.which("dwg2dxf")
 
 
 def support_dirs() -> dict[str, list[str]]:
@@ -157,13 +164,40 @@ def dwg_to_dxf(src: Path, dst_dir: Path, converter: str) -> tuple[Path, float, s
 # --- DXF bilgisi -------------------------------------------------------------------------------
 
 
+def _is_overall(vp) -> bool:
+    """Paftanın genel kâğıt görünümü: kâğıdı 1:1 gösterir (bakış yüksekliği = viewport yüksekliği,
+    bakış merkezi = viewport merkezi)."""
+    d = vp.dxf
+    tol = 1e-6 * max(abs(d.height), 1)
+    return (
+        abs(d.view_height - d.height) <= tol
+        and abs(d.view_center_point.x - d.center.x) <= tol
+        and abs(d.view_center_point.y - d.center.y) <= tol
+    )
+
+
 def _fix_viewports(doc) -> None:
-    # ODA bakış yönünü birim olmayan vektörle yazıyor (1. tur bulgusu): ezdxf üstten görünümü tanısın
     for lay in doc.layouts:
-        for vp in lay.query("VIEWPORT"):
+        vps = list(lay.query("VIEWPORT"))
+        for vp in vps:
+            # ODA bakış yönünü birim olmayan vektörle yazıyor (1. tur bulgusu): ezdxf üstten görünümü tanısın
             v = vp.dxf.view_direction_vector
             if v.x == 0 and v.y == 0 and v.z > 0 and v.z != 1:
                 vp.dxf.view_direction_vector = (0, 0, 1)
+        # LibreDWG (0.15) genel görünüm ile içerik viewport'unun kimlik/durumunu ters yazıyor; ezdxf
+        # kimliği 1 olanı "kâğıdın kendisi" sayıp içini çizmiyor. Genel görünüm tanınırsa ona 1,
+        # diğerlerine 2, 3… verilir (ODA çıktısında değişiklik olmaz).
+        overall = [vp for vp in vps if _is_overall(vp)]
+        if len(overall) == 1 and len(vps) > 1:
+            n = 2
+            for vp in vps:
+                if vp is overall[0]:
+                    vp.dxf.id, vp.dxf.status = 1, 1
+                else:
+                    vp.dxf.id = n
+                    if vp.dxf.status in (0, 1):
+                        vp.dxf.status = n
+                    n += 1
 
 
 def read_dxf(path: Path):

@@ -4,3 +4,4 @@ fonts/
 plot-styles/
 __pycache__/
 .venv/
+libredwg*/

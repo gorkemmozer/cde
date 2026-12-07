@@ -14,9 +14,16 @@ indirilmesidir.
 2. **ODA File Converter** (ücretsiz, kayıt ister): https://www.opendesign.com/guestfiles/oda_file_converter
    - Windows varsayılan yeri (`C:\Program Files\ODA\ODAFileConverter …`) kendiliğinden bulunur.
    - Başka yerdeyse: `ODA_CONVERTER` ortam değişkenine `ODAFileConverter.exe`'nin tam yolunu yazın.
-3. İsteğe bağlı **LibreDWG** (ODA'ya açık kaynak alternatif, GPLv3): `dwg2dxf` PATH'te ya da
-   `LIBREDWG_DWG2DXF` ortam değişkeninde olmalı. Windows derlemeleri:
-   https://github.com/LibreDWG/libredwg/releases
+3. **LibreDWG** (ODA'ya açık kaynak alternatif, GPLv3; 2026-12-07 denemesinde örnek paftada ODA ile
+   aynı uyum):
+   - Windows: https://github.com/LibreDWG/libredwg/releases/tag/0.15 sayfasından
+     `libredwg-0.15-win64.zip`'i indirip **bu klasörün içinde `libredwg` adlı bir klasöre** açın
+     (`spikes\dwg-app\libredwg\dwg2dxf.exe`). Kendiliğinden bulunur.
+   - macOS / Linux: kaynaktan derleyin (`./configure --disable-bindings && make && make install`) ya da
+     paket yöneticisi; `dwg2dxf` PATH'te olmalı.
+   - Başka bir yerdeyse: `LIBREDWG_DWG2DXF` ortam değişkenine `dwg2dxf`'in tam yolunu yazın.
+   - Üst satırda "LibreDWG ✓" görünmeli. Aynı DWG'yi iki dönüştürücüyle ayrı ayrı yükleyip
+     karşılaştırın.
 4. AutoCAD (LT) kuruluysa SHX yazı tipleri (`C:\Program Files\Autodesk\AutoCAD*\Fonts`) ve çizim
    stilleri (`%APPDATA%\Autodesk\…\Plotters\Plot Styles`) kendiliğinden kullanılır. Kurulu değilse
    SHX dosyalarını bu klasörde `fonts\`, CTB dosyalarını `plot-styles\` altına koyabilirsiniz.
@@ -63,6 +70,13 @@ Karar için en az 3–4 farklı tür:
 - SHX yazı tipi ağırlıklı (eski/yerel projelerden) bir dosya
 - Çok paftalı (birden çok layout) bir dosya ve kullandığınız en büyük (50 MB+) dosya
 - 2. turdaki HSP örneğinin "ceiling RCP", "MB_P", "L-P" layout'ları (AutoCAD PDF'leriyle)
+
+## LibreDWG notu
+
+LibreDWG 0.15 DXF çıktısında paftanın genel kâğıt görünümü ile içerik viewport'unun kimliğini ters
+yazıyor; düzeltilmezse viewport'un içi (plan) hiç çizilmiyor. Uygulama genel görünümü (kâğıdı 1:1
+gösteren viewport) tanıyıp kimlikleri düzeltir (`tools.py` `_fix_viewports`). Başka bir dosyada
+viewport içi boş çıkarsa bu bir sonuçtur, not edin.
 
 ## Karar soruları (ADR 0026)
 
