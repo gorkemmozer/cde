@@ -25,7 +25,7 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 | Faz                | **Faz 2** (Issues, işaretleme, DWG)                                                                                                                                                                                                                                       |
 | Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–c, 2.12a–b (2.1 bekliyor)                                                                                                                                                         |
 | **Sıradaki dilim** | **Faz 3** (RFI, Reviews, Transmittals, Revit eklentisi) ya da pilot kurulumu. Açıklar (kullanıcı kararıyla sonra): DWG kararı (ADR 0026 önerildi: LibreDWG + ezdxf → vektör PDF; kullanıcının dosyalarıyla deneme bekleniyor) → 2.8, Revit BCF denemesi, 3B karşılaştırma |
-| `main`             | CI yeşil; birim 247, entegrasyon 254, e2e 89 (+ prod yığınına karşı)                                                                                                                                                                                                      |
+| `main`             | CI yeşil; birim 250, entegrasyon 258, e2e 89 (+ prod yığınına karşı)                                                                                                                                                                                                      |
 
 ### Şu an çalışan özellikler
 
