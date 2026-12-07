@@ -1,0 +1,900 @@
+// RFI uç noktaları (dilim 3.1a, ADR 0030): yapılandırma, tipler, ayarlar, oluşturma, liste, ayrıntı,
+// düzenleme, iş akışı geçişleri, yanıtlar, inceleyen atlama, yorumlar.
+import {
+  canCreateRfi,
+  canEditRfi,
+  canRespondRfi,
+  canViewRfi,
+  createCommentSchema,
+  createRfiSchema,
+  pendingReviewers,
+  rfiConfigSchema,
+  rfiDetailSchema,
+  rfiListSchema,
+  rfiRoles,
+  rfiSchema,
+  rfiSettingsSchema,
+  rfiTransitionRequestSchema,
+  rfiTransitions,
+  rfiTypeSchema,
+  rfiResponseRequestSchema,
+  RFI_TRANSITIONS,
+  saveRfiTypeSchema,
+  searchKey,
+  sortByName,
+  updateRfiSchema,
+  type RfiState,
+  type RfiStatus,
+  type RfiType,
+  type RfiWorkflow,
+} from '@cde/shared';
+import { Prisma, type PrismaClient } from '@cde/db';
+import type { FastifyInstance } from 'fastify';
+import type { ZodTypeProvider } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import { getActor, type Actor } from '../access/access.js';
+import { audit } from '../access/audit.js';
+import { assertPrincipal, displayName } from '../access/principals.js';
+import { conflict, forbidden, HttpError, notFound } from '../http/errors.js';
+import type { JobQueue } from '../infra/jobs.js';
+import { createRecord, notifyRecord, queueEmails, withRecordRetry } from '../records/service.js';
+import {
+  assertRfiPeople,
+  ensureDefaultRfiType,
+  loadRfiSettings,
+  loadVisibleRfi,
+  rfiAccess,
+  rfiInclude,
+  rfiState,
+  syncBallInCourt,
+  toRfis,
+  writePeople,
+} from '../rfis/service.js';
+import type { UserStore } from './me.js';
+
+type Tx = Prisma.TransactionClient;
+const projectParams = z.object({ projectId: z.uuid() });
+const idParams = z.object({ id: z.uuid() });
+const badRequest = (code: string, message: string) => new HttpError(400, code, message);
+const dateIn = (d: string | null | undefined) => (d ? new Date(`${d}T00:00:00Z`) : null);
+
+const typeDefaults = (v: unknown): RfiType['defaults'] => {
+  const d = (v && typeof v === 'object' ? v : {}) as Partial<RfiType['defaults']>;
+  return {
+    managerId: d.managerId ?? null,
+    coordinatorId: d.coordinatorId ?? null,
+    reviewers: d.reviewers ?? [],
+    optionalReviewers: d.optionalReviewers ?? [],
+    watchers: d.watchers ?? [],
+    dueDays: d.dueDays ?? null,
+  };
+};
+const toType = (t: {
+  id: string;
+  name: string;
+  workflow: string;
+  active: boolean;
+  isDefault: boolean;
+  defaults: unknown;
+}): RfiType => ({
+  id: t.id,
+  name: t.name,
+  workflow: t.workflow as RfiWorkflow,
+  active: t.active,
+  isDefault: t.isDefault,
+  defaults: typeDefaults(t.defaults),
+});
+
+export function rfiRoutes({
+  db,
+  users,
+  jobs,
+}: {
+  db: PrismaClient;
+  users: UserStore;
+  jobs: JobQueue;
+}) {
+  return async (app: FastifyInstance) => {
+    const r = app.withTypeProvider<ZodTypeProvider>();
+
+    /** Tip ve ayar değişiklikleri: proje yöneticisi (RFI aracında `admin`) */
+    const requireRfiAdmin = async (actor: Actor, projectId: string) => {
+      const access = await rfiAccess(db, actor, projectId);
+      if (access.level !== 'admin') throw forbidden();
+      return access;
+    };
+
+    const loadRow = (tx: Tx | PrismaClient, id: string) =>
+      tx.record.findUniqueOrThrow({ where: { id }, include: rfiInclude });
+
+    // --- Yapılandırma, tipler, ayarlar ---
+
+    r.get(
+      '/projects/:projectId/rfi-config',
+      { schema: { params: projectParams, response: { 200: rfiConfigSchema } } },
+      async (request) => {
+        const actor = await getActor(request, users);
+        const { projectId } = request.params;
+        const access = await rfiAccess(db, actor, projectId);
+        if (access.level === 'none') throw forbidden();
+        await ensureDefaultRfiType(db, projectId);
+        const types = await db.rfiType.findMany({ where: { projectId } });
+        return {
+          types: sortByName(types)
+            .filter((t) => access.level === 'admin' || t.active)
+            .map(toType),
+          settings: access.settings,
+          level: access.level,
+        };
+      },
+    );
+
+    const assertTypePeople = async (
+      projectId: string,
+      d: Parameters<typeof assertRfiPeople>[2] & {
+        watchers?:
+          | readonly { principalType: 'member' | 'role' | 'company'; principalId: string }[]
+          | undefined;
+      },
+    ) => {
+      await assertRfiPeople(db, projectId, d);
+      for (const w of d.watchers ?? [])
+        await assertPrincipal(db, projectId, w.principalType, w.principalId);
+    };
+
+    r.post(
+      '/projects/:projectId/rfi-types',
+      {
+        schema: {
+          params: projectParams,
+          body: saveRfiTypeSchema,
+          response: { 201: rfiTypeSchema },
+        },
+      },
+      async (request, reply) => {
+        const actor = await getActor(request, users);
+        const { projectId } = request.params;
+        await requireRfiAdmin(actor, projectId);
+        await ensureDefaultRfiType(db, projectId);
+        const b = request.body;
+        await assertTypePeople(projectId, b.defaults);
+        const created = await db.$transaction(async (tx) => {
+          if ((await tx.rfiType.count({ where: { projectId } })) >= 200)
+            throw badRequest('too_many_types', 'En çok 200 RFI tipi');
+          if (b.isDefault)
+            await tx.rfiType.updateMany({ where: { projectId }, data: { isDefault: false } });
+          const t = await tx.rfiType.create({
+            data: {
+              projectId,
+              name: b.name,
+              nameSearch: searchKey(b.name),
+              workflow: b.workflow,
+              active: b.active,
+              isDefault: b.isDefault,
+              defaults: typeDefaults(b.defaults) as Prisma.InputJsonObject,
+            },
+          });
+          await audit(tx, {
+            projectId,
+            actorId: actor.id,
+            action: 'rfi_type.create',
+            entityType: 'rfi_type',
+            entityId: t.id,
+            data: { name: b.name, workflow: b.workflow },
+          });
+          return t;
+        });
+        return reply.code(201).send(toType(created));
+      },
+    );
+
+    r.patch(
+      '/rfi-types/:id',
+      {
+        schema: {
+          params: idParams,
+          body: saveRfiTypeSchema.partial(),
+          response: { 200: rfiTypeSchema },
+        },
+      },
+      async (request) => {
+        const actor = await getActor(request, users);
+        const row = await db.rfiType.findUnique({ where: { id: request.params.id } });
+        if (!row) throw notFound('RFI tipi');
+        await requireRfiAdmin(actor, row.projectId).catch((err: unknown) => {
+          throw err instanceof HttpError && err.statusCode === 404 ? notFound('RFI tipi') : err;
+        });
+        const b = request.body;
+        if (b.defaults) await assertTypePeople(row.projectId, b.defaults);
+        // Varsayılan tip pasife alınamaz, varsayılanlıktan doğrudan çıkarılamaz (başkası varsayılan yapılır)
+        if ((row.isDefault && b.active === false) || (row.isDefault && b.isDefault === false))
+          throw conflict('Varsayılan tip pasife alınamaz; önce başka bir tipi varsayılan yapın');
+        const updated = await db.$transaction(async (tx) => {
+          if (b.isDefault)
+            await tx.rfiType.updateMany({
+              where: { projectId: row.projectId },
+              data: { isDefault: false },
+            });
+          const t = await tx.rfiType.update({
+            where: { id: row.id },
+            data: {
+              ...(b.name !== undefined && { name: b.name, nameSearch: searchKey(b.name) }),
+              ...(b.workflow !== undefined && { workflow: b.workflow }),
+              ...(b.active !== undefined && { active: b.active }),
+              ...(b.isDefault !== undefined && { isDefault: b.isDefault }),
+              ...(b.defaults !== undefined && {
+                defaults: {
+                  ...typeDefaults(row.defaults),
+                  ...b.defaults,
+                } as Prisma.InputJsonObject,
+              }),
+            },
+          });
+          await audit(tx, {
+            projectId: row.projectId,
+            actorId: actor.id,
+            action: 'rfi_type.update',
+            entityType: 'rfi_type',
+            entityId: row.id,
+            data: { fields: Object.keys(b) },
+          });
+          return t;
+        });
+        return toType(updated);
+      },
+    );
+
+    r.put(
+      '/projects/:projectId/rfi-settings',
+      {
+        schema: {
+          params: projectParams,
+          body: rfiSettingsSchema.partial(),
+          response: { 200: rfiSettingsSchema },
+        },
+      },
+      async (request) => {
+        const actor = await getActor(request, users);
+        const { projectId } = request.params;
+        await requireRfiAdmin(actor, projectId);
+        const next = { ...(await loadRfiSettings(db, projectId)) };
+        for (const [k, val] of Object.entries(request.body))
+          if (typeof val === 'boolean') next[k as keyof typeof next] = val;
+        await db.$transaction(async (tx) => {
+          await tx.rfiSettings.upsert({
+            where: { projectId },
+            create: { projectId, ...next },
+            update: next,
+          });
+          await audit(tx, {
+            projectId,
+            actorId: actor.id,
+            action: 'rfi.settings',
+            entityType: 'project',
+            entityId: projectId,
+            data: request.body,
+          });
+        });
+        return next;
+      },
+    );
+
+    // --- RFI'lar ---
+
+    r.post(
+      '/projects/:projectId/rfis',
+      { schema: { params: projectParams, body: createRfiSchema, response: { 201: rfiSchema } } },
+      async (request, reply) => {
+        const actor = await getActor(request, users);
+        const { projectId } = request.params;
+        const access = await rfiAccess(db, actor, projectId);
+        if (!canCreateRfi(access.level)) throw forbidden();
+        await ensureDefaultRfiType(db, projectId);
+        const b = request.body;
+        const type = b.typeId
+          ? await db.rfiType.findUnique({ where: { id: b.typeId } })
+          : await db.rfiType.findFirst({ where: { projectId, isDefault: true } });
+        if (!type || type.projectId !== projectId)
+          throw badRequest('invalid_type', 'RFI tipi bulunamadı');
+        if (!type.active) throw badRequest('inactive_type', 'Bu tip pasif; RFI açılamaz');
+        const d = typeDefaults(type.defaults);
+        const people = {
+          managerId: b.managerId !== undefined ? b.managerId : d.managerId,
+          coordinatorId:
+            type.workflow === 'coordinator'
+              ? b.coordinatorId !== undefined
+                ? b.coordinatorId
+                : d.coordinatorId
+              : null,
+          reviewers: b.reviewers ?? d.reviewers,
+          optionalReviewers: b.optionalReviewers ?? d.optionalReviewers,
+          watchers: b.watchers ?? d.watchers,
+        };
+        await assertRfiPeople(db, projectId, people);
+        for (const w of people.watchers)
+          await assertPrincipal(db, projectId, w.principalType, w.principalId);
+        if (b.locationId) await assertLocation(db, projectId, b.locationId);
+        if (!b.draft && !people.managerId)
+          throw badRequest('manager_required', 'Göndermek için bir RFI yöneticisi seçin');
+
+        const { id, emailIds } = await withRecordRetry(() =>
+          db.$transaction(async (tx) => {
+            const submitted = !b.draft;
+            const record = await createRecord(tx, {
+              projectId,
+              tool: 'rfis',
+              title: b.title,
+              status: submitted ? 'submitted' : 'draft',
+              createdById: actor.id,
+              published: submitted,
+              participants: [],
+            });
+            await writePeople(tx, record.id, people);
+            await tx.rfi.create({
+              data: {
+                recordId: record.id,
+                typeId: type.id,
+                workflow: type.workflow,
+                holder: submitted ? 'manager' : null,
+                question: b.question,
+                suggestedAnswer: b.suggestedAnswer ?? null,
+                dueDate: dateIn(b.dueDate) ?? (submitted ? dueFrom(d.dueDays) : null),
+                locationId: b.locationId ?? null,
+                locationDetail: b.locationDetail ?? null,
+                costImpact: b.costImpact ?? null,
+                scheduleImpact: b.scheduleImpact ?? null,
+                priority: b.priority ?? null,
+                discipline: b.discipline ?? null,
+                category: b.category ?? null,
+                externalId: b.externalId ?? null,
+              },
+            });
+            const row = await loadRow(tx, record.id);
+            await syncBallInCourt(tx, record.id, rfiState(row));
+            await audit(tx, {
+              projectId,
+              actorId: actor.id,
+              action: 'rfi.create',
+              entityType: 'record',
+              entityId: record.id,
+              data: { number: record.number, title: record.title, submitted },
+            });
+            const emailIds = submitted
+              ? await notifyRecord(tx, {
+                  recordId: record.id,
+                  kind: 'record.published',
+                  actorId: actor.id,
+                })
+              : [];
+            return { id: record.id, emailIds };
+          }),
+        );
+        await queueEmails(jobs, request.log, emailIds);
+        const [rfi] = await toRfis(db, [await loadRow(db, id)], access);
+        if (!rfi) throw notFound('RFI');
+        return reply.code(201).send(rfi);
+      },
+    );
+
+    r.get(
+      '/projects/:projectId/rfis',
+      { schema: { params: projectParams, response: { 200: rfiListSchema } } },
+      async (request) => {
+        const actor = await getActor(request, users);
+        const { projectId } = request.params;
+        const access = await rfiAccess(db, actor, projectId);
+        const rows = await db.record.findMany({
+          where: { projectId, tool: 'rfis', deletedAt: null },
+          include: rfiInclude,
+          orderBy: { number: 'desc' },
+        });
+        const visible = rows.filter((row) =>
+          canViewRfi(rfiState(row), access.subject, access.level, access.settings),
+        );
+        return { items: await toRfis(db, visible, access), canCreate: canCreateRfi(access.level) };
+      },
+    );
+
+    r.get(
+      '/rfis/:id',
+      { schema: { params: idParams, response: { 200: rfiDetailSchema } } },
+      async (request) => {
+        const actor = await getActor(request, users);
+        const v = await loadVisibleRfi(db, actor, request.params.id);
+        const [rfi] = await toRfis(db, [v.row], v);
+        if (!rfi) throw notFound('RFI');
+        const user = { select: { id: true, name: true, username: true } } as const;
+        const [responses, activity, comments] = await Promise.all([
+          db.rfiResponse.findMany({
+            where: { recordId: v.row.id },
+            include: { author: user },
+            orderBy: { createdAt: 'asc' },
+          }),
+          db.recordActivity.findMany({
+            where: { recordId: v.row.id },
+            include: { actor: user },
+            orderBy: { createdAt: 'asc' },
+          }),
+          db.recordComment.findMany({
+            where: { recordId: v.row.id, deletedAt: null },
+            include: { author: user },
+            orderBy: { createdAt: 'asc' },
+          }),
+        ]);
+        return {
+          rfi,
+          responses: responses.map((x) => ({
+            id: x.id,
+            author: { id: x.author.id, name: displayName(x.author) },
+            kind: x.kind as 'reviewer' | 'optional_reviewer' | 'coordinator',
+            body: x.body,
+            createdAt: x.createdAt.toISOString(),
+            updatedAt: x.updatedAt.toISOString(),
+          })),
+          activity: [
+            ...activity.map((a) => ({
+              id: `a${a.id}`,
+              kind: a.kind,
+              actor: { id: a.actor.id, name: displayName(a.actor) },
+              createdAt: a.createdAt.toISOString(),
+              data: (a.data ?? {}) as Record<string, unknown>,
+            })),
+            ...comments.map((c) => ({
+              id: `c${c.id}`,
+              kind: 'comment',
+              actor: { id: c.author.id, name: displayName(c.author) },
+              createdAt: c.createdAt.toISOString(),
+              data: { body: c.body },
+            })),
+          ].sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+        };
+      },
+    );
+
+    r.patch(
+      '/rfis/:id',
+      { schema: { params: idParams, body: updateRfiSchema, response: { 200: rfiSchema } } },
+      async (request) => {
+        const actor = await getActor(request, users);
+        const v = await loadVisibleRfi(db, actor, request.params.id);
+        if (!canEditRfi(v.state, v.subject, v.level)) throw forbidden();
+        const b = request.body;
+        const projectId = v.row.projectId;
+        if (b.typeId !== undefined && b.typeId !== v.row.rfi?.typeId) {
+          // Tip yalnızca taslakta değişir (iş akışı açıldıktan sonra sabit)
+          if (v.state.status !== 'draft') throw conflict('Tip yalnızca taslakta değiştirilebilir');
+          const t = await db.rfiType.findUnique({ where: { id: b.typeId } });
+          if (!t || t.projectId !== projectId || !t.active)
+            throw badRequest('invalid_type', 'RFI tipi bulunamadı');
+        }
+        await assertRfiPeople(db, projectId, b);
+        for (const w of b.watchers ?? [])
+          await assertPrincipal(db, projectId, w.principalType, w.principalId);
+        if (b.locationId) await assertLocation(db, projectId, b.locationId);
+
+        await db.$transaction(async (tx) => {
+          await lockRecord(tx, v.row.id);
+          const row = await loadRow(tx, v.row.id);
+          const s = rfiState(row);
+          if (!canEditRfi(s, v.subject, v.level))
+            throw conflict('RFI bu arada değişti; yeniden açın');
+          // İnceleme sürerken inceleyen listesi değişirse yanıt bekleyenler de değişir (top yeniden hesaplanır)
+          await writePeople(tx, row.id, b);
+          const typeChange: Prisma.RfiUncheckedUpdateInput =
+            b.typeId !== undefined
+              ? {
+                  typeId: b.typeId,
+                  workflow: (await tx.rfiType.findUniqueOrThrow({ where: { id: b.typeId } }))
+                    .workflow,
+                }
+              : {};
+          await tx.rfi.update({
+            where: { recordId: row.id },
+            data: {
+              ...typeChange,
+              ...(b.question !== undefined && { question: b.question }),
+              ...(b.suggestedAnswer !== undefined && { suggestedAnswer: b.suggestedAnswer }),
+              ...(b.dueDate !== undefined && { dueDate: dateIn(b.dueDate) }),
+              ...(b.locationId !== undefined && { locationId: b.locationId }),
+              ...(b.locationDetail !== undefined && { locationDetail: b.locationDetail }),
+              ...(b.costImpact !== undefined && { costImpact: b.costImpact }),
+              ...(b.scheduleImpact !== undefined && { scheduleImpact: b.scheduleImpact }),
+              ...(b.priority !== undefined && { priority: b.priority }),
+              ...(b.discipline !== undefined && { discipline: b.discipline }),
+              ...(b.category !== undefined && { category: b.category }),
+              ...(b.externalId !== undefined && { externalId: b.externalId }),
+            },
+          });
+          if (b.title !== undefined)
+            await tx.record.update({ where: { id: row.id }, data: { title: b.title } });
+          else await tx.record.update({ where: { id: row.id }, data: { updatedAt: new Date() } });
+          await syncBallInCourt(tx, row.id, rfiState(await loadRow(tx, row.id)));
+          const fields = Object.keys(b);
+          await tx.recordActivity.create({
+            data: { recordId: row.id, actorId: actor.id, kind: 'rfi_fields', data: { fields } },
+          });
+          await audit(tx, {
+            projectId,
+            actorId: actor.id,
+            action: 'rfi.update',
+            entityType: 'record',
+            entityId: row.id,
+            data: { fields },
+          });
+        });
+        const after = await loadVisibleRfi(db, actor, v.row.id);
+        const [rfi] = await toRfis(db, [after.row], after);
+        if (!rfi) throw notFound('RFI');
+        return rfi;
+      },
+    );
+
+    r.post(
+      '/rfis/:id/transitions',
+      {
+        schema: {
+          params: idParams,
+          body: rfiTransitionRequestSchema,
+          response: { 200: rfiSchema },
+        },
+      },
+      async (request) => {
+        const actor = await getActor(request, users);
+        const v = await loadVisibleRfi(db, actor, request.params.id);
+        const b = request.body;
+        const find = (s: RfiState) =>
+          rfiTransitions(s, v.subject, v.level, v.settings).find(
+            (t) => t.action === b.action && (t.target ?? undefined) === (b.target ?? undefined),
+          );
+        if (!find(v.state)) throw forbidden();
+        const emailIds = await db.$transaction(async (tx) => {
+          // Aynı anda iki geçiş: ikincisi güncel durumda yeniden denetlenir (2.12 deseni)
+          await lockRecord(tx, v.row.id);
+          const row = await loadRow(tx, v.row.id);
+          const s = rfiState(row);
+          const t = find(s);
+          if (!t) throw conflict('RFI bu arada değişti; yeniden açın');
+          const rfi = row.rfi;
+          if (!rfi) throw notFound('RFI');
+          const now = new Date();
+          const data: Prisma.RfiUpdateInput = { holder: t.toHolder };
+          const recordData: Prisma.RecordUpdateInput = { status: t.to };
+
+          switch (t.action) {
+            case 'submit': {
+              if (!s.managerId)
+                throw badRequest('manager_required', 'Göndermek için bir RFI yöneticisi seçin');
+              const d = typeDefaults(
+                (await tx.rfiType.findUnique({ where: { id: rfi.typeId } }))?.defaults,
+              );
+              if (!rfi.dueDate && d.dueDays !== null) data.dueDate = dueFrom(d.dueDays);
+              if (!row.publishedAt) recordData.publishedAt = now;
+              break;
+            }
+            case 'open':
+            case 'forward':
+              if (t.toHolder === 'reviewers' && s.reviewers.length === 0)
+                throw badRequest(
+                  'reviewers_required',
+                  'İncelemeye açmak için en az bir inceleyen seçin',
+                );
+              if (t.toHolder === 'coordinator' && !s.coordinatorId)
+                throw badRequest('coordinator_required', 'Koordinatör seçin');
+              if (t.action === 'open' && !rfi.submittedAt) data.submittedAt = now;
+              break;
+            case 'answer': {
+              // Koordinatör yanıtı resmi yanıt olur
+              const text = b.officialResponse?.trim();
+              if (!text) throw badRequest('response_required', 'Yanıt metnini yazın');
+              await tx.rfiResponse.upsert({
+                where: { recordId_authorId: { recordId: row.id, authorId: actor.id } },
+                create: { recordId: row.id, authorId: actor.id, kind: 'coordinator', body: text },
+                update: { body: text, kind: 'coordinator' },
+              });
+              Object.assign(data, {
+                officialResponse: text,
+                officialResponseAt: now,
+                officialById: actor.id,
+              });
+              break;
+            }
+            case 'close': {
+              const official = await officialResponseFor(
+                tx,
+                row.id,
+                s.status,
+                rfi.officialResponse,
+                b,
+                v.settings.editOfficialResponse,
+              );
+              Object.assign(data, {
+                officialResponse: official,
+                officialResponseAt: now,
+                officialById: actor.id,
+                closedAt: now,
+                reopenTo: { status: s.status, holder: s.holder } as Prisma.InputJsonObject,
+              });
+              break;
+            }
+            case 'reopen':
+              data.closedAt = null;
+              data.reopenTo = Prisma.DbNull;
+              break;
+            case 'return':
+            case 'void':
+              break;
+          }
+          await tx.rfi.update({ where: { recordId: row.id }, data });
+          await tx.record.update({ where: { id: row.id }, data: recordData });
+          if (b.comment?.trim())
+            await tx.recordComment.create({
+              data: { recordId: row.id, authorId: actor.id, body: b.comment.trim() },
+            });
+          await tx.recordActivity.create({
+            data: {
+              recordId: row.id,
+              actorId: actor.id,
+              kind: 'rfi_status',
+              data: { action: t.action, from: s.status, to: t.to, holder: t.toHolder },
+            },
+          });
+          await syncBallInCourt(tx, row.id, rfiState(await loadRow(tx, row.id)));
+          await audit(tx, {
+            projectId: row.projectId,
+            actorId: actor.id,
+            action: 'rfi.transition',
+            entityType: 'record',
+            entityId: row.id,
+            data: { action: t.action, from: s.status, to: t.to },
+          });
+          return notifyRecord(tx, {
+            recordId: row.id,
+            kind: t.action === 'submit' && !row.publishedAt ? 'record.published' : 'record.updated',
+            actorId: actor.id,
+            data: { action: t.action, status: t.to },
+          });
+        });
+        await queueEmails(jobs, request.log, emailIds);
+        const after = await loadVisibleRfi(db, actor, v.row.id).catch(() => null);
+        // Geçişten sonra artık göremiyorsa (ör. taslağa döndü) 404 yerine son halini oluşturucu olarak ver
+        const target = after ?? { ...v, row: await loadRow(db, v.row.id) };
+        const [rfi] = await toRfis(db, [target.row], target);
+        if (!rfi) throw notFound('RFI');
+        return rfi;
+      },
+    );
+
+    // Yanıt: zorunlu inceleyen top kendisindeyken, isteğe bağlı inceleyen açıkken. Son zorunlu yanıt
+    // RFI'yı cevaplandıya geçirir (varsayılan akışta yöneticiye, koordinatörlüde koordinatöre).
+    r.put(
+      '/rfis/:id/response',
+      {
+        schema: { params: idParams, body: rfiResponseRequestSchema, response: { 200: rfiSchema } },
+      },
+      async (request) => {
+        const actor = await getActor(request, users);
+        const v = await loadVisibleRfi(db, actor, request.params.id);
+        if (!canRespondRfi(v.state, v.subject)) throw forbidden();
+        const emailIds = await db.$transaction(async (tx) => {
+          await lockRecord(tx, v.row.id);
+          const row = await loadRow(tx, v.row.id);
+          const s = rfiState(row);
+          if (!canRespondRfi(s, v.subject)) throw conflict('RFI bu arada değişti; yeniden açın');
+          const kind = s.reviewers.includes(actor.id) ? 'reviewer' : 'optional_reviewer';
+          await tx.rfiResponse.upsert({
+            where: { recordId_authorId: { recordId: row.id, authorId: actor.id } },
+            create: { recordId: row.id, authorId: actor.id, kind, body: request.body.body },
+            update: { body: request.body.body },
+          });
+          await tx.recordActivity.create({
+            data: { recordId: row.id, actorId: actor.id, kind: 'rfi_response', data: { kind } },
+          });
+          const ids = await advanceIfAnswered(tx, row.id, actor.id);
+          await tx.record.update({ where: { id: row.id }, data: { updatedAt: new Date() } });
+          await audit(tx, {
+            projectId: row.projectId,
+            actorId: actor.id,
+            action: 'rfi.respond',
+            entityType: 'record',
+            entityId: row.id,
+            data: { kind },
+          });
+          return ids;
+        });
+        await queueEmails(jobs, request.log, emailIds);
+        const after = await loadVisibleRfi(db, actor, v.row.id);
+        const [rfi] = await toRfis(db, [after.row], after);
+        if (!rfi) throw notFound('RFI');
+        return rfi;
+      },
+    );
+
+    r.post(
+      '/rfis/:id/reviewers/:userId/skip',
+      {
+        schema: {
+          params: z.object({ id: z.uuid(), userId: z.uuid() }),
+          response: { 200: rfiSchema },
+        },
+      },
+      async (request) => {
+        const actor = await getActor(request, users);
+        const v = await loadVisibleRfi(db, actor, request.params.id);
+        if (!rfiRoles(v.state, v.subject, v.level).has('manager')) throw forbidden();
+        const { userId } = request.params;
+        const emailIds = await db.$transaction(async (tx) => {
+          await lockRecord(tx, v.row.id);
+          const row = await loadRow(tx, v.row.id);
+          const s = rfiState(row);
+          if (
+            s.status !== 'in_review' ||
+            s.holder !== 'reviewers' ||
+            !pendingReviewers(s).includes(userId)
+          )
+            throw conflict('Bu inceleyen şu an atlanamaz');
+          await tx.rfi.update({
+            where: { recordId: row.id },
+            data: { skipped: [...s.skipped, userId] },
+          });
+          await tx.recordActivity.create({
+            data: {
+              recordId: row.id,
+              actorId: actor.id,
+              kind: 'rfi_skip',
+              data: { reviewerId: userId },
+            },
+          });
+          await audit(tx, {
+            projectId: row.projectId,
+            actorId: actor.id,
+            action: 'rfi.skip',
+            entityType: 'record',
+            entityId: row.id,
+            data: { reviewerId: userId },
+          });
+          return advanceIfAnswered(tx, row.id, actor.id);
+        });
+        await queueEmails(jobs, request.log, emailIds);
+        const after = await loadVisibleRfi(db, actor, v.row.id);
+        const [rfi] = await toRfis(db, [after.row], after);
+        if (!rfi) throw notFound('RFI');
+        return rfi;
+      },
+    );
+
+    r.post(
+      '/rfis/:id/comments',
+      {
+        schema: {
+          params: idParams,
+          body: createCommentSchema,
+          response: { 201: z.object({ id: z.uuid() }) },
+        },
+      },
+      async (request, reply) => {
+        const actor = await getActor(request, users);
+        const v = await loadVisibleRfi(db, actor, request.params.id);
+        if (v.state.deleted || v.state.status === 'void')
+          throw conflict("Geçersiz sayılan RFI'ya yorum yazılamaz");
+        const { body } = request.body;
+        const { id, emailIds } = await db.$transaction(async (tx) => {
+          const c = await tx.recordComment.create({
+            data: { recordId: v.row.id, authorId: actor.id, body },
+          });
+          await tx.record.update({ where: { id: v.row.id }, data: { updatedAt: new Date() } });
+          await audit(tx, {
+            projectId: v.row.projectId,
+            actorId: actor.id,
+            action: 'rfi.comment',
+            entityType: 'record',
+            entityId: v.row.id,
+            data: { commentId: c.id },
+          });
+          const emailIds = await notifyRecord(tx, {
+            recordId: v.row.id,
+            kind: 'record.comment',
+            actorId: actor.id,
+            data: { excerpt: body.slice(0, 200) },
+          });
+          return { id: c.id, emailIds };
+        });
+        await queueEmails(jobs, request.log, emailIds);
+        return reply.code(201).send({ id });
+      },
+    );
+
+    /** Yanıt bekleyen zorunlu inceleyen kalmadıysa RFI'yı cevaplandıya geçirir */
+    async function advanceIfAnswered(tx: Tx, recordId: string, actorId: string): Promise<string[]> {
+      const row = await loadRow(tx, recordId);
+      const s = rfiState(row);
+      if (
+        s.status === 'in_review' &&
+        s.holder === 'reviewers' &&
+        pendingReviewers(s).length === 0
+      ) {
+        const t = RFI_TRANSITIONS[s.workflow].find(
+          (x) => x.action === 'answer' && x.by === 'reviewer',
+        );
+        if (t) {
+          await tx.rfi.update({ where: { recordId }, data: { holder: t.toHolder } });
+          await tx.record.update({ where: { id: recordId }, data: { status: t.to } });
+          await tx.recordActivity.create({
+            data: {
+              recordId,
+              actorId,
+              kind: 'rfi_status',
+              data: { action: 'answer', from: s.status, to: t.to, holder: t.toHolder },
+            },
+          });
+          await syncBallInCourt(tx, recordId, rfiState(await loadRow(tx, recordId)));
+          return notifyRecord(tx, {
+            recordId,
+            kind: 'record.updated',
+            actorId,
+            data: { action: 'answer', status: t.to },
+          });
+        }
+      }
+      await syncBallInCourt(tx, recordId, s);
+      return [];
+    }
+  };
+}
+
+/** Termin: gönderimden itibaren takvim günü (iş günü takvimi yok, ADR 0030) */
+function dueFrom(days: number | null): Date | null {
+  if (days === null) return null;
+  const d = new Date();
+  d.setUTCHours(0, 0, 0, 0);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d;
+}
+
+async function lockRecord(tx: Tx, id: string) {
+  await tx.$queryRaw`SELECT 1 FROM records WHERE id = ${id}::uuid FOR UPDATE`;
+}
+
+async function assertLocation(db: PrismaClient, projectId: string, id: string) {
+  const loc = await db.location.findUnique({ where: { id } });
+  if (!loc || loc.projectId !== projectId) throw badRequest('invalid_location', 'Konum bulunamadı');
+}
+
+/**
+ * Kapanışta resmi yanıt: erken kapatmada (gönderim bekliyor) yöneticinin yazdığı metin zorunlu;
+ * cevaplandıdan kapatmada seçilen yanıtların metni ya da (ayar açıksa) düzenlenen metin; seçim ve
+ * metin yoksa var olan (koordinatörün) resmi yanıtı.
+ */
+async function officialResponseFor(
+  tx: Tx,
+  recordId: string,
+  from: RfiStatus,
+  existing: string | null,
+  b: { officialResponse?: string | undefined; responseIds?: string[] | undefined },
+  editAllowed: boolean,
+): Promise<string> {
+  const text = b.officialResponse?.trim();
+  if (from === 'submitted') {
+    if (!text) throw badRequest('response_required', 'Erken kapatmak için resmi yanıtı yazın');
+    return text;
+  }
+  if (text) {
+    if (!editAllowed)
+      throw new HttpError(
+        403,
+        'forbidden',
+        'Resmi yanıt düzenlenemez; yanıtlardan seçin (ayar kapalı)',
+      );
+    return text;
+  }
+  if (b.responseIds?.length) {
+    const picked = await tx.rfiResponse.findMany({
+      where: { recordId, id: { in: b.responseIds } },
+      orderBy: { createdAt: 'asc' },
+    });
+    if (picked.length !== new Set(b.responseIds).size)
+      throw badRequest('invalid_response', 'Seçilen yanıt bulunamadı');
+    return picked.map((p) => p.body).join('\n\n');
+  }
+  if (existing) return existing;
+  throw badRequest('response_required', 'Resmi yanıt için en az bir yanıt seçin');
+}

@@ -110,6 +110,7 @@ export function notificationRoutes(db: PrismaClient, users: UserStore) {
         const b = request.body;
         const next = {
           issues: b.issues ?? cur.issues,
+          rfis: b.rfis ?? cur.rfis,
           files: b.files ?? cur.files,
           digestHour: b.digestHour ?? cur.digestHour,
         };

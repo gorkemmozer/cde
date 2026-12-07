@@ -5,7 +5,15 @@ import { toolAtLeast, type IssueLevel } from './tools.js';
  * Ortak kayıt (Issue, ileride RFI…) görünürlük ve işlem kuralları – ADR 0013. Bugün yalnızca
  * Issues seviyeleri; yeni araç kendi seviye eşlemesini ekler.
  */
-export const PARTICIPANT_KINDS = ['assignee', 'watcher'] as const;
+export const PARTICIPANT_KINDS = [
+  'assignee',
+  'watcher',
+  // RFI (3.1a, ADR 0030): yönetici, koordinatör, zorunlu ve isteğe bağlı inceleyen
+  'manager',
+  'coordinator',
+  'reviewer',
+  'optional_reviewer',
+] as const;
 export type ParticipantKind = (typeof PARTICIPANT_KINDS)[number];
 
 export interface Participant {

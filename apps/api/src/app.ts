@@ -25,6 +25,7 @@ import { zipDownloadRoutes } from './routes/zip-download.js';
 import { stampRoutes } from './routes/stamps.js';
 import { activityLogRoutes } from './routes/activity-log.js';
 import { locationRoutes } from './routes/locations.js';
+import { rfiRoutes } from './routes/rfis.js';
 import { issueFilterRoutes } from './routes/issue-filters.js';
 import { issueExportRoutes } from './routes/issue-export.js';
 import { issueBcfRoutes } from './routes/issue-bcf.js';
@@ -95,6 +96,7 @@ export function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
   app.register(stampRoutes(deps));
   app.register(activityLogRoutes(deps));
   app.register(locationRoutes(deps));
+  app.register(rfiRoutes(deps));
   app.register(issueFilterRoutes(deps));
   app.register(issueExportRoutes(heavyDeps));
   app.register(issueBcfRoutes(heavyDeps));

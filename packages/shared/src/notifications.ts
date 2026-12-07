@@ -30,16 +30,18 @@ export const EMAIL_MODE_LABELS: Record<EmailMode, string> = {
   off: 'Kapalı',
 };
 
-/** E-posta konuları: Issue bildirimleri ve klasör abonelikleri */
-export const NOTIFICATION_TOPICS = ['issues', 'files'] as const;
+/** E-posta konuları: Issue ve RFI bildirimleri, klasör abonelikleri */
+export const NOTIFICATION_TOPICS = ['issues', 'rfis', 'files'] as const;
 export type NotificationTopic = (typeof NOTIFICATION_TOPICS)[number];
 export const NOTIFICATION_TOPIC_LABELS: Record<NotificationTopic, string> = {
   issues: 'Issues',
+  rfis: 'RFI',
   files: 'Klasör abonelikleri',
 };
 
 export const notificationSettingsSchema = z.object({
   issues: emailModeSchema,
+  rfis: emailModeSchema,
   files: emailModeSchema,
   /** Günlük özetin saati (0–23) */
   digestHour: z.number().int().min(0).max(23),
@@ -47,6 +49,7 @@ export const notificationSettingsSchema = z.object({
 export type NotificationSettings = z.infer<typeof notificationSettingsSchema>;
 export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   issues: 'immediate',
+  rfis: 'immediate',
   files: 'immediate',
   digestHour: 8,
 };

@@ -231,7 +231,7 @@ function ToolPermissionsPanel({ projectId, tool }: { projectId: string; tool: To
   const companies = useCompanies();
   const levels = grantableToolLevels(tool).map((value) => ({
     value,
-    label: TOOL_LEVEL_LABELS[tool][value],
+    label: (TOOL_LEVEL_LABELS[tool] as Record<string, string>)[value] ?? value,
   }));
   const [type, setType] = useState<PrincipalType>('member');
   const [target, setTarget] = useState<string | null>(null);

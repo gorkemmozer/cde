@@ -12,7 +12,7 @@ export interface NotificationMail {
   data: Record<string, unknown>;
 }
 
-const TOOL_PREFIX: Record<string, string> = { issues: 'Issue' };
+const TOOL_PREFIX: Record<string, string> = { issues: 'Issue', rfis: 'RFI' };
 const str = (v: unknown) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
 /** Başlıkta satır sonu, e-posta başlığına (header) sızmasın */
 const oneLine = (s: string) => s.replace(/[\r\n\t]+/g, ' ').trim();
@@ -57,6 +57,17 @@ function composeFileMail(n: NotificationMail, root: string) {
   return { subject, text, html };
 }
 
+/** Araç sayfasının yolu (proje altında) */
+const TOOL_PATH: Record<string, string> = { issues: 'issues', rfis: 'rfis' };
+
+function recordLink(root: string, n: NotificationMail) {
+  if (!n.projectId) return root;
+  const path = TOOL_PATH[str(n.data.tool)];
+  return n.recordId && path
+    ? `${root}/projects/${n.projectId}/${path}/${n.recordId}`
+    : `${root}/projects/${n.projectId}`;
+}
+
 /** Bildirimden e-posta konusu ve gövdesi (Türkçe; düz metin + basit HTML) */
 export function composeNotificationMail(n: NotificationMail, appUrl: string) {
   if (n.kind === FILE_NOTIFICATION_KIND) return composeFileMail(n, appUrl.replace(/\/$/, ''));
@@ -67,12 +78,8 @@ export function composeNotificationMail(n: NotificationMail, appUrl: string) {
   const project = oneLine(str(d.projectName));
   const actor = oneLine(str(d.actorName));
   const root = appUrl.replace(/\/$/, '');
-  // Issue bildirimi doğrudan kaydı açar
-  const link = !n.projectId
-    ? root
-    : n.recordId && str(d.tool) === 'issues'
-      ? `${root}/projects/${n.projectId}/issues/${n.recordId}`
-      : `${root}/projects/${n.projectId}`;
+  // Kayıt bildirimi doğrudan kaydı açar
+  const link = recordLink(root, n);
   const subject = oneLine(`[CDE] ${project} · ${ref} ${title}: ${what}`);
   const line = `${actor} – ${ref} "${title}" ${what}.`;
   const text = `${line}\n\nProje: ${project}\n${link}\n\n${FOOTER}`;
@@ -104,12 +111,7 @@ export function notificationLine(n: NotificationMail, appUrl: string) {
   const what = NOTIFICATION_TEXT[n.kind] ?? 'güncellendi';
   return {
     text: oneLine(`${str(d.actorName)} – ${ref} "${str(d.title)}" ${what}`),
-    link:
-      n.projectId && n.recordId && str(d.tool) === 'issues'
-        ? `${root}/projects/${n.projectId}/issues/${n.recordId}`
-        : n.projectId
-          ? `${root}/projects/${n.projectId}`
-          : root,
+    link: recordLink(root, n),
     project: oneLine(str(d.projectName)),
   };
 }

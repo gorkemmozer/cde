@@ -25,6 +25,7 @@ export async function loadNotificationSettings(
   if (row)
     return {
       issues: emailModeSchema.catch('immediate').parse(row.issues),
+      rfis: emailModeSchema.catch('immediate').parse(row.rfis),
       files: emailModeSchema.catch('immediate').parse(row.files),
       digestHour: row.digestHour,
     };
