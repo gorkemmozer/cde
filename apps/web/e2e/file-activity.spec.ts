@@ -82,10 +82,10 @@ test('viewer alt klasörleriyle abone olur; editor yükleyince tek bildirim geli
   // Aboneliği bırakır
   await viewer.goto(`/projects/${project.id}`);
   await viewer.getByRole('button', { name: 'Abone olundu' }).click();
-  await viewer
-    .getByRole('dialog', { name: 'Abonelik: Proje Dosyaları' })
-    .getByRole('button', { name: 'Aboneliği bırak' })
-    .click();
+  const dialog = viewer.getByRole('dialog', { name: 'Abonelik: Proje Dosyaları' });
+  await dialog.getByRole('button', { name: 'Aboneliği bırak' }).click();
+  // Pencere kapanırken içindeki "Abone ol" düğmesi de görünür (iki eşleşme): önce kapanmasını bekle
+  await expect(dialog).toBeHidden();
   await expect(viewer.getByRole('button', { name: 'Abone ol' })).toBeVisible();
   await viewer.context().close();
 });
