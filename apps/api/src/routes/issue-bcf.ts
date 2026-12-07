@@ -9,10 +9,15 @@ import {
   bcfPreviewSchema,
   bcfPriorityToIssue,
   bcfStatusToIssue,
+  canChangeIssueStatus,
+  canRecord,
+  canViewRecord,
+  cleanFileName,
   contentTypeFor,
   derivativeKindsFor,
   toolAtLeast,
   type BcfTopicPreview,
+  type IssueStatus,
   type PrincipalRef,
 } from '@cde/shared';
 import type { FastifyInstance } from 'fastify';
@@ -26,7 +31,15 @@ import { BcfFormatError, readBcf, type BcfTopic } from '../bcf/bcf.js';
 import { forbidden, HttpError, notFound } from '../http/errors.js';
 import type { JobQueue } from '../infra/jobs.js';
 import type { FileStorage } from '../infra/storage.js';
-import { issueAccess, resolvePlacement, typeVisibleTo } from '../issues/service.js';
+import {
+  issueAccess,
+  issueInclude,
+  issueState,
+  resolvePlacement,
+  typeVisibleTo,
+  type IssueAccess,
+} from '../issues/service.js';
+import { activeStatuses } from '../issues/config.js';
 import { createRecord, notifyRecord, queueEmails, withRecordRetry } from '../records/service.js';
 import { assertAssignable } from './issues.js';
 import type { UserStore } from './me.js';
@@ -81,25 +94,45 @@ export function issueBcfRoutes({
       }
     };
 
-    /** Konu kimliğiyle eşleşen Issue'lar: dışa aktarılmış (kimlik = Issue) ya da daha önce alınmış */
-    const existingIssues = async (projectId: string, guids: string[]) => {
+    /**
+     * Konu kimliğiyle eşleşen Issue'lar: dışa aktarılmış (kimlik = Issue) ya da daha önce alınmış.
+     * Görünürlük Issue kurallarıyla (tip görünürlüğü dahil) hesaplanır: görünmeyen eşleşmenin
+     * numarası/durumu söylenmez ve güncellenmez (2.12 bulgu 1).
+     */
+    const existingIssues = async (projectId: string, guids: string[], access: IssueAccess) => {
       const rows = await db.record.findMany({
         where: {
           projectId,
           tool: 'issues',
           OR: [{ id: { in: guids } }, { issue: { bcfGuid: { in: guids } } }],
         },
-        select: { id: true, number: true, deletedAt: true, issue: { select: { bcfGuid: true } } },
+        include: issueInclude,
       });
-      return (guid: string) => rows.find((r) => r.id === guid || r.issue?.bcfGuid === guid) ?? null;
+      return (guid: string): Existing | null => {
+        const row = rows.find((r) => r.id === guid || r.issue?.bcfGuid === guid);
+        if (!row) return null;
+        const state = issueState(row, access);
+        const visible = canViewRecord(access.level, state, access.subject);
+        return {
+          id: row.id,
+          number: row.number,
+          deletedAt: row.deletedAt,
+          status: row.status as IssueStatus,
+          visible,
+          editable: visible && canRecord(access.level, state, access.subject, 'edit'),
+        };
+      };
     };
 
-    const topicError = (t: BcfTopic, existing: { deletedAt: Date | null } | null) => {
+    const topicError = (t: BcfTopic, existing: Existing | null) => {
       if (!t.title.trim()) return 'Başlık yok';
       if (t.title.length > TITLE_MAX) return `Başlık ${TITLE_MAX} karakteri aşıyor`;
       if ((t.description ?? '').length > DESCRIPTION_MAX)
         return `Açıklama ${DESCRIPTION_MAX} karakteri aşıyor`;
+      if (existing && !existing.visible)
+        return 'Bu konunun kimliği projede başka bir kayıtla çakışıyor; içe aktarılamaz';
       if (existing?.deletedAt) return 'Bu Issue silinmiş; içe aktarmak için önce geri yükleyin';
+      if (existing && !existing.editable) return "Bu Issue'yu düzenleme yetkiniz yok";
       return null;
     };
 
@@ -115,7 +148,7 @@ export function issueBcfRoutes({
       },
       async (request) => {
         const actor = await getActor(request, users);
-        const { projectId } = await load(actor, request.params.id);
+        const { projectId, access } = await load(actor, request.params.id);
         const bcf = parse(request.body.file);
         const errors = [...bcf.problems];
         if (bcf.topics.length === 0) errors.push('BCF dosyasında konu (Issue) yok');
@@ -124,6 +157,7 @@ export function issueBcfRoutes({
         const find = await existingIssues(
           projectId,
           bcf.topics.map((t) => t.guid),
+          access,
         );
         const topics: BcfTopicPreview[] = bcf.topics.slice(0, BCF_IMPORT_LIMIT).map((t) => {
           const existing = find(t.guid);
@@ -139,11 +173,13 @@ export function issueBcfRoutes({
               : null,
             comments: t.comments.length,
             attachments: t.documents.length + t.viewpoints.filter((v) => v.snapshot).length,
-            existing: existing && {
-              id: existing.id,
-              number: existing.number,
-              deleted: existing.deletedAt !== null,
-            },
+            existing: existing?.visible
+              ? {
+                  id: existing.id,
+                  number: existing.number,
+                  deleted: existing.deletedAt !== null,
+                }
+              : null,
             error: topicError(t, existing),
           };
         });
@@ -186,6 +222,7 @@ export function issueBcfRoutes({
         const find = await existingIssues(
           projectId,
           bcf.topics.map((t) => t.guid),
+          access,
         );
         // AssignedTo e-postası projedeki doğrulanmış üyeyle eşleşirse ona atanır
         const members = await db.projectMember.findMany({
@@ -197,6 +234,7 @@ export function issueBcfRoutes({
             ? members.find((m) => m.user.email?.toLowerCase() === email.toLowerCase())?.userId
             : undefined;
 
+        const active = await activeStatuses(db, projectId);
         const created: string[] = [];
         const updated: string[] = [];
         const failed: { guid: string; message: string }[] = [];
@@ -228,7 +266,7 @@ export function issueBcfRoutes({
             const result = await withRecordRetry(() =>
               db.$transaction((tx) =>
                 existing
-                  ? updateFromTopic(tx, actor, projectId, existing.id, t, placement)
+                  ? updateFromTopic(tx, actor, projectId, existing.id, t, placement, access, active)
                   : createFromTopic(tx, actor, projectId, newType(), t, assignee, placement),
               ),
             );
@@ -261,6 +299,15 @@ export function issueBcfRoutes({
 }
 
 type Placement = Awaited<ReturnType<typeof resolvePlacement>> | null;
+interface Existing {
+  id: string;
+  number: number;
+  deletedAt: Date | null;
+  status: IssueStatus;
+  /** Kişi bu Issue'yu görebilir mi (görmüyorsa varlığı söylenmez) */
+  visible: boolean;
+  editable: boolean;
+}
 
 const commentBody = (c: BcfTopic['comments'][number]) =>
   `${c.text}\n\n— ${c.author || 'BCF'}, ${c.date.toISOString().slice(0, 10)} (BCF)`;
@@ -326,14 +373,32 @@ async function updateFromTopic(
   recordId: string,
   t: BcfTopic,
   placement: Placement,
+  access: IssueAccess,
+  active: readonly IssueStatus[],
 ) {
-  const row = await tx.record.findUniqueOrThrow({
-    where: { id: recordId },
-    include: { issue: true },
-  });
+  // Önizleme/eşleme ile yazma arasında silinmiş ya da yetki değişmiş olabilir: satır kilitlenip
+  // kurallar güncel halde yeniden denetlenir
+  await tx.$queryRaw`SELECT 1 FROM records WHERE id = ${recordId}::uuid FOR UPDATE`;
+  const row = await tx.record.findUniqueOrThrow({ where: { id: recordId }, include: issueInclude });
+  const state = issueState(row, access);
+  if (!canViewRecord(access.level, state, access.subject))
+    throw new HttpError(
+      400,
+      'invalid_topic',
+      'Bu konunun kimliği projede başka bir kayıtla çakışıyor; içe aktarılamaz',
+    );
+  if (row.deletedAt)
+    throw new HttpError(409, 'deleted', 'Bu Issue silinmiş; içe aktarmak için önce geri yükleyin');
+  if (!canRecord(access.level, state, access.subject, 'edit'))
+    throw new HttpError(403, 'forbidden', "Bu Issue'yu düzenleme yetkiniz yok");
   const status = bcfStatusToIssue(t.status);
-  // Açık/kapalı dışındaki iç durumlar (ör. Devam ediyor) BCF "açık" dediğinde korunur
-  const nextStatus = status === 'closed' ? 'closed' : row.status === 'closed' ? 'open' : row.status;
+  const from = row.status as IssueStatus;
+  // Taslağın durumu BCF ile değişmez (yayımlama yalnızca Issue ekranından). Açık/kapalı dışındaki
+  // iç durumlar (ör. Devam ediyor) BCF "açık" dediğinde korunur.
+  const nextStatus: IssueStatus =
+    from === 'draft' ? 'draft' : status === 'closed' ? 'closed' : from === 'closed' ? 'open' : from;
+  if (!canChangeIssueStatus(access.level, state, access.subject, from, nextStatus, active))
+    throw new HttpError(403, 'forbidden', 'Bu durum değişikliğine yetkiniz yok');
   const fields: string[] = [];
   if (row.title !== t.title.trim()) fields.push('title');
   if (row.status !== nextStatus) fields.push('status');
@@ -424,7 +489,8 @@ async function saveAttachments(
     ).map((a) => a.name),
   );
   for (const f of files) {
-    const name = (f.name.split(/[\\/]/).pop() ?? 'ek').slice(0, 200) || 'ek';
+    // Ad dosyadan gelir (BCF 3.0'da serbest metin): normal yükleme kuralıyla temizlenir (2.12 bulgu 11)
+    const name = cleanFileName(f.name);
     if (existing.has(name)) continue;
     existing.add(name);
     const storageKey = `projects/${projectId}/records/${recordId}/${randomUUID()}/${name}`;

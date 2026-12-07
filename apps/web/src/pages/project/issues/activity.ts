@@ -60,6 +60,8 @@ export function activityText(kind: string, data: Record<string, unknown>): strin
           : (FIELD_LABELS[field] ?? field);
       // Uzun ve kişi kimliği içeren alanlarda yalnızca değiştiği söylenir
       if (['description', 'assignee', 'watchers'].includes(field)) return `${label} değiştirdi`;
+      // Görünmeyen klasördeki dosyaya yerleşim: ad gösterilmez (sunucu süzer, 2.12 bulgu 3)
+      if (field === 'placement' && data.hidden) return `${label} değiştirdi`;
       return `${label} değiştirdi: ${show(field, data.from)} → ${show(field, data.to)}`;
     }
     default:

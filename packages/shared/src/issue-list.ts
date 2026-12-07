@@ -253,4 +253,9 @@ export const issueExportSchema = z
 export type IssueExportInput = z.input<typeof issueExportSchema>;
 
 /** Hesap tablosu/CSV hücresinde formül çalıştırmayı önler (CSV/XLSX enjeksiyonu) */
-export const neutralizeFormula = (v: string) => (/^[=+\-@\t\r]/.test(v) ? `'${v}` : v);
+/**
+ * Hesap tablosunda formül sayılabilecek hücreyi metne çevirir. Baştaki boşluklar atlanarak bakılır
+ * (bazı programlar " =1+1"i de formül sayar) ve tam genişlikli ＝＋－＠ de sayılır (2.12 not B-3).
+ */
+const FORMULA = /^[\t\r]|^[\s\u00a0\u3000]*[=+\-@\uff1d\uff0b\uff0d\uff20]/;
+export const neutralizeFormula = (v: string) => (FORMULA.test(v) ? `'${v}` : v);

@@ -2,7 +2,7 @@
 // (release_2_1, release_3_0); yazılan dosyalar yerelde xmllint ile XSD'ye karşı doğrulandı (§5.32).
 import type { BcfVersion, Vec3 } from '@cde/shared';
 import { XMLParser } from 'fast-xml-parser';
-import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
+import { strFromU8, strToU8, Unzip, UnzipInflate, zipSync, type Zippable } from 'fflate';
 import { randomUUID } from 'node:crypto';
 
 export interface BcfDocument {
@@ -198,12 +198,72 @@ export function writeBcf(topics: BcfTopic[], version: BcfVersion): Uint8Array {
 
 // --- Okuma ---
 
-/** Zip açılırken sınırlar (zip bombası) */
-const MAX_ENTRY_BYTES = 50 * 1024 * 1024;
-const MAX_TOTAL_BYTES = 200 * 1024 * 1024;
+/**
+ * Zip açılırken sınırlar (zip bombası). Başlıktaki boyut saldırganın elinde olduğundan **gerçekten
+ * açılan** bayt sayılır; açma eşzamanlı olduğu için (olay döngüsü) toplam ve oran sınırı süreyi de
+ * sınırlar (2.12 bulgu 2).
+ */
+export const BCF_UNZIP_LIMITS = {
+  entryBytes: 50 * 1024 * 1024,
+  totalBytes: 100 * 1024 * 1024,
+  /** Girdi başına açılan / sıkıştırılmış oranı (XML ~10–20×); küçük girdiler için taban */
+  ratio: 100,
+  ratioFloorBytes: 1024 * 1024,
+} as const;
+
+/** Akışla açar; sınır aşılınca açmayı durdurup `BcfFormatError` fırlatır */
+function unzipLimited(bytes: Uint8Array): Record<string, Uint8Array> {
+  const L = BCF_UNZIP_LIMITS;
+  const out: Record<string, Uint8Array> = {};
+  let total = 0;
+  let stop: BcfFormatError | null = null;
+  const uz = new Unzip((file) => {
+    if (stop || file.name.endsWith('/')) return;
+    const max = Math.min(L.entryBytes, Math.max(L.ratioFloorBytes, (file.size ?? 0) * L.ratio));
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    file.ondata = (err, data, final) => {
+      if (stop) return;
+      if (err) {
+        stop = new BcfFormatError('Dosya BCF (zip) değil ya da bozuk');
+        return;
+      }
+      size += data.length;
+      total += data.length;
+      if (size > max || total > L.totalBytes) {
+        stop = new BcfFormatError('BCF dosyası açıldığında çok büyük');
+        stop.unzippedBytes = total;
+        file.terminate();
+        return;
+      }
+      chunks.push(data);
+      if (final) {
+        const buf = new Uint8Array(size);
+        let o = 0;
+        for (const c of chunks) {
+          buf.set(c, o);
+          o += c.length;
+        }
+        out[file.name] = buf;
+      }
+    };
+    file.start();
+  });
+  uz.register(UnzipInflate);
+  // Girdi küçük parçalarla verilir: tek çağrıda tüm girdi açılırsa sınır ancak sonunda görülür.
+  // Deflate en çok ~1032× sıkıştırır; 16 KB girdi en çok ~16 MB çıktı üretir.
+  const STEP = 16 * 1024;
+  for (let i = 0; i < bytes.length && !stop; i += STEP)
+    uz.push(bytes.subarray(i, i + STEP), i + STEP >= bytes.length);
+  if (stop) throw stop;
+  return out;
+}
 const GUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
-export class BcfFormatError extends Error {}
+export class BcfFormatError extends Error {
+  /** Zip sınırı aşıldığında, durana kadar açılan bayt (test ve günlük için) */
+  unzippedBytes?: number;
+}
 
 const ARRAYS = new Set([
   'Comment',
@@ -276,17 +336,9 @@ export interface ParsedBcf {
 
 /** BCF zip baytlarını okur; desteklenmeyen sürüm/bozuk dosyada `BcfFormatError` */
 export function readBcf(bytes: Uint8Array): ParsedBcf {
-  let total = 0;
   let entries: Record<string, Uint8Array>;
   try {
-    entries = unzipSync(bytes, {
-      filter: (f) => {
-        total += f.originalSize;
-        if (f.originalSize > MAX_ENTRY_BYTES || total > MAX_TOTAL_BYTES)
-          throw new BcfFormatError('BCF dosyası açıldığında çok büyük');
-        return !f.name.endsWith('/');
-      },
-    });
+    entries = unzipLimited(bytes);
   } catch (err) {
     if (err instanceof BcfFormatError) throw err;
     throw new BcfFormatError('Dosya BCF (zip) değil ya da bozuk');

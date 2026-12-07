@@ -49,6 +49,7 @@ import type { JobQueue } from '../infra/jobs.js';
 import { PRESIGN_TTL_SECONDS, type FileStorage } from '../infra/storage.js';
 import {
   ensureIssueTypes,
+  filterPlacementActivity,
   issueAccess,
   issueInclude,
   issueState,
@@ -217,12 +218,16 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
 
     // --- Kategori ve tipler ---
 
-    const loadTypes = async (projectId: string) => {
+    /** Kategori/tip listesi; `visible` verilirse yalnızca görünen tipler (2.12 bulgu 8) */
+    const loadTypes = async (projectId: string, visible: ReadonlySet<string> | null = null) => {
       const cats = await db.issueCategory.findMany({
         where: { projectId },
         include: { types: true },
       });
-      return sortByName(cats).map((c) => ({
+      const shown = cats
+        .map((c) => ({ ...c, types: c.types.filter((t) => !visible || visible.has(t.id)) }))
+        .filter((c) => !visible || c.types.length > 0);
+      return sortByName(shown).map((c) => ({
         id: c.id,
         name: c.name,
         active: c.active,
@@ -242,9 +247,10 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
       async (request) => {
         const actor = await getActor(request, users);
         const { projectId } = request.params;
-        await issueAccess(db, actor, projectId);
+        const access = await issueAccess(db, actor, projectId);
+        if (access.level === 'none') throw forbidden();
         await ensureIssueTypes(db, projectId);
-        return loadTypes(projectId);
+        return loadTypes(projectId, access.level === 'admin' ? null : access.visibleTypes);
       },
     );
 
@@ -568,7 +574,11 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
             data: { body: c.body },
           })),
         ].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-        return { issue, attachments: attachments.map(toAttachment), activity: feed };
+        return {
+          issue,
+          attachments: attachments.map(toAttachment),
+          activity: await filterPlacementActivity(db, v.row.projectId, v.subject, feed),
+        };
       },
     );
 
@@ -671,9 +681,14 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
         const placement = b.placement
           ? await resolvePlacement(db, actor, v.row.projectId, b.placement)
           : b.placement;
+        // Etkinliğe dosya kimliğiyle yazılır; okurken klasörü göremeyene ad gösterilmez (2.12 bulgu 3)
         const oldPlacement = v.row.placement
-          ? `${v.row.placement.document.name} v${v.row.placement.version.number}` +
-            (v.row.placement.kind === 'model' ? ' (model)' : ` s.${v.row.placement.page ?? 1}`)
+          ? {
+              documentId: v.row.placement.documentId,
+              label:
+                `${v.row.placement.document.name} v${v.row.placement.version.number}` +
+                (v.row.placement.kind === 'model' ? ' (model)' : ` s.${v.row.placement.page ?? 1}`),
+            }
           : null;
 
         const { emailIds } = await db.$transaction(async (tx) => {
@@ -770,7 +785,9 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
               changes.push({
                 field: 'placement',
                 from: oldPlacement,
-                to: placement?.summary ?? null,
+                to: placement
+                  ? { documentId: placement.documentId, label: placement.summary }
+                  : null,
               });
           }
           if (assigneeChanged || b.watchers) {

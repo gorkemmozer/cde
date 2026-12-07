@@ -41,6 +41,20 @@ export interface UploadDeps {
   jobs: JobQueue;
 }
 
+const alreadyDone = () => conflict('Yükleme zaten tamamlandı veya iptal edildi');
+
+/**
+ * Yüklemeyi transaction içinde sahiplenir: yalnızca hâlâ bekleyen satır tamamlanmış sayılır. Satır
+ * kilidi nedeniyle eşzamanlı ikinci istek ilkinin bitmesini bekler ve 409 alır (2.12 bulgu 6).
+ */
+export async function claimUpload(tx: Prisma.TransactionClient, uploadId: string) {
+  const claimed = await tx.upload.updateMany({
+    where: { id: uploadId, status: 'pending' },
+    data: { status: 'completed', finishedAt: new Date() },
+  });
+  if (claimed.count !== 1) throw alreadyDone();
+}
+
 /** Süren, bu kullanıcıya ait yüklemeyi getirir; başkasının yüklemesi görünmez (404). */
 async function pendingUpload(db: PrismaClient, actor: Actor, uploadId: string) {
   const upload = await db.upload.findUnique({
@@ -51,7 +65,7 @@ async function pendingUpload(db: PrismaClient, actor: Actor, uploadId: string) {
     },
   });
   if (!upload || upload.createdById !== actor.id) throw notFound('Yükleme');
-  if (upload.status !== 'pending') throw conflict('Yükleme zaten tamamlandı veya iptal edildi');
+  if (upload.status !== 'pending') throw alreadyDone();
   const projectId = upload.folder?.projectId ?? upload.record?.projectId;
   if (!projectId) throw notFound('Yükleme');
   return { ...upload, projectId };
@@ -186,7 +200,16 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
         // Yükleme sürerken yetki geri alınmış olabilir
         const { level } = await authorizeTarget(db, actor, upload);
 
-        await storage.completeMultipart(upload.storageKey, upload.s3UploadId, request.body.parts);
+        try {
+          await storage.completeMultipart(upload.storageKey, upload.s3UploadId, request.body.parts);
+        } catch (err) {
+          // Eşzamanlı ikinci tamamlama: S3 yüklemeyi ilk istekle kapatmış olabilir (2.12 bulgu 6).
+          // Nesne tam boyutta oluşmuşsa devam edilir; hangisinin tamamlayacağına transaction'daki
+          // `claimUpload` karar verir (diğeri 409).
+          const now = await db.upload.findUnique({ where: { id: upload.id } });
+          if (now && now.status !== 'pending') throw alreadyDone();
+          if ((await storage.size(upload.storageKey)) !== Number(upload.sizeBytes)) throw err;
+        }
         const actual = await storage.size(upload.storageKey);
         if (actual !== Number(upload.sizeBytes)) {
           await storage.delete(upload.storageKey);
@@ -213,9 +236,10 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
 
         const { recordId, folderId } = upload;
         if (recordId) {
-          const attachment = await db.$transaction((tx) =>
-            createAttachmentFromUpload(tx, { ...upload, recordId }, upload.projectId, actor),
-          );
+          const attachment = await db.$transaction(async (tx) => {
+            await claimUpload(tx, upload.id);
+            return createAttachmentFromUpload(tx, { ...upload, recordId }, upload.projectId, actor);
+          });
           return reply.code(201).send(attachment);
         }
         if (!folderId || !level) throw notFound('Yükleme');
@@ -225,6 +249,7 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
         for (let attempt = 1; !created; attempt++) {
           try {
             created = await db.$transaction(async (tx) => {
+              await claimUpload(tx, upload.id);
               const existing = await tx.document.findUnique({
                 where: { folderId_name: { folderId, name: upload.fileName } },
                 select: { id: true },

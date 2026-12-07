@@ -152,7 +152,15 @@ export async function loadIssueConfig(
             (!visible || visible.has(t.typeId))),
       )
       .map(toTemplate),
-    categories: sortByName(cats).map((c) => ({
+    // Yönetici olmayana yalnızca görebildiği tipler (ADR 0016; 2.12 bulgu 8)
+    categories: sortByName(
+      cats
+        .map((c) => ({
+          ...c,
+          types: c.types.filter((t) => admin || !visible || visible.has(t.id)),
+        }))
+        .filter((c) => admin || !visible || c.types.length > 0),
+    ).map((c) => ({
       id: c.id,
       name: c.name,
       active: c.active,

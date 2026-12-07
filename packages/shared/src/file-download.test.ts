@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   appendToFileName,
   createZipDownloadSchema,
+  cleanFileName,
   safeFileName,
   uniquePath,
 } from './file-download.js';
@@ -10,6 +11,12 @@ describe('ZIP adları', () => {
   it('geçersiz karakterler alt çizgi olur; baş/son nokta ve boşluk atılır', () => {
     expect(safeFileName('A/B:C*?.pdf')).toBe('A_B_C__.pdf');
     expect(safeFileName(' .gizli. ')).toBe('gizli');
+    // Dışarıdan gelen ad (BCF eki): yol, .., denetim ve çift yönlü karakterler
+    expect(cleanFileName('a/b/../../x.png')).toBe('x.png');
+    expect(cleanFileName('..')).toBe('_');
+    expect(cleanFileName('a\u202egpj.exe')).toBe('agpj.exe');
+    expect(cleanFileName('rapor:\u0007.pdf')).toBe('rapor__.pdf');
+    expect(cleanFileName('ö'.repeat(300))).toHaveLength(200);
     expect(safeFileName('a\u0001b')).toBe('a_b');
     expect(safeFileName('...')).toBe('_');
     expect(safeFileName('Çizim ğüşİ.pdf')).toBe('Çizim ğüşİ.pdf');

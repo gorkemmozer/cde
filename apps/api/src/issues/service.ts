@@ -154,6 +154,72 @@ export function issueLocation(id: string, items: readonly Location[]) {
   return { id, ids, path: locationPath(id, items) };
 }
 
+/**
+ * Dosyaların kişiye görünürlüğü (klasör yetkisi, ADR 0010): yerleşim ve dosya adı taşıyan etkinlik
+ * yalnızca dosyanın klasörünü görebilene gösterilir (2.12 bulgu 3).
+ */
+export async function documentVisibility(
+  db: Db,
+  projectId: string,
+  subject: Subject,
+  documentIds: readonly string[],
+): Promise<(documentId: string) => boolean> {
+  if (!documentIds.length) return () => false;
+  const docs = await db.document.findMany({
+    where: { id: { in: [...new Set(documentIds)] }, projectId },
+    select: { id: true, folderId: true, deletedAt: true },
+  });
+  const folders = await projectFolderLevels(db as PrismaClient, projectId, subject);
+  const ok = new Set(
+    docs
+      .filter(
+        (d) =>
+          !d.deletedAt &&
+          !folders.hidden.has(d.folderId) &&
+          canFolder(folders.levels.get(d.folderId) ?? 'none', 'document.read'),
+      )
+      .map((d) => d.id),
+  );
+  return (id) => ok.has(id);
+}
+
+/** Yerleşim etkinliği tarafı: dosya kimliği ve gösterilecek ad (eski kayıtlarda yalnızca metin) */
+type PlacementRef = { documentId: string; label: string } | string | null;
+
+/**
+ * Etkinlik akışındaki yerleşim değişikliklerini kişiye göre süzer: iki taraftan biri görünmeyen
+ * dosyadaysa (ya da eski, kimliksiz kayıtsa) yalnızca "değiştirdi" kalır.
+ */
+export async function filterPlacementActivity<
+  T extends { kind: string; data: Record<string, unknown> },
+>(db: Db, projectId: string, subject: Subject, feed: T[]): Promise<T[]> {
+  const isPlacement = (a: T) => a.kind === 'field' && a.data.field === 'placement';
+  const refs = feed.filter(isPlacement).flatMap((a) => [a.data.from, a.data.to] as PlacementRef[]);
+  const ids = refs.flatMap((r) => (r && typeof r === 'object' ? [r.documentId] : []));
+  const visible = await documentVisibility(db, projectId, subject, ids);
+  const show = (r: PlacementRef) =>
+    r === null
+      ? { ok: true, label: null }
+      : typeof r === 'string'
+        ? { ok: false, label: null }
+        : { ok: visible(r.documentId), label: r.label };
+  return feed.map((a) => {
+    if (!isPlacement(a)) return a;
+    const from = show(a.data.from as PlacementRef);
+    const to = show(a.data.to as PlacementRef);
+    const hidden = !from.ok || !to.ok;
+    return {
+      ...a,
+      data: {
+        field: 'placement',
+        from: hidden ? null : from.label,
+        to: hidden ? null : to.label,
+        hidden,
+      },
+    };
+  });
+}
+
 const dateOut = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
 /** Kayıtları API biçimine çevirir; katılımcı adları tek sorguda çözülür */

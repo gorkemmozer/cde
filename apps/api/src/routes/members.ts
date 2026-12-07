@@ -11,7 +11,7 @@ import { z } from 'zod';
 import { getActor, requireProjectAccess } from '../access/access.js';
 import { audit } from '../access/audit.js';
 import type { Prisma, PrismaClient } from '@cde/db';
-import { conflict, HttpError, notFound } from '../http/errors.js';
+import { conflict, forbidden, HttpError, notFound } from '../http/errors.js';
 import type { UserStore } from './me.js';
 
 const memberSelect = {
@@ -36,8 +36,22 @@ function toMember(m: Prisma.ProjectMemberGetPayload<{ select: typeof memberSelec
 const projectParams = z.object({ projectId: z.uuid() });
 const memberParams = z.object({ projectId: z.uuid(), userId: z.uuid() });
 
-/** Son proje yöneticisi yöneticilikten çıkarılamaz veya projeden çıkarılamaz. */
-async function assertNotLastAdmin(tx: Prisma.TransactionClient, projectId: string, userId: string) {
+/**
+ * Son proje yöneticisi yöneticilikten çıkarılamaz veya projeden çıkarılamaz. Proje satırı kilitlenir:
+ * aynı anda iki yönetici birbirini düşürürse ikincisi güncel sayımı görür; işlemi yapanın hâlâ
+ * yönetici olduğu da kilit altında yeniden denetlenir (2.12 bulgu 5).
+ */
+async function assertNotLastAdmin(
+  tx: Prisma.TransactionClient,
+  projectId: string,
+  userId: string,
+  actorId: string,
+) {
+  await tx.$queryRaw`SELECT 1 FROM projects WHERE id = ${projectId}::uuid FOR UPDATE`;
+  const me = await tx.projectMember.findUnique({
+    where: { projectId_userId: { projectId, userId: actorId } },
+  });
+  if (!me?.isAdmin) throw forbidden();
   const target = await tx.projectMember.findUnique({
     where: { projectId_userId: { projectId, userId } },
   });
@@ -170,7 +184,7 @@ export function memberRoutes(db: PrismaClient, users: UserStore) {
         const { isAdmin, companyId, roleIds } = request.body;
         await requireProjectAccess(db, actor, projectId, 'member.manage');
         return db.$transaction(async (tx) => {
-          if (isAdmin === false) await assertNotLastAdmin(tx, projectId, userId);
+          if (isAdmin === false) await assertNotLastAdmin(tx, projectId, userId, actor.id);
           await assertRefs(tx, companyId, roleIds);
           const where = { projectId_userId: { projectId, userId } };
           if (!(await tx.projectMember.findUnique({ where }))) throw notFound('Üye');
@@ -209,7 +223,7 @@ export function memberRoutes(db: PrismaClient, users: UserStore) {
         const { projectId, userId } = request.params;
         await requireProjectAccess(db, actor, projectId, 'member.manage');
         await db.$transaction(async (tx) => {
-          await assertNotLastAdmin(tx, projectId, userId);
+          await assertNotLastAdmin(tx, projectId, userId, actor.id);
           await tx.projectMember.delete({ where: { projectId_userId: { projectId, userId } } });
           // Kişiye verilmiş klasör yetkileri de kalkar (yeniden eklenirse sıfırdan başlar)
           await tx.folderPermission.deleteMany({

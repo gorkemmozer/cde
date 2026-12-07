@@ -109,5 +109,10 @@ describe('kayıtlı süzgeç ve dışa aktarma şemaları', () => {
   it('formül etkisizleştirme', () => {
     expect(neutralizeFormula('=HYPERLINK("x")')).toBe(`'=HYPERLINK("x")`);
     expect(neutralizeFormula('Statik')).toBe('Statik');
+    // Baştaki boşluk ve tam genişlikli işaretler (2.12 not B-3)
+    expect(neutralizeFormula(' =1+1')).toBe(`' =1+1`);
+    expect(neutralizeFormula('\u00a0@SUM(A1)')).toBe(`'\u00a0@SUM(A1)`);
+    expect(neutralizeFormula('＝1+1')).toBe(`'＝1+1`);
+    expect(neutralizeFormula('A = B')).toBe('A = B');
   });
 });

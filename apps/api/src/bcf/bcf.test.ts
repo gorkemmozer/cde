@@ -1,6 +1,13 @@
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { BcfFormatError, readBcf, safeFileName, writeBcf, type BcfTopic } from './bcf.js';
+import {
+  BCF_UNZIP_LIMITS,
+  BcfFormatError,
+  readBcf,
+  safeFileName,
+  writeBcf,
+  type BcfTopic,
+} from './bcf.js';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
 const topic = (over: Partial<BcfTopic> = {}): BcfTopic => ({
@@ -102,6 +109,32 @@ describe('BCF yazma ve okuma', () => {
     });
     expect(() => readBcf(evil)).toThrow(/DOCTYPE/);
   });
+
+  it('zip bombası: başlıktaki sahte boyuta rağmen açma sınırda durur (2.12 bulgu 2)', () => {
+    // 300 MB sıfır; başlıklarda açılmış boyut 10 bayt diye yazılır
+    const z = zipSync(
+      { 'bcf.version': new Uint8Array(10), 'a/markup.bcf': new Uint8Array(300 * 1024 * 1024) },
+      { level: 1 },
+    );
+    const dv = new DataView(z.buffer, z.byteOffset, z.byteLength);
+    for (let i = 0; i < z.length - 4; i++) {
+      const sig = dv.getUint32(i, true);
+      if (sig === 0x02014b50) dv.setUint32(i + 24, 10, true);
+      if (sig === 0x04034b50) dv.setUint32(i + 22, 10, true);
+    }
+    let err: unknown;
+    try {
+      readBcf(z);
+    } catch (e) {
+      err = e;
+    }
+    expect(err).toBeInstanceOf(BcfFormatError);
+    expect((err as BcfFormatError).message).toContain('çok büyük');
+    // Durana kadar açılan: girdi sınırı + en çok bir parçanın çıktısı (~16 MB)
+    expect((err as BcfFormatError).unzippedBytes).toBeLessThanOrEqual(
+      BCF_UNZIP_LIMITS.entryBytes + 20 * 1024 * 1024,
+    );
+  }, 30_000);
 
   it('2.1 belge yolu topic klasörünün dışına çıkamaz', () => {
     const files = unzipSync(writeBcf([topic({ documents: [] })], '2.1'));

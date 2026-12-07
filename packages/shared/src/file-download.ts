@@ -68,6 +68,19 @@ export function safeFileName(name: string): string {
   return cleaned || '_';
 }
 
+/** Çift yönlü yazım karakterleri: uzantı yanıltması ("a‮gpj.exe" → "aexe.jpg" görünür) */
+// eslint-disable-next-line no-misleading-character-class
+const BIDI = /[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+
+/**
+ * Dışarıdan gelen (ör. BCF eki) dosya adını güvenli ada çevirir: son yol parçası, çift yönlü
+ * karakterler atılır, yasak karakterler `_` olur, `.`/`..` ve boş ad `_` (2.12 bulgu 11).
+ */
+export function cleanFileName(name: string, max = 200): string {
+  const last = name.split(/[\\/]/).pop() ?? '';
+  return safeFileName(last.replace(BIDI, '')).slice(0, max) || '_';
+}
+
 /** "A-101.pdf" + ["Mimari", "v3"] + "_" → "A-101_Mimari_v3.pdf"; boş değerler atlanır */
 export function appendToFileName(name: string, values: readonly string[], delimiter: string) {
   const parts = values.map((v) => v.trim()).filter(Boolean);

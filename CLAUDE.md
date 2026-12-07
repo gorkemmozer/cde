@@ -207,6 +207,14 @@ kodu `spikes/`'ten içe aktarmaz.
   noktalar `apps/api/src/routes/locations.ts` (okuma üyelere, değişiklik yöneticiye; Issue'da
   kullanılan alt ağaç silinmez, 409). Issue `locationId` → API `location { id, path, ids }`
   (`toIssues`), süzgeç `locationIds` alt konumları kapsar; standart alan `location`
+- Güvenlik denetimi 2.12 (`docs/denetim/2.12-guvenlik-denetimi.md`, regresyon testleri
+  `apps/api/src/security-2-12.int.test.ts`): kimlikle nesne eşleyen her yol (ör. BCF içe aktarma)
+  eşleşeni görünürlük ve düzenleme kurallarıyla denetler, görünmeyenin varlığını söylemez; dışarıdan
+  gelen zip `unzipLimited` gibi gerçek açılan baytla sınırlanır (başlıktaki boyuta güvenilmez);
+  etkinlik/geçmiş verisine dosya adı metin olarak değil kimlikle yazılır ve okumada klasör yetkisine
+  göre süzülür; "bekleyen" durumdan tamamlanan satırlar transaction içinde koşullu sahiplenilir
+  (`claimUpload`); sayım tabanlı kurallar (son yönetici) satır kilidiyle; dışarıdan gelen dosya adı
+  `cleanFileName`
 - Bildirim e-postası worker'da (`email` kuyruğu, `processEmail` idempotent); `SMTP_HOST` boşsa
   kapalı. Geliştirmede Mailpit: SMTP `localhost:1025`, gelen kutusu http://localhost:8025
 - Mantine `Popover` içeriği jsdom'da rol sorgularında gizli sayılır: testte `getByLabelText`/`getByText`

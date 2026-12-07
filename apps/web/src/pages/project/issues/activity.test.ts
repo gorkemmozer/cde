@@ -17,6 +17,14 @@ describe('activityText', () => {
     expect(activityText('attachment', { name: 'foto.png' })).toBe('ek ekledi: foto.png');
     expect(activityText('created', {})).toBe("Issue'yu oluşturdu");
   });
+  it('görünmeyen dosyaya yerleşim: ad gösterilmez', () => {
+    expect(activityText('field', { field: 'placement', from: null, to: null, hidden: true })).toBe(
+      'yerleşimi değiştirdi',
+    );
+    expect(activityText('field', { field: 'placement', from: null, to: 'A.pdf v1 s.1' })).toBe(
+      'yerleşimi değiştirdi: — → A.pdf v1 s.1',
+    );
+  });
 });
 
 describe('özel alan etkinliği', () => {
