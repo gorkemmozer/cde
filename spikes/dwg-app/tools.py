@@ -8,6 +8,7 @@ import glob
 import logging
 import os
 import platform
+import re
 import shutil
 import subprocess
 import tempfile
@@ -200,10 +201,46 @@ def _fix_viewports(doc) -> None:
                     n += 1
 
 
+_UNI = re.compile(r"\\U\+([0-9A-Fa-f]{4})")
+
+
+def _decode(text: str) -> str:
+    return _UNI.sub(lambda m: chr(int(m.group(1), 16)), text)
+
+
+def _fix_text(doc) -> int:
+    """Yazılardaki `\\U+0130` gibi kaçışlar gerçek harfe çevrilir: ezdxf bunları çözmüyor ve Türkçe
+    harfler kaçış kodu olarak çiziliyordu (ODA ve LibreDWG çıktısında da var)."""
+    n = 0
+
+    def fix(e):
+        nonlocal n
+        t = e.dxftype()
+        if t == "MTEXT":
+            if "\\U+" in e.text:
+                e.text = _decode(e.text)
+                n += 1
+        elif t in ("TEXT", "ATTRIB", "ATTDEF") and "\\U+" in (e.dxf.text or ""):
+            e.dxf.text = _decode(e.dxf.text)
+            n += 1
+        elif t == "DIMENSION" and "\\U+" in (e.dxf.get("text") or ""):
+            e.dxf.text = _decode(e.dxf.text)
+            n += 1
+        if t == "INSERT":
+            for att in e.attribs:
+                fix(att)
+
+    for blk in doc.blocks:
+        for e in blk:
+            fix(e)
+    return n
+
+
 def read_dxf(path: Path):
     t = time.time()
     doc = ezdxf.readfile(str(path))
     _fix_viewports(doc)
+    _fix_text(doc)
     return doc, time.time() - t
 
 
