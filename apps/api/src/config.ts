@@ -39,11 +39,16 @@ const configSchema = z.object({
    * anahtarlar Keycloak'un iç adresinden okunur. Yoksa `<issuer>/protocol/openid-connect/certs`.
    */
   OIDC_JWKS_URL: z.url().optional(),
-  /** API bir ters vekilin (Caddy) arkasında: istemci IP'si X-Forwarded-For'dan alınır */
+  /**
+   * API bir ters vekilin (Caddy) arkasında: istemci IP'si X-Forwarded-For'dan alınır. Sayı = güvenilen
+   * vekil (atlama) sayısı; üretimde `1` (yalnız Caddy). `true` zincirin tamamına güvenir: istemci
+   * kendi IP'sini seçebilir (2.12 bulgu 10)
+   */
   TRUST_PROXY: z
-    .enum(['true', 'false'])
+    .string()
+    .regex(/^(true|false|[0-9])$/, 'TRUST_PROXY: true, false ya da vekil sayısı (0–9)')
     .default('false')
-    .transform((v) => v === 'true'),
+    .transform((v) => (v === 'true' ? true : v === 'false' ? false : Number(v))),
   /** Kişi (token'daki sub) veya IP başına dakikada en fazla istek */
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(1200),
 });
@@ -54,6 +59,10 @@ const DEV_SECRETS = [DEV_DEFAULTS.S3_ACCESS_KEY, DEV_DEFAULTS.S3_SECRET_KEY];
 /** Üretim yapılandırmasının güvenlik denetimleri (dilim 1.8b); sorun listesi döner */
 function productionProblems(c: z.infer<typeof configSchema>): string[] {
   const problems: string[] = [];
+  if (c.TRUST_PROXY === true)
+    problems.push(
+      'TRUST_PROXY=true tüm vekil zincirine güvenir; üretimde vekil sayısı verin (ör. 1)',
+    );
   if (
     DEV_SECRETS.includes(c.S3_ACCESS_KEY as never) ||
     DEV_SECRETS.includes(c.S3_SECRET_KEY as never)

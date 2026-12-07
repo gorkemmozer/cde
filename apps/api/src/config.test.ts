@@ -38,8 +38,11 @@ describe('loadConfig', () => {
   };
 
   it('güvenli üretim yapılandırması kabul edilir; vekil ve hız sınırı varsayılanları', () => {
-    const c = loadConfig({ ...prod, TRUST_PROXY: 'true' });
-    expect(c.TRUST_PROXY).toBe(true);
+    const c = loadConfig({ ...prod, TRUST_PROXY: '1' });
+    expect(c.TRUST_PROXY).toBe(1);
+    // Zincirin tamamına güvenmek üretimde reddedilir (2.12 bulgu 10)
+    expect(() => loadConfig({ ...prod, TRUST_PROXY: 'true' })).toThrow(/TRUST_PROXY/);
+    expect(() => loadConfig({ ...prod, TRUST_PROXY: 'evet' })).toThrow();
     expect(c.RATE_LIMIT_PER_MINUTE).toBe(1200);
     expect(loadConfig({}).TRUST_PROXY).toBe(false);
   });

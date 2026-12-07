@@ -43,6 +43,7 @@ import { activeStatuses } from '../issues/config.js';
 import { createRecord, notifyRecord, queueEmails, withRecordRetry } from '../records/service.js';
 import { assertAssignable } from './issues.js';
 import type { UserStore } from './me.js';
+import type { HeavyGate } from '../http/heavy.js';
 
 type Tx = Prisma.TransactionClient;
 const idParams = z.object({ id: z.uuid() });
@@ -59,11 +60,13 @@ export function issueBcfRoutes({
   users,
   storage,
   jobs,
+  heavy,
 }: {
   db: PrismaClient;
   users: UserStore;
   storage: FileStorage;
   jobs: JobQueue;
+  heavy: HeavyGate;
 }) {
   return async (app: FastifyInstance) => {
     const r = app.withTypeProvider<ZodTypeProvider>();
@@ -149,41 +152,47 @@ export function issueBcfRoutes({
       async (request) => {
         const actor = await getActor(request, users);
         const { projectId, access } = await load(actor, request.params.id);
-        const bcf = parse(request.body.file);
-        const errors = [...bcf.problems];
-        if (bcf.topics.length === 0) errors.push('BCF dosyasında konu (Issue) yok');
-        if (bcf.topics.length > BCF_IMPORT_LIMIT)
-          errors.push(`Bir BCF dosyası en çok ${BCF_IMPORT_LIMIT} konu içerebilir`);
-        const find = await existingIssues(
-          projectId,
-          bcf.topics.map((t) => t.guid),
-          access,
-        );
-        const topics: BcfTopicPreview[] = bcf.topics.slice(0, BCF_IMPORT_LIMIT).map((t) => {
-          const existing = find(t.guid);
-          const vp = t.viewpoints[0];
-          return {
-            guid: t.guid,
-            title: t.title,
-            status: bcfStatusToIssue(t.status),
-            priority: bcfPriorityToIssue(t.priority ?? undefined),
-            elementGuid: vp?.selection[0] ?? null,
-            camera: vp?.camera
-              ? { position: vp.camera.position, direction: vp.camera.direction }
-              : null,
-            comments: t.comments.length,
-            attachments: t.documents.length + t.viewpoints.filter((v) => v.snapshot).length,
-            existing: existing?.visible
-              ? {
-                  id: existing.id,
-                  number: existing.number,
-                  deleted: existing.deletedAt !== null,
-                }
-              : null,
-            error: topicError(t, existing),
-          };
-        });
-        return { version: bcf.version, topics, errors };
+        // Zip açma ve XML okuma olay döngüsünde: kişi başına tek iş (2.12 bulgu 4)
+        const release = heavy.acquire(actor.id);
+        try {
+          const bcf = parse(request.body.file);
+          const errors = [...bcf.problems];
+          if (bcf.topics.length === 0) errors.push('BCF dosyasında konu (Issue) yok');
+          if (bcf.topics.length > BCF_IMPORT_LIMIT)
+            errors.push(`Bir BCF dosyası en çok ${BCF_IMPORT_LIMIT} konu içerebilir`);
+          const find = await existingIssues(
+            projectId,
+            bcf.topics.map((t) => t.guid),
+            access,
+          );
+          const topics: BcfTopicPreview[] = bcf.topics.slice(0, BCF_IMPORT_LIMIT).map((t) => {
+            const existing = find(t.guid);
+            const vp = t.viewpoints[0];
+            return {
+              guid: t.guid,
+              title: t.title,
+              status: bcfStatusToIssue(t.status),
+              priority: bcfPriorityToIssue(t.priority ?? undefined),
+              elementGuid: vp?.selection[0] ?? null,
+              camera: vp?.camera
+                ? { position: vp.camera.position, direction: vp.camera.direction }
+                : null,
+              comments: t.comments.length,
+              attachments: t.documents.length + t.viewpoints.filter((v) => v.snapshot).length,
+              existing: existing?.visible
+                ? {
+                    id: existing.id,
+                    number: existing.number,
+                    deleted: existing.deletedAt !== null,
+                  }
+                : null,
+              error: topicError(t, existing),
+            };
+          });
+          return { version: bcf.version, topics, errors };
+        } finally {
+          release();
+        }
       },
     );
 
@@ -200,99 +209,117 @@ export function issueBcfRoutes({
       async (request) => {
         const actor = await getActor(request, users);
         const { version, projectId, access } = await load(actor, request.params.id);
-        const b = request.body;
-        const bcf = parse(b.file);
-        if (bcf.topics.length > BCF_IMPORT_LIMIT)
-          throw new HttpError(
-            400,
-            'too_many_topics',
-            `Bir BCF dosyası en çok ${BCF_IMPORT_LIMIT} konu içerebilir`,
-          );
-        const type = b.typeId
-          ? await db.issueType.findUnique({ where: { id: b.typeId }, include: { category: true } })
-          : null;
-        if (b.typeId) {
-          if (!type || type.category.projectId !== projectId || !typeVisibleTo(access, type.id))
-            throw new HttpError(400, 'invalid_type', 'Issue tipi bulunamadı');
-          if (!type.active || !type.category.active)
-            throw new HttpError(400, 'inactive_type', 'Bu tip pasif; Issue açılamaz');
-        }
-        if (b.assignee) await assertAssignable(db, projectId, access, b.assignee);
-
-        const find = await existingIssues(
-          projectId,
-          bcf.topics.map((t) => t.guid),
-          access,
-        );
-        // AssignedTo e-postası projedeki doğrulanmış üyeyle eşleşirse ona atanır
-        const members = await db.projectMember.findMany({
-          where: { projectId, user: { emailVerified: true } },
-          select: { userId: true, user: { select: { email: true } } },
-        });
-        const memberByEmail = (email: string | null) =>
-          email
-            ? members.find((m) => m.user.email?.toLowerCase() === email.toLowerCase())?.userId
-            : undefined;
-
-        const active = await activeStatuses(db, projectId);
-        const created: string[] = [];
-        const updated: string[] = [];
-        const failed: { guid: string; message: string }[] = [];
-        const emails: string[] = [];
-        for (const guid of new Set(b.topics)) {
-          const t = bcf.topics.find((x) => x.guid === guid);
-          try {
-            if (!t) throw new HttpError(400, 'topic_missing', 'Konu dosyada yok');
-            const existing = find(t.guid);
-            const newType = () => {
-              if (!type) throw new HttpError(400, 'type_required', "Yeni Issue'lar için tip seçin");
-              return type.id;
-            };
-            const err = topicError(t, existing);
-            if (err) throw new HttpError(400, 'invalid_topic', err);
-            const p = b.placements[t.guid];
-            const placement = p
-              ? await resolvePlacement(db, actor, projectId, {
-                  kind: 'model',
-                  versionId: version.id,
-                  ...p,
-                })
-              : null;
-            const memberId = memberByEmail(t.assignedTo);
-            const assignee: PrincipalRef | null = memberId
-              ? { principalType: 'member', principalId: memberId }
-              : b.assignee;
-            if (assignee && memberId) await assertAssignable(db, projectId, access, assignee);
-            const result = await withRecordRetry(() =>
-              db.$transaction((tx) =>
-                existing
-                  ? updateFromTopic(tx, actor, projectId, existing.id, t, placement, access, active)
-                  : createFromTopic(tx, actor, projectId, newType(), t, assignee, placement),
-              ),
+        const release = heavy.acquire(actor.id);
+        try {
+          const b = request.body;
+          const bcf = parse(b.file);
+          if (bcf.topics.length > BCF_IMPORT_LIMIT)
+            throw new HttpError(
+              400,
+              'too_many_topics',
+              `Bir BCF dosyası en çok ${BCF_IMPORT_LIMIT} konu içerebilir`,
             );
-            await saveAttachments(storage, db, actor, projectId, result.id, t);
-            (existing ? updated : created).push(result.id);
-            emails.push(...result.emailIds);
-          } catch (err) {
-            if (!(err instanceof HttpError)) throw err;
-            failed.push({ guid, message: err.message });
+          const type = b.typeId
+            ? await db.issueType.findUnique({
+                where: { id: b.typeId },
+                include: { category: true },
+              })
+            : null;
+          if (b.typeId) {
+            if (!type || type.category.projectId !== projectId || !typeVisibleTo(access, type.id))
+              throw new HttpError(400, 'invalid_type', 'Issue tipi bulunamadı');
+            if (!type.active || !type.category.active)
+              throw new HttpError(400, 'inactive_type', 'Bu tip pasif; Issue açılamaz');
           }
+          if (b.assignee) await assertAssignable(db, projectId, access, b.assignee);
+
+          const find = await existingIssues(
+            projectId,
+            bcf.topics.map((t) => t.guid),
+            access,
+          );
+          // AssignedTo e-postası projedeki doğrulanmış üyeyle eşleşirse ona atanır
+          const members = await db.projectMember.findMany({
+            where: { projectId, user: { emailVerified: true } },
+            select: { userId: true, user: { select: { email: true } } },
+          });
+          const memberByEmail = (email: string | null) =>
+            email
+              ? members.find((m) => m.user.email?.toLowerCase() === email.toLowerCase())?.userId
+              : undefined;
+
+          const active = await activeStatuses(db, projectId);
+          const created: string[] = [];
+          const updated: string[] = [];
+          const failed: { guid: string; message: string }[] = [];
+          const emails: string[] = [];
+          for (const guid of new Set(b.topics)) {
+            const t = bcf.topics.find((x) => x.guid === guid);
+            try {
+              if (!t) throw new HttpError(400, 'topic_missing', 'Konu dosyada yok');
+              const existing = find(t.guid);
+              const newType = () => {
+                if (!type)
+                  throw new HttpError(400, 'type_required', "Yeni Issue'lar için tip seçin");
+                return type.id;
+              };
+              const err = topicError(t, existing);
+              if (err) throw new HttpError(400, 'invalid_topic', err);
+              const p = b.placements[t.guid];
+              const placement = p
+                ? await resolvePlacement(db, actor, projectId, {
+                    kind: 'model',
+                    versionId: version.id,
+                    ...p,
+                  })
+                : null;
+              const memberId = memberByEmail(t.assignedTo);
+              const assignee: PrincipalRef | null = memberId
+                ? { principalType: 'member', principalId: memberId }
+                : b.assignee;
+              if (assignee && memberId) await assertAssignable(db, projectId, access, assignee);
+              const result = await withRecordRetry(() =>
+                db.$transaction((tx) =>
+                  existing
+                    ? updateFromTopic(
+                        tx,
+                        actor,
+                        projectId,
+                        existing.id,
+                        t,
+                        placement,
+                        access,
+                        active,
+                      )
+                    : createFromTopic(tx, actor, projectId, newType(), t, assignee, placement),
+                ),
+              );
+              await saveAttachments(storage, db, actor, projectId, result.id, t);
+              (existing ? updated : created).push(result.id);
+              emails.push(...result.emailIds);
+            } catch (err) {
+              if (!(err instanceof HttpError)) throw err;
+              failed.push({ guid, message: err.message });
+            }
+          }
+          await audit(db, {
+            projectId,
+            actorId: actor.id,
+            action: 'issue.bcf.import',
+            entityType: 'version',
+            entityId: version.id,
+            data: {
+              version: bcf.version,
+              created: created.length,
+              updated: updated.length,
+              failed: failed.length,
+            },
+          });
+          await queueEmails(jobs, request.log, emails);
+          return { created, updated, failed };
+        } finally {
+          release();
         }
-        await audit(db, {
-          projectId,
-          actorId: actor.id,
-          action: 'issue.bcf.import',
-          entityType: 'version',
-          entityId: version.id,
-          data: {
-            version: bcf.version,
-            created: created.length,
-            updated: updated.length,
-            failed: failed.length,
-          },
-        });
-        await queueEmails(jobs, request.log, emails);
-        return { created, updated, failed };
       },
     );
   };

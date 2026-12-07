@@ -12,6 +12,7 @@ Tamamen yerel sunucuda çalışır; dış bulut servisine bağımlılık eklenme
 - veritabanı (`packages/db`): Prisma şeması, migration'lar ve client (API ve worker paylaşır)
 - dosya deposu: SeaweedFS, yalnızca S3 API ile (MinIO değil, bkz. docs/adr/0003)
 - ortak (`packages/shared`): Zod şemaları, roller, yetki fonksiyonları
+- sunucu yetki hesapları (`packages/access`): API ve worker ortak; veritabanından okuyup `@cde/shared` kurallarına verir
 - 3B görüntüleyici (`packages/viewer3d`): That Open sarmalayıcısı, framework'ten bağımsız `createViewer3d`
 - 2B görüntüleyici (`packages/viewer2d`): pdf.js 6.5, `createPdfViewer` (ölçü yok; DWG ölçüsü Faz 2'de bunun üzerine)
 - kimlik: Keycloak OIDC
@@ -215,8 +216,14 @@ kodu `spikes/`'ten içe aktarmaz.
   göre süzülür; "bekleyen" durumdan tamamlanan satırlar transaction içinde koşullu sahiplenilir
   (`claimUpload`); sayım tabanlı kurallar (son yönetici) satır kilidiyle; dışarıdan gelen dosya adı
   `cleanFileName`
-- Bildirim e-postası worker'da (`email` kuyruğu, `processEmail` idempotent); `SMTP_HOST` boşsa
-  kapalı. Geliştirmede Mailpit: SMTP `localhost:1025`, gelen kutusu http://localhost:8025
+- Sunucu tarafı yetki hesapları (üye öznesi, klasör seviyeleri, kayıt durumu, bildirimin gönderim anı
+  denetimi `canStillReceive`) `packages/access` (`@cde/access`) paketindedir; API ve worker ortak
+  kullanır, worker'a kopyalanmaz. Ağır işlemler (rapor, BCF, işaretlemeli PDF) `http/heavy.ts`
+  kapısından geçer (kişi 1, toplam 3; 429). Hız sınırı kovası yalnızca imzası doğrulanmış token'da
+  `sub`, aksi halde IP (`verifyRequest`); `TRUST_PROXY` vekil sayısıdır (üretimde `1`)
+- Bildirim e-postası worker'da (`email` kuyruğu, `processEmail` idempotent, gönderimden önce
+  `canStillReceive`); `SMTP_HOST` boşsa kapalı. Geliştirmede Mailpit: SMTP `localhost:1025`, gelen
+  kutusu http://localhost:8025
 - Mantine `Popover` içeriği jsdom'da rol sorgularında gizli sayılır: testte `getByLabelText`/`getByText`
 - Mantine `Badge` metni büyük harfe çevirir; sürüm (`v2`) gibi değerlerde `tt="none"`
 - Yetkiye bağlı arayüz öğeleri `canFolder(folder.myLevel, action)` / `canProject(project, action)`

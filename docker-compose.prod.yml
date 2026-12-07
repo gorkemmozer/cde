@@ -146,7 +146,8 @@ services:
       # Anahtarlar iç adresten (genel adrese konteynerden NAT arkasında ulaşılamayabilir)
       OIDC_JWKS_URL: http://keycloak:8080/realms/cde/protocol/openid-connect/certs
       OIDC_AUDIENCE: cde-api
-      TRUST_PROXY: 'true'
+      # Yalnızca önündeki tek vekil (Caddy) güvenilir: istemci IP'si onun yazdığı adres (2.12 bulgu 10)
+      TRUST_PROXY: '1'
       RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-1200}
     depends_on:
       migrate:
@@ -208,6 +209,8 @@ services:
       ACME_EMAIL: ${ACME_EMAIL:?}
       ADMIN_ALLOW_CIDRS: ${ADMIN_ALLOW_CIDRS:-private_ranges}
       CADDY_LOCAL_CERTS: ${CADDY_LOCAL_CERTS:-}
+      # Önde kurumun başka bir ters vekili varsa onun adresi/ağı (boşsa yalnızca 127.0.0.1)
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1/32}
     volumes:
       - caddy-data:/data
       - caddy-config:/config

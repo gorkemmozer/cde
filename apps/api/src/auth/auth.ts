@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { errors, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import { z } from 'zod';
 import { HttpError } from '../http/errors.js';
@@ -40,6 +40,54 @@ const claimsSchema = z.object({
   realm_access: z.object({ roles: z.array(z.string()) }).optional(),
 });
 
+/** Doğrulama sonucu istek başına bir kez: hız sınırı anahtarı ve kimlik doğrulama paylaşır */
+const verified = new WeakMap<FastifyRequest, Promise<AuthUser | Error>>();
+
+/**
+ * İsteğin Bearer token'ını doğrular (imza, yayıncı, hedef kitle, süre). Token yoksa `missing`,
+ * geçersizse `invalid` hatası döner; sonuç istek başına önbelleğe alınır.
+ */
+export function verifyRequest(
+  request: FastifyRequest,
+  opts: AuthOptions,
+): Promise<AuthUser | Error> {
+  let result = verified.get(request);
+  if (!result) {
+    result = verifyBearer(request.headers.authorization, opts);
+    verified.set(request, result);
+  }
+  return result;
+}
+
+async function verifyBearer(
+  header: string | undefined,
+  opts: AuthOptions,
+): Promise<AuthUser | Error> {
+  const match = header?.match(/^Bearer ([A-Za-z0-9._~+/=-]+)$/);
+  if (!match?.[1]) return new Error('missing');
+  try {
+    const { payload } = await jwtVerify(match[1], opts.getKey, {
+      issuer: opts.issuer,
+      audience: opts.audience,
+      algorithms: ['RS256'],
+      clockTolerance: 5,
+    });
+    const claims = claimsSchema.parse(payload);
+    return {
+      sub: claims.sub,
+      username: claims.preferred_username,
+      email: claims.email ?? null,
+      emailVerified: claims.email_verified === true,
+      name: claims.name ?? null,
+      roles: claims.realm_access?.roles ?? [],
+    };
+  } catch (err) {
+    if (err instanceof errors.JOSEError || err instanceof z.ZodError)
+      return Object.assign(new Error('invalid'), { code: (err as errors.JOSEError).code });
+    throw err;
+  }
+}
+
 function unauthorized(reply: FastifyReply, description: string): HttpError {
   reply.header(
     'www-authenticate',
@@ -60,33 +108,13 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions) {
   app.addHook('preParsing', async (request, reply, payload) => {
     if (request.routeOptions.config.public === true) return payload;
 
-    const header = request.headers.authorization;
-    const match = header?.match(/^Bearer ([A-Za-z0-9._~+/=-]+)$/);
-    if (!match?.[1]) throw unauthorized(reply, 'missing bearer token');
-
-    try {
-      const { payload } = await jwtVerify(match[1], opts.getKey, {
-        issuer: opts.issuer,
-        audience: opts.audience,
-        algorithms: ['RS256'],
-        clockTolerance: 5,
-      });
-      const claims = claimsSchema.parse(payload);
-      request.user = {
-        sub: claims.sub,
-        username: claims.preferred_username,
-        email: claims.email ?? null,
-        emailVerified: claims.email_verified === true,
-        name: claims.name ?? null,
-        roles: claims.realm_access?.roles ?? [],
-      };
-    } catch (err) {
-      if (err instanceof errors.JOSEError || err instanceof z.ZodError) {
-        request.log.info({ code: (err as errors.JOSEError).code }, 'token rejected');
-        throw unauthorized(reply, 'invalid token');
-      }
-      throw err;
+    const result = await verifyRequest(request, opts);
+    if (result instanceof Error) {
+      if (result.message === 'missing') throw unauthorized(reply, 'missing bearer token');
+      request.log.info({ code: (result as { code?: string }).code }, 'token rejected');
+      throw unauthorized(reply, 'invalid token');
     }
+    request.user = result;
     return payload;
   });
 }

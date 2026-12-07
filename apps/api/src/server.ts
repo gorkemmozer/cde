@@ -20,7 +20,11 @@ const app = buildApp(
   },
   {
     logger: { level: config.NODE_ENV === 'production' ? 'info' : 'debug' },
-    trustProxy: config.TRUST_PROXY,
+    // Sayı: önden kaç vekile güvenileceği (proxy-addr: sıra 0 = bağlantının kendisi)
+    trustProxy:
+      typeof config.TRUST_PROXY === 'number'
+        ? (_address: string, hop: number) => hop < (config.TRUST_PROXY as number)
+        : config.TRUST_PROXY,
   },
 );
 

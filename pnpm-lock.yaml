@@ -41,6 +41,9 @@ importers:
       '@aws-sdk/s3-request-presigner':
         specifier: 3.1181.0
         version: 3.1181.0
+      '@cde/access':
+        specifier: workspace:*
+        version: link:../../packages/access
       '@cde/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -205,6 +208,9 @@ importers:
       '@aws-sdk/client-s3':
         specifier: 3.1181.0
         version: 3.1181.0
+      '@cde/access':
+        specifier: workspace:*
+        version: link:../../packages/access
       '@cde/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -251,6 +257,15 @@ importers:
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@22.20.7)(jsdom@31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@1.8.0))(vite@8.4.0(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/access:
+    dependencies:
+      '@cde/db':
+        specifier: workspace:*
+        version: link:../db
+      '@cde/shared':
+        specifier: workspace:*
+        version: link:../shared
 
   packages/db:
     dependencies:

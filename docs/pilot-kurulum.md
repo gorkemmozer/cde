@@ -25,6 +25,9 @@ scripts/prod-init.sh cde.firma.com.tr it@firma.com.tr   # .env.prod: adresler + 
 `.env.prod` dosyasını düzenleyin:
 
 - `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` (gerekirse `SMTP_PORT`, `SMTP_SSL`)
+- `TRUSTED_PROXIES`: Caddy'nin önünde kurumun başka bir ters vekili/yük dengeleyicisi varsa onun adresi
+  ya da ağı (ör. `10.0.5.10/32`); yoksa boş bırakın. İç ağın tamamı güvenilir sayılmaz: istemcinin
+  gönderdiği `X-Forwarded-For` yok sayılır (hız sınırı ve günlükteki IP gerçek bağlantı adresidir).
 - `ADMIN_ALLOW_CIDRS`: Keycloak yönetim konsoluna erişebilecek ağlar (varsayılan özel ağlar;
   ör. `10.0.0.0/8 192.168.1.0/24`)
 - `BACKUP_DIR`: yedek diskindeki klasör

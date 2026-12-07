@@ -6,8 +6,10 @@
 	email {$ACME_EMAIL}
 	{$CADDY_LOCAL_CERTS}
 	servers {
-		# Gerçek istemci IP'si: hız sınırı ve audit için API'ye X-Forwarded-For ile geçer
-		trusted_proxies static private_ranges
+		# Caddy uç sunucudur: istemcinin gönderdiği X-Forwarded-For yok sayılır, API'ye gerçek bağlantı
+		# adresi geçer (hız sınırı ve günlük). Önde kurumun başka bir vekili varsa yalnızca onun adresi
+		# TRUSTED_PROXIES ile verilir; iç ağın tamamına güvenilmez (2.12 bulgu 10)
+		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1/32}
 	}
 }
 

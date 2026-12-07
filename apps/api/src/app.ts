@@ -1,7 +1,8 @@
 import rateLimit from '@fastify/rate-limit';
+import { createHeavyGate, type HeavyGate } from './http/heavy.js';
 import Fastify, { type FastifyRequest, type FastifyServerOptions } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
-import { registerAuth, type AuthOptions } from './auth/auth.js';
+import { registerAuth, verifyRequest, type AuthOptions } from './auth/auth.js';
 import type { PrismaClient } from '@cde/db';
 import { HttpError, registerErrorHandler } from './http/errors.js';
 import type { JobQueue } from './infra/jobs.js';
@@ -45,24 +46,19 @@ export interface AppDeps {
   jobs: JobQueue;
   /** Dakikada kişi/IP başına en fazla istek (varsayılan 1200) */
   rateLimitPerMinute?: number;
+  /** Ağır işlem kapısı (2.12 bulgu 4); verilmezse kişi başına 1, toplam 3 */
+  heavy?: HeavyGate;
 }
 
 /**
- * Hız sınırı anahtarı: token'daki kişi (imza burada doğrulanmaz; yalnızca kova seçimi için —
- * sahte token zaten 401 alır), token yoksa istemci IP'si. Aynı NAT arkasındaki dış firma
- * kullanıcıları birbirinin sınırını tüketmez.
+ * Hız sınırı anahtarı: **imzası doğrulanmış** token'daki kişi, değilse (yok, bozuk, sahte, süresi
+ * geçmiş) istemci IP'si. Aynı NAT arkasındaki dış firma kullanıcıları birbirinin sınırını tüketmez;
+ * sahte `sub`'larla her istekte yeni kova alınamaz, başkasının kovası da doldurulamaz (2.12 bulgu 9).
+ * Doğrulama sonucu kimlik doğrulamayla paylaşılır (istek başına bir kez).
  */
-export function rateLimitKey(request: FastifyRequest): string {
-  const token = request.headers.authorization?.match(/^Bearer [^.]+\.([^.]+)\./)?.[1];
-  if (token) {
-    try {
-      const sub = (JSON.parse(Buffer.from(token, 'base64url').toString()) as { sub?: unknown }).sub;
-      if (typeof sub === 'string' && sub) return `sub:${sub}`;
-    } catch {
-      // bozuk token: IP'ye düşülür
-    }
-  }
-  return `ip:${request.ip}`;
+export async function rateLimitKey(request: FastifyRequest, auth: AuthOptions): Promise<string> {
+  const user = await verifyRequest(request, auth);
+  return user instanceof Error ? `ip:${request.ip}` : `sub:${user.sub}`;
 }
 
 export function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
@@ -76,11 +72,12 @@ export function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
   app.register(rateLimit, {
     max: deps.rateLimitPerMinute ?? 1200,
     timeWindow: 60_000,
-    keyGenerator: rateLimitKey,
+    keyGenerator: (request) => rateLimitKey(request, deps.auth),
     errorResponseBuilder: () =>
       new HttpError(429, 'rate_limited', 'Çok fazla istek; biraz sonra tekrar deneyin'),
   });
   registerAuth(app, deps.auth);
+  const heavyDeps = { ...deps, heavy: deps.heavy ?? createHeavyGate() };
   app.register(healthRoutes(deps.healthChecks, API_VERSION));
   app.register(meRoutes(deps.users));
   app.register(projectRoutes(deps.db, deps.users, deps.storage));
@@ -94,13 +91,13 @@ export function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
   app.register(issueSettingsRoutes(deps));
   app.register(fileAttributeRoutes(deps));
   app.register(fileActivityRoutes(deps));
-  app.register(zipDownloadRoutes(deps));
+  app.register(zipDownloadRoutes(heavyDeps));
   app.register(stampRoutes(deps));
   app.register(activityLogRoutes(deps));
   app.register(locationRoutes(deps));
   app.register(issueFilterRoutes(deps));
-  app.register(issueExportRoutes(deps));
-  app.register(issueBcfRoutes(deps));
+  app.register(issueExportRoutes(heavyDeps));
+  app.register(issueBcfRoutes(heavyDeps));
   app.register(markupRoutes(deps.db, deps.users));
   app.register(fileOperationRoutes(deps));
   app.register(uploadRoutes(deps));

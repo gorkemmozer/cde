@@ -110,6 +110,21 @@ describe('BCF yazma ve okuma', () => {
     expect(() => readBcf(evil)).toThrow(/DOCTYPE/);
   });
 
+  it('ekler sıkıştırılmadan, XML sıkıştırılarak yazılır (2.12 bulgu 4)', () => {
+    const zip = writeBcf([topic()], '3.0');
+    const methods = new Map<string, number>();
+    unzipSync(zip, {
+      filter: (f) => {
+        methods.set(f.name, f.compression);
+        return false;
+      },
+    });
+    const binary = [...methods].filter(([n]) => n.startsWith('documents/') || n.endsWith('.png'));
+    expect(binary.length).toBeGreaterThan(0);
+    expect(binary.every(([, m]) => m === 0)).toBe(true);
+    expect([...methods].filter(([n]) => n.endsWith('.bcf')).every(([, m]) => m === 8)).toBe(true);
+  });
+
   it('zip bombası: başlıktaki sahte boyuta rağmen açma sınırda durur (2.12 bulgu 2)', () => {
     // 300 MB sıfır; başlıklarda açılmış boyut 10 bayt diye yazılır
     const z = zipSync(

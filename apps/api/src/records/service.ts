@@ -5,11 +5,11 @@ import {
   toolLevel,
   type IssueLevel,
   type Participant,
-  type RecordState,
   type Subject,
   type Tool,
 } from '@cde/shared';
 import { Prisma } from '@cde/db';
+import { involvedIn, recordState } from '@cde/access';
 import type { FastifyBaseLogger } from 'fastify';
 import { displayName } from '../access/principals.js';
 import { emailFields, emailModes } from '../notifications/settings.js';
@@ -65,21 +65,7 @@ export async function withRecordRetry<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-export function recordState(r: {
-  createdById: string;
-  publishedAt: Date | null;
-  deletedAt: Date | null;
-  participants: { kind: Participant['kind']; principalType: string; principalId: string }[];
-}): RecordState {
-  return {
-    createdById: r.createdById,
-    published: r.publishedAt !== null,
-    deleted: r.deletedAt !== null,
-    participants: r.participants.filter(
-      (p): p is Participant => p.principalType !== 'all',
-    ) as Participant[],
-  };
-}
+export { recordState };
 
 /**
  * Kayıttaki bir olay için bildirim yazar (aynı transaction'da). Alıcılar: oluşturan + atananlar +
@@ -116,14 +102,7 @@ export async function notifyRecord(
     companyId: m.companyId,
     roleIds: m.roles.map((r) => r.roleId),
   }));
-  const involved = (s: Subject) =>
-    s.userId === state.createdById ||
-    state.participants.some(
-      (p) =>
-        (p.principalType === 'member' && p.principalId === s.userId) ||
-        (p.principalType === 'role' && s.roleIds.includes(p.principalId)) ||
-        (p.principalType === 'company' && p.principalId === s.companyId),
-    );
+  const involved = (s: Subject) => involvedIn(state, s);
   const recipients = subjects.filter(
     (s) =>
       s.userId !== input.actorId &&

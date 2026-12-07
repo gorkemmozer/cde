@@ -1,3 +1,4 @@
+import { canStillReceive } from '@cde/access';
 import type { PrismaClient } from '@cde/db';
 import { DEFAULT_TIME_ZONE } from '@cde/shared';
 import { composeDigestMail, composeNotificationMail } from './compose.js';
@@ -25,6 +26,12 @@ export async function processEmail(
   if (!n || !n.emailPending || n.emailedAt || n.emailDigest) return 'skipped';
   // Doğrulanmamış adrese bildirim gönderilmez (1.8a: üye eşleşmesi de doğrulanmış e-postayla)
   if (!n.user.email || !n.user.emailVerified) {
+    await db.notification.update({ where: { id: n.id }, data: { emailPending: false } });
+    return 'skipped';
+  }
+  // Yazıldıktan sonra erişim kalkmış olabilir (projeden çıkarma, izleyicilikten çıkarma, klasör
+  // yetkisi, arşiv): içerik artık açık değilse gönderilmez (2.12 bulgu 7)
+  if (!(await canStillReceive(db, n))) {
     await db.notification.update({ where: { id: n.id }, data: { emailPending: false } });
     return 'skipped';
   }
@@ -107,9 +114,12 @@ export async function sendDigests(
     });
     if (!items.length) continue;
     const ids = items.map((n) => n.id);
-    if (user.email && user.emailVerified) {
+    // Özet 24 saate kadar gecikir: her bildirim gönderim anında yeniden denetlenir (2.12 bulgu 7)
+    const deliverable = [];
+    for (const n of items) if (await canStillReceive(db, n)) deliverable.push(n);
+    if (user.email && user.emailVerified && deliverable.length) {
       const mail = composeDigestMail(
-        items.map((n) => ({
+        deliverable.map((n) => ({
           kind: n.kind,
           projectId: n.projectId,
           recordId: n.recordId,
@@ -123,7 +133,11 @@ export async function sendDigests(
     await db.$transaction([
       db.notification.updateMany({
         where: { id: { in: ids } },
-        data: { emailPending: false, emailedAt: user.email && user.emailVerified ? now : null },
+        data: { emailPending: false },
+      }),
+      db.notification.updateMany({
+        where: { id: { in: deliverable.map((n) => n.id) } },
+        data: { emailedAt: user.email && user.emailVerified ? now : null },
       }),
       db.notificationSettings.upsert({
         where: { userId },

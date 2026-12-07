@@ -18,6 +18,7 @@ const run = randomUUID().slice(0, 8);
 const MAILPIT = `http://${config.SMTP_HOST}:${process.env.MAILPIT_UI_PORT ?? '8025'}`;
 let verified: string;
 let unverified: string;
+let other: string;
 let projectId: string;
 
 const sent: { to: string; subject: string }[] = [];
@@ -50,15 +51,25 @@ beforeAll(async () => {
     });
   verified = (await mk('v', true)).id;
   unverified = (await mk('u', false)).id;
+  other = (await mk('o', true)).id;
   projectId = (
     await db.project.create({ data: { name: 'E-posta', code: `EM-${run}`, createdById: verified } })
   ).id;
+  // Gönderim anında üyelik denetlenir (2.12 bulgu 7): alıcılar projenin üyesi
+  await db.projectMember.createMany({
+    data: [
+      { projectId, userId: verified, isAdmin: true },
+      { projectId, userId: unverified, isAdmin: false },
+    ],
+  });
 });
 
 afterAll(async () => {
-  await db.notificationSettings.deleteMany({ where: { userId: { in: [verified, unverified] } } });
+  await db.notificationSettings.deleteMany({
+    where: { userId: { in: [verified, unverified, other] } },
+  });
   await db.project.deleteMany({ where: { id: projectId } });
-  await db.user.deleteMany({ where: { id: { in: [verified, unverified] } } });
+  await db.user.deleteMany({ where: { id: { in: [verified, unverified, other] } } });
   await db.$disconnect();
 });
 
@@ -161,5 +172,119 @@ describe('processEmail', () => {
     };
     expect(body.messages[0]?.Subject).toBe(`[CDE] P · Issue #9 Mailpit ${run}: size atandı`);
     expect(body.messages[0]?.To[0]?.Address).toBe(`em-v-${run}@em.test`);
+  });
+});
+
+describe('gönderim anında erişim denetimi (2.12 bulgu 7)', () => {
+  const memberOther = (isAdmin = false) =>
+    db.projectMember.upsert({
+      where: { projectId_userId: { projectId, userId: other } },
+      create: { projectId, userId: other, isAdmin },
+      update: { isAdmin },
+    });
+  const removeOther = () => db.projectMember.deleteMany({ where: { projectId, userId: other } });
+
+  it('projeden çıkarılan kişiye ve arşivlenen projede gönderilmez', async () => {
+    await memberOther();
+    const n = await note(other);
+    await removeOther();
+    expect(await processEmail(db, fake, config.APP_URL, n.id)).toBe('skipped');
+    expect((await db.notification.findUniqueOrThrow({ where: { id: n.id } })).emailPending).toBe(
+      false,
+    );
+    const m = await note(verified);
+    await db.project.update({ where: { id: projectId }, data: { archivedAt: new Date() } });
+    try {
+      expect(await processEmail(db, fake, config.APP_URL, m.id)).toBe('skipped');
+    } finally {
+      await db.project.update({ where: { id: projectId }, data: { archivedAt: null } });
+    }
+  });
+
+  it('kayıt bildirimi: izleyicilikten çıkarılan ya da kayıt silinince gönderilmez', async () => {
+    await memberOther();
+    const record = await db.record.create({
+      data: {
+        projectId,
+        tool: 'issues',
+        number: Math.floor(Math.random() * 1e6),
+        title: `Kayıt ${run}`,
+        status: 'open',
+        createdById: verified,
+        publishedAt: new Date(),
+        participants: {
+          create: [{ kind: 'watcher', principalType: 'member', principalId: other }],
+        },
+      },
+    });
+    const a = await note(other, { recordId: record.id });
+    expect(await processEmail(db, fake, config.APP_URL, a.id)).toBe('sent');
+    await db.recordParticipant.deleteMany({ where: { recordId: record.id } });
+    const b = await note(other, { recordId: record.id });
+    expect(await processEmail(db, fake, config.APP_URL, b.id)).toBe('skipped');
+    // Kaydı görebilen ("Tüm görünürlük") ama artık ilgili olmayan kişiye de gitmez: bildirim
+    // yalnızca ilgililere (oluşturan, atanan, izleyici) yazılır
+    await db.toolPermission.create({
+      data: {
+        projectId,
+        tool: 'issues',
+        principalType: 'member',
+        principalId: other,
+        level: 'full',
+      },
+    });
+    const b2 = await note(other, { recordId: record.id });
+    expect(await processEmail(db, fake, config.APP_URL, b2.id)).toBe('skipped');
+    await db.toolPermission.deleteMany({ where: { projectId, principalId: other } });
+    // Oluşturan her zaman ilgili; kayıt silinince ona da gitmez
+    const c = await note(verified, { recordId: record.id });
+    await db.record.update({ where: { id: record.id }, data: { deletedAt: new Date() } });
+    expect(await processEmail(db, fake, config.APP_URL, c.id)).toBe('skipped');
+  });
+
+  it('dosya bildirimi: klasör yetkisi kalkınca gönderilmez; günlük özet yalnız açık olanı içerir', async () => {
+    await memberOther();
+    const folder = await db.folder.create({
+      data: { projectId, name: `Klasör ${run}`, createdById: verified },
+    });
+    const file = (over: Record<string, unknown> = {}) =>
+      note(other, {
+        kind: 'file.added',
+        data: {
+          folderId: folder.id,
+          folderName: 'K',
+          projectName: 'P',
+          actorName: 'A',
+          count: 1,
+          names: ['A-101.pdf'],
+        },
+        ...over,
+      });
+    const hidden = await file();
+    expect(await processEmail(db, fake, config.APP_URL, hidden.id)).toBe('skipped');
+    await db.folderPermission.create({
+      data: { folderId: folder.id, principalType: 'member', principalId: other, level: 'view' },
+    });
+    const open = await file();
+    expect(await processEmail(db, fake, config.APP_URL, open.id)).toBe('sent');
+
+    // Özet: biri açık (kayıtsız bildirim), biri yetkisi kalkmış klasörde
+    const at = new Date('2026-12-05T05:30:00Z');
+    await db.notificationSettings.upsert({
+      where: { userId: other },
+      create: { userId: other, digestHour: 8 },
+      update: { digestHour: 8, lastDigestAt: null },
+    });
+    const ok = await note(other, { emailDigest: true });
+    const gone = await file({ emailDigest: true });
+    await db.folderPermission.deleteMany({ where: { folderId: folder.id } });
+    const before = sent.length;
+    expect(await sendDigests(db, fake, 'https://cde.test', at)).toBe(1);
+    expect(sent.length).toBe(before + 1);
+    expect(sent.at(-1)?.subject).toBe('[CDE] Günlük özet: 1 bildirim');
+    const rows = await db.notification.findMany({ where: { id: { in: [ok.id, gone.id] } } });
+    const row = (id: string) => rows.find((r) => r.id === id);
+    expect(row(ok.id)?.emailedAt).not.toBeNull();
+    expect(row(gone.id)).toMatchObject({ emailPending: false, emailedAt: null });
   });
 });

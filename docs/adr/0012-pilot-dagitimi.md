@@ -56,3 +56,9 @@ veri ve dış firma kullanıcıları olacak.
 - (−) Yedek aynı veri merkezinde; uzak kopya ve şifreleme Faz 4.
 - (−) `window.__cdeViewer` kancası üretim derlemesinde yok; ona dayanan 2 e2e testi prod yığınında
   atlanır.
+
+## Ek (2026-12-07, dilim 2.12b)
+
+- Caddy uç sunucudur: `trusted_proxies` yalnızca `TRUSTED_PROXIES` (varsayılan 127.0.0.1); istemcinin
+  `X-Forwarded-For`'u yok sayılır. API `TRUST_PROXY` vekil sayısıdır (üretimde `1`), `true` üretimde
+  reddedilir.

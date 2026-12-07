@@ -119,19 +119,19 @@ export function writeBcf(topics: BcfTopic[], version: BcfVersion): Uint8Array {
       let snapshot: string | null = null;
       if (v.snapshot) {
         snapshot = safeFileName(v.snapshot.name, taken);
-        files[`${dir}/${snapshot}`] = v.snapshot.bytes;
+        files[`${dir}/${snapshot}`] = [v.snapshot.bytes, STORE];
       }
       return { guid: v.guid, bcfv, snapshot, index: i };
     });
     const docRefs = t.documents.map((d) => {
       if (version === '2.1') {
         const name = safeFileName(d.name, taken);
-        files[`${dir}/${name}`] = d.bytes;
+        files[`${dir}/${name}`] = [d.bytes, STORE];
         return `<DocumentReference Guid="${randomUUID()}" isExternal="false">${el('ReferencedDocument', name)}${el('Description', d.name)}</DocumentReference>`;
       }
       const guid = randomUUID();
       documents.push({ guid, name: d.name });
-      files[`documents/${guid}`] = d.bytes;
+      files[`documents/${guid}`] = [d.bytes, STORE];
       return `<DocumentReference Guid="${randomUUID()}"><DocumentGuid>${guid}</DocumentGuid>${el('Description', d.name)}</DocumentReference>`;
     });
     const comment = (c: BcfComment) =>
@@ -195,6 +195,12 @@ export function writeBcf(topics: BcfTopic[], version: BcfVersion): Uint8Array {
   }
   return zipSync(files, { level: 6 });
 }
+
+/**
+ * Ekler (anlık görüntü, belge) sıkıştırılmadan yazılır: resimler zaten sıkışık, eşzamanlı sıkıştırma
+ * 200 MB'ta olay döngüsünü saniyelerce kilitliyordu (2.12 bulgu 4). XML'ler sıkıştırılır.
+ */
+const STORE = { level: 0 } as const;
 
 // --- Okuma ---
 

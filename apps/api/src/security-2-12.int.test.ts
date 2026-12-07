@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type { DocumentItem, Issue, IssueConfig, Project } from '@cde/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from './app.js';
+import { createHeavyGate } from './http/heavy.js';
 import { writeBcf, type BcfTopic } from './bcf/bcf.js';
 import { loadConfig } from './config.js';
 import { createInfraDeps } from './infra/deps.js';
@@ -381,5 +382,72 @@ describe('Bulgu 11: BCF eklerinin adları temizlenir', () => {
       await db.recordAttachment.findMany({ where: { recordId: imp.body.created[0] } })
     ).map((a) => a.name);
     expect(names.sort()).toEqual(['_', 'agpj.exe']);
+  });
+});
+
+describe('Bulgu 4: ağır işlemler kapıdan geçer', () => {
+  it('kapı doluyken rapor, BCF önizleme ve PDF indirme 429; PDF bileti harcanmaz', async () => {
+    // Kişi başına sınırı 0 olan kapı: her ağır istek "dolu" görür
+    const busy = buildApp({
+      ...infra.deps,
+      auth: { issuer: ISSUER, audience: AUDIENCE, getKey: keys.getKey },
+      heavy: createHeavyGate({ perUser: 0 }),
+    });
+    try {
+      const callBusy = async (method: Method, url: string, payload?: object) => {
+        const res = await busy.inject({
+          method,
+          url,
+          headers: { authorization: `Bearer ${await token('admin')}` },
+          ...(payload ? { payload: payload as Record<string, unknown> } : {}),
+        });
+        return { status: res.statusCode, body: res.json() };
+      };
+      const exp = await callBusy('POST', `/projects/${project.id}/issues/export`, {
+        format: 'xlsx',
+        title: 'Rapor',
+      });
+      expect(exp.status).toBe(429);
+      expect(exp.body.error).toBe('busy');
+      const topic: BcfTopic = {
+        guid: randomUUID(),
+        type: 'Issue',
+        status: 'Open',
+        title: 'x',
+        priority: null,
+        index: null,
+        labels: [],
+        creationDate: new Date(),
+        creationAuthor: 'x',
+        modifiedDate: null,
+        dueDate: null,
+        assignedTo: null,
+        description: null,
+        comments: [],
+        viewpoints: [],
+        documents: [],
+      };
+      const pre = await callBusy('POST', `/versions/${model.latestVersion.id}/bcf/preview`, {
+        file: b64(writeBcf([topic], '2.1')),
+      });
+      expect(pre.status).toBe(429);
+      // Bilet normal uygulamadan alınır; dolu kapıda 429, sonra normal uygulamada kullanılabilir
+      const ticket = await call('admin', 'POST', `/projects/${project.id}/pdf-exports`, {
+        documentIds: [secretPdf.id],
+        options: {
+          publishedMarkups: true,
+          unpublishedMarkups: false,
+          publishedIssues: true,
+          unpublishedIssues: false,
+        },
+      });
+      expect(ticket.status).toBe(201);
+      const first = await busy.inject({ method: 'GET', url: ticket.body.path });
+      expect(first.statusCode).toBe(429);
+      const second = await app.inject({ method: 'GET', url: ticket.body.path });
+      expect([200, 422]).toContain(second.statusCode); // bilet harcanmamıştı (örnek PDF bozuk: 422)
+    } finally {
+      await busy.close();
+    }
   });
 });

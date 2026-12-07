@@ -30,4 +30,33 @@ describe('hız sınırı (1.8b)', () => {
     expect((await t.app.inject({ method: 'GET', url: '/health' })).statusCode).toBe(429);
     await t.app.close();
   });
+
+  it('imzasız sahte sub ile yeni kova alınamaz, başkasının kovası doldurulamaz (2.12 bulgu 9)', async () => {
+    const t = await buildTestApp({ rateLimitPerMinute: 5 });
+    const forged = (sub: string) =>
+      `${Buffer.from('{"alg":"RS256"}').toString('base64url')}.${Buffer.from(JSON.stringify({ sub })).toString('base64url')}.x`;
+    const codes: number[] = [];
+    for (let i = 0; i < 8; i++)
+      codes.push(
+        (
+          await t.app.inject({
+            method: 'GET',
+            url: '/me',
+            headers: { authorization: `Bearer ${forged(`x-${i}`)}` },
+          })
+        ).statusCode,
+      );
+    // Hepsi aynı IP kovasında: 5 istekten sonra 429
+    expect(codes.slice(0, 5).every((c) => c === 401)).toBe(true);
+    expect(codes.slice(5).every((c) => c === 429)).toBe(true);
+    // Sahte "kurban" token'larıyla dolan kova IP'nindir; gerçek kurbanın kovası boş kalır
+    const token = await t.sign({ sub: 'kurban' });
+    const real = await t.app.inject({
+      method: 'GET',
+      url: '/me',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(real.statusCode).toBe(200);
+    await t.app.close();
+  });
 });
