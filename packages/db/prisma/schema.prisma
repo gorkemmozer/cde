@@ -968,7 +968,7 @@ model Rfi {
   closedAt           DateTime? @map("closed_at")
 
   record   Record    @relation(fields: [recordId], references: [id], onDelete: Cascade)
-  type     RfiType   @relation(fields: [typeId], references: [id])
+  type     RfiType   @relation(fields: [typeId], references: [id], onDelete: Cascade)
   location Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
 
   @@index([typeId])

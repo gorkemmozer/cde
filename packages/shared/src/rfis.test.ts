@@ -99,6 +99,12 @@ describe('RFI varsayılan iş akışı (Forma tablosu)', () => {
     ).toEqual(['reopen→answered']);
   });
 
+  it('atanmamış ama yönetici seviyesindeki kişi de yönetici eylemlerini yapar', () => {
+    const s = base({ status: 'submitted', holder: 'manager' });
+    expect(actions(s, OTHER, 'manager')[0]).toBe('open→in_review/reviewers');
+    expect(actions(s, OTHER, 'coordinator')).toEqual([]);
+  });
+
   it('silinmiş ya da erişimsiz kişide eylem yok', () => {
     expect(actions(base({ deleted: true }), CREATOR)).toEqual([]);
     expect(actions(base(), CREATOR, 'none')).toEqual([]);
@@ -130,6 +136,9 @@ describe('RFI koordinatörlü iş akışı', () => {
     expect(actions(c({ status: 'answered', holder: 'coordinator' }), COORD, 'coordinator')).toEqual(
       ['answer→answered/manager', 'return→in_review/reviewers'],
     );
+  });
+  it('top yöneticideyken koordinatörün eylemi yok (tutucuya göre)', () => {
+    expect(actions(c({ status: 'answered', holder: 'manager' }), COORD, 'coordinator')).toEqual([]);
   });
   it('yönetici cevaplananı koordinatörün yanıtına ya da incelemesine geri gönderir', () => {
     expect(actions(c({ status: 'answered', holder: 'manager' }), MANAGER, 'manager')).toEqual([

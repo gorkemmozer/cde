@@ -184,10 +184,12 @@ export function locationRoutes({ db, users }: { db: PrismaClient; users: UserSto
       await db.$transaction(async (tx) => {
         const items = await loadLocations(tx, row.projectId);
         const ids = [...locationSubtree(row.id, items)];
-        // Silinmemiş ya da silinmiş Issue'lar konumu kullanıyorsa silinmez (kayıt bozulmasın)
+        // Silinmemiş ya da silinmiş Issue/RFI'lar konumu kullanıyorsa silinmez (kayıt bozulmasın)
         const used = await tx.issue.count({ where: { locationId: { in: ids } } });
         if (used)
           throw conflict(`Konum (ya da alt konumu) ${used} Issue'da kullanılıyor; silinemez`);
+        const rfis = await tx.rfi.count({ where: { locationId: { in: ids } } });
+        if (rfis) throw conflict(`Konum (ya da alt konumu) ${rfis} RFI'da kullanılıyor; silinemez`);
         await tx.location.delete({ where: { id: row.id } });
         await audit(tx, {
           projectId: row.projectId,

@@ -82,9 +82,18 @@ describe('RFI yapılandırması', () => {
   it('varsayılan "Genel" tipi kurulur; erişimi olmayana 403; tip ve ayarı yalnızca proje yöneticisi', async () => {
     const cfg = (await call('ali', 'GET', `${base()}/rfi-config`)).body as RfiConfig;
     expect(cfg.level).toBe('creator');
-    expect(cfg.types.map((t) => [t.name, t.workflow, t.isDefault])).toEqual([['Genel', 'default', true]]);
+    expect(cfg.types.map((t) => [t.name, t.workflow, t.isDefault])).toEqual([
+      ['Genel', 'default', true],
+    ]);
     expect((await call('yok', 'GET', `${base()}/rfi-config`)).status).toBe(403);
-    const coordType = { name: 'Koordinatörlü', workflow: 'coordinator', defaults: { coordinatorId: id('koord') } };
+    expect(
+      (await call('yok', 'POST', `${base()}/rfis`, { title: 'X', question: 'S?' })).status,
+    ).toBe(403);
+    const coordType = {
+      name: 'Koordinatörlü',
+      workflow: 'coordinator',
+      defaults: { coordinatorId: id('koord') },
+    };
     expect((await call('mert', 'POST', `${base()}/rfi-types`, coordType)).status).toBe(403);
     expect((await call('admin', 'POST', `${base()}/rfi-types`, coordType)).status).toBe(201);
     // Yetkisi yetmeyen kişi varsayılan koordinatör olamaz
@@ -144,7 +153,9 @@ describe('RFI varsayılan iş akışı', () => {
     rfi = (await call('r1', 'PUT', `/rfis/${rfi.id}/response`, { body: 'Ø8/10' })).body;
     expect(bic(rfi)).toEqual([id('r2')]);
     // r1 yanıtını düzenleyebilir (top hâlâ inceleyenlerde)
-    expect((await call('r1', 'PUT', `/rfis/${rfi.id}/response`, { body: 'Ø8/10 sıklaştırma' })).status).toBe(200);
+    expect(
+      (await call('r1', 'PUT', `/rfis/${rfi.id}/response`, { body: 'Ø8/10 sıklaştırma' })).status,
+    ).toBe(200);
     rfi = (await call('r2', 'PUT', `/rfis/${rfi.id}/response`, { body: 'Ø8/15' })).body;
     expect(rfi).toMatchObject({ status: 'answered', holder: 'manager' });
     expect(bic(rfi)).toEqual([id('mert')]);
@@ -154,9 +165,15 @@ describe('RFI varsayılan iş akışı', () => {
 
   it('kapatma: yanıtlardan seçilir; ayar kapalıyken metin düzenlenemez; kapalı ilgisize görünür', async () => {
     const detail = (await call('mert', 'GET', `/rfis/${rfi.id}`)).body as RfiDetail;
-    expect(detail.responses.map((x) => x.body)).toEqual(['Bence 10 cm', 'Ø8/10 sıklaştırma', 'Ø8/15']);
+    expect(detail.responses.map((x) => x.body)).toEqual([
+      'Bence 10 cm',
+      'Ø8/10 sıklaştırma',
+      'Ø8/15',
+    ]);
     const r1 = detail.responses.find((x) => x.author.id === id('r1'));
-    expect((await act('mert', rfi.id, 'close', { officialResponse: 'Kendi yanıtım' })).status).toBe(403);
+    expect((await act('mert', rfi.id, 'close', { officialResponse: 'Kendi yanıtım' })).status).toBe(
+      403,
+    );
     expect((await act('mert', rfi.id, 'close')).body.error).toBe('response_required');
     rfi = (await act('mert', rfi.id, 'close', { responseIds: [r1?.id] })).body;
     expect(rfi).toMatchObject({ status: 'closed', officialResponse: 'Ø8/10 sıklaştırma' });
@@ -166,7 +183,9 @@ describe('RFI varsayılan iş akışı', () => {
   });
 
   it('yeniden açma ayarla: kapanış öncesi duruma döner', async () => {
-    expect((await call('admin', 'PUT', `${base()}/rfi-settings`, { reopenClosed: true })).status).toBe(200);
+    expect(
+      (await call('admin', 'PUT', `${base()}/rfi-settings`, { reopenClosed: true })).status,
+    ).toBe(200);
     rfi = (await call('mert', 'GET', `/rfis/${rfi.id}`)).body.rfi;
     expect(rfi.can.transitions.map((t) => t.action)).toEqual(['reopen']);
     rfi = (await act('mert', rfi.id, 'reopen')).body;
@@ -188,7 +207,9 @@ describe('RFI varsayılan iş akışı', () => {
     const a = await mk();
     expect(a.status).toBe('submitted');
     expect((await act('mert', a.id, 'close')).body.error).toBe('response_required');
-    expect((await act('mert', a.id, 'close', { officialResponse: 'Projede var' })).body).toMatchObject({
+    expect(
+      (await act('mert', a.id, 'close', { officialResponse: 'Projede var' })).body,
+    ).toMatchObject({
       status: 'closed',
       officialResponse: 'Projede var',
     });
@@ -222,6 +243,62 @@ describe('RFI varsayılan iş akışı', () => {
   });
 });
 
+describe('RFI düzenleme, konum, yorum, geçersiz sayma', () => {
+  it('taslakta oluşturan düzenler; gönderilince yalnızca yönetici; tip yalnızca taslakta değişir', async () => {
+    const loc = await call('admin', 'POST', `${base()}/locations`, {
+      parentId: null,
+      name: 'Blok A',
+    });
+    expect(loc.status).toBe(201);
+    let r = (
+      await call('ali', 'POST', `${base()}/rfis`, {
+        title: 'Taslak',
+        question: 'S?',
+        managerId: id('mert'),
+        locationId: loc.body.id,
+      })
+    ).body as Rfi;
+    expect(r.location?.path).toEqual(['Blok A']);
+    // Konum RFI'da kullanılıyor: silinmez
+    expect((await call('admin', 'DELETE', `/locations/${loc.body.id}`)).status).toBe(409);
+    // Başka projenin/olmayan konum reddedilir
+    expect((await call('ali', 'PATCH', `/rfis/${r.id}`, { locationId: randomUUID() })).status).toBe(
+      400,
+    );
+    // Yetkisi yetmeyen yönetici atanamaz
+    expect((await call('ali', 'PATCH', `/rfis/${r.id}`, { managerId: id('r1') })).body.error).toBe(
+      'invalid_participant',
+    );
+    r = (await call('ali', 'PATCH', `/rfis/${r.id}`, { title: 'Taslak 2', priority: 'high' })).body;
+    expect(r).toMatchObject({ title: 'Taslak 2', priority: 'high' });
+    r = (await act('ali', r.id, 'submit')).body;
+    expect((await call('ali', 'PATCH', `/rfis/${r.id}`, { title: 'X' })).status).toBe(403);
+    const cfg = (await call('admin', 'GET', `${base()}/rfi-config`)).body as RfiConfig;
+    const other = cfg.types.find((t) => !t.isDefault);
+    expect((await call('mert', 'PATCH', `/rfis/${r.id}`, { typeId: other?.id })).status).toBe(409);
+    expect((await call('mert', 'PATCH', `/rfis/${r.id}`, { title: 'Yönetici' })).body.title).toBe(
+      'Yönetici',
+    );
+
+    // Yorum: görebilen yazar, görmeyen 404; etkinlikte yorum ve durum değişikliği
+    expect(
+      (await call('mert', 'POST', `/rfis/${r.id}/comments`, { body: 'Bakıyorum' })).status,
+    ).toBe(201);
+    expect((await call('göz', 'POST', `/rfis/${r.id}/comments`, { body: 'x' })).status).toBe(404);
+    const d = (await call('ali', 'GET', `/rfis/${r.id}`)).body as RfiDetail;
+    expect(d.activity.map((a) => a.kind)).toEqual(
+      expect.arrayContaining(['comment', 'rfi_status']),
+    );
+
+    // Geçersiz sayma yalnızca yönetici; sonra eylem ve yorum yok
+    expect((await act('ali', r.id, 'void')).status).toBe(403);
+    r = (await act('mert', r.id, 'void')).body;
+    expect(r.status).toBe('void');
+    expect(bic(r)).toEqual([]);
+    expect((await call('mert', 'POST', `/rfis/${r.id}/comments`, { body: 'x' })).status).toBe(409);
+  });
+});
+
 describe('RFI koordinatörlü iş akışı', () => {
   it('yönetici koordinatöre açar, koordinatör doğrudan yanıtlar; yönetici resmi yanıtla kapatır', async () => {
     const cfg = (await call('admin', 'GET', `${base()}/rfi-config`)).body as RfiConfig;
@@ -240,15 +317,19 @@ describe('RFI koordinatörlü iş akışı', () => {
     r = (await act('mert', r.id, 'open')).body;
     expect(r).toMatchObject({ status: 'in_review', holder: 'coordinator' });
     expect(bic(r)).toEqual([id('koord')]);
-    expect(r.can.transitions).toEqual([]); // yöneticinin bu durumda eylemi yok (void dışında)
-      // (yönetici her zaman geçersiz sayabilir)
+    // Yöneticinin bu durumda geçersiz saymaktan başka eylemi yok
+    expect(r.can.transitions.map((t) => t.action)).toEqual(['void']);
     r = (await act('koord', r.id, 'forward')).body;
     expect(r).toMatchObject({ status: 'in_review', holder: 'reviewers' });
     r = (await call('r1', 'PUT', `/rfis/${r.id}/response`, { body: '8 mm' })).body;
     expect(r).toMatchObject({ status: 'answered', holder: 'coordinator' });
     expect((await act('koord', r.id, 'answer')).body.error).toBe('response_required');
     r = (await act('koord', r.id, 'answer', { officialResponse: '8 mm, silikon' })).body;
-    expect(r).toMatchObject({ status: 'answered', holder: 'manager', officialResponse: '8 mm, silikon' });
+    expect(r).toMatchObject({
+      status: 'answered',
+      holder: 'manager',
+      officialResponse: '8 mm, silikon',
+    });
     r = (await act('mert', r.id, 'return', { target: 'coordinator_answer' })).body;
     expect(r).toMatchObject({ status: 'answered', holder: 'coordinator' });
     r = (await act('koord', r.id, 'answer', { officialResponse: '8 mm, poliüretan' })).body;
