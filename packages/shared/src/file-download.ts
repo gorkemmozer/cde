@@ -69,7 +69,6 @@ export function safeFileName(name: string): string {
 }
 
 /** Çift yönlü yazım karakterleri: uzantı yanıltması ("a‮gpj.exe" → "aexe.jpg" görünür) */
-// eslint-disable-next-line no-misleading-character-class
 const BIDI = /[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 
 /**

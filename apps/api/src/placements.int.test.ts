@@ -286,6 +286,7 @@ describe('yerleşimi değiştirme', () => {
       field: 'placement',
       from: 'A-101.pdf v1 s.2',
       to: 'A-101.pdf v2 s.2',
+      hidden: false,
     });
     // Aynı yere tekrar koymak etkinlik üretmez
     await call('ali', 'PATCH', `/issues/${issue.id}`, { placement: pin(paftaV2.latestVersion.id) });
