@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git checkout main)",
+      "Bash(git pull --ff-only)",
+      "Bash(git merge --ff-only:*)",
+      "Bash(git push origin main)",
+      "Bash(git -c push.negotiate=true push origin main)"
+    ]
+  }
+}
