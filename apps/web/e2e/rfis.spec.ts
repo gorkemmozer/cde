@@ -295,7 +295,7 @@ test('özel ve zorunlu alanlar: tipe eklenir, gönderimde istenir; liste Excel o
   await fields.getByLabel('Yeni RFI alanı adı').fill('Paket');
   await pick(admin, fields, 'Yeni RFI alanı türü', 'Liste');
   await fields.getByLabel('RFI alanı seçenekleri').fill('A Paketi\nB Paketi');
-  await fields.getByRole('button', { name: 'Alan ekle' }).click();
+  await fields.getByRole('button', { name: 'RFI alanı ekle' }).click();
   await expect(fields.getByTestId('rfi-field-Paket')).toContainText('A Paketi, B Paketi');
 
   await admin.getByRole('button', { name: 'Cephe tipini düzenle' }).click();
