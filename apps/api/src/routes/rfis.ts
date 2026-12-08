@@ -2,6 +2,11 @@
 // düzenleme, iş akışı geçişleri, yanıtlar, inceleyen atlama, yorumlar.
 import {
   addRfiReferenceSchema,
+  createCustomFieldSchema,
+  customFieldSchema,
+  isListKind,
+  updateCustomFieldSchema,
+  type CustomFieldKind,
   canAttachRfi,
   canCreateRfi,
   canEditRfi,
@@ -27,6 +32,7 @@ import {
   updateRfiSchema,
   updateRfiTypeSchema,
   type RfiState,
+  type RfiTypeFields,
   type RfiStatus,
   type RfiType,
   type RfiWorkflow,
@@ -53,7 +59,15 @@ import {
   toRfis,
   writePeople,
 } from '../rfis/service.js';
+import { mergeCustomValues } from '../issues/config.js';
 import { documentVisibility } from '../issues/service.js';
+import {
+  assertNoMissing,
+  customValues,
+  loadRfiCustomFields,
+  missingFor,
+  typeFields,
+} from '../rfis/fields.js';
 import { toAttachment } from './issues.js';
 import type { UserStore } from './me.js';
 
@@ -81,6 +95,7 @@ const toType = (t: {
   active: boolean;
   isDefault: boolean;
   defaults: unknown;
+  fields: unknown;
 }): RfiType => ({
   id: t.id,
   name: t.name,
@@ -88,6 +103,7 @@ const toType = (t: {
   active: t.active,
   isDefault: t.isDefault,
   defaults: typeDefaults(t.defaults),
+  fields: typeFields(t.fields),
 });
 
 export function rfiRoutes({
@@ -128,11 +144,19 @@ export function rfiRoutes({
           types: sortByName(types)
             .filter((t) => access.level === 'admin' || t.active)
             .map(toType),
+          customFields: await loadRfiCustomFields(db, projectId),
           settings: access.settings,
           level: access.level,
         };
       },
     );
+
+    /** Tipteki özel alanlar bu projenin alanları olmalı */
+    const assertTypeFields = async (projectId: string, f: RfiTypeFields | undefined) => {
+      if (!f?.custom.length) return;
+      const n = await db.rfiCustomField.count({ where: { projectId, id: { in: f.custom } } });
+      if (n !== new Set(f.custom).size) throw badRequest('invalid_field', 'Özel alan bulunamadı');
+    };
 
     const assertTypePeople = async (
       projectId: string,
@@ -163,6 +187,7 @@ export function rfiRoutes({
         await ensureDefaultRfiType(db, projectId);
         const b = request.body;
         await assertTypePeople(projectId, b.defaults);
+        await assertTypeFields(projectId, b.fields);
         const created = await db.$transaction(async (tx) => {
           if ((await tx.rfiType.count({ where: { projectId } })) >= 200)
             throw badRequest('too_many_types', 'En çok 200 RFI tipi');
@@ -177,6 +202,7 @@ export function rfiRoutes({
               active: b.active,
               isDefault: b.isDefault,
               defaults: typeDefaults(b.defaults) as Prisma.InputJsonObject,
+              fields: b.fields as Prisma.InputJsonObject,
             },
           });
           await audit(tx, {
@@ -211,6 +237,7 @@ export function rfiRoutes({
         });
         const b = request.body;
         if (b.defaults) await assertTypePeople(row.projectId, b.defaults);
+        await assertTypeFields(row.projectId, b.fields);
         // Varsayılan tip pasife alınamaz, varsayılanlıktan doğrudan çıkarılamaz (başkası varsayılan yapılır)
         if ((row.isDefault && b.active === false) || (row.isDefault && b.isDefault === false))
           throw conflict('Varsayılan tip pasife alınamaz; önce başka bir tipi varsayılan yapın');
@@ -227,6 +254,7 @@ export function rfiRoutes({
               ...(b.workflow !== undefined && { workflow: b.workflow }),
               ...(b.active !== undefined && { active: b.active }),
               ...(b.isDefault !== undefined && { isDefault: b.isDefault }),
+              ...(b.fields !== undefined && { fields: b.fields as Prisma.InputJsonObject }),
               ...(b.defaults !== undefined && {
                 defaults: {
                   ...typeDefaults(row.defaults),
@@ -321,6 +349,10 @@ export function rfiRoutes({
         if (b.locationId) await assertLocation(db, projectId, b.locationId);
         if (!b.draft && !people.managerId)
           throw badRequest('manager_required', 'Göndermek için bir RFI yöneticisi seçin');
+        const customFields = await loadRfiCustomFields(db, projectId);
+        const custom = b.custom
+          ? mergeCustomValues({}, b.custom, typeFields(type.fields), customFields).values
+          : {};
 
         const { id, emailIds } = await withRecordRetry(() =>
           db.$transaction(async (tx) => {
@@ -352,9 +384,12 @@ export function rfiRoutes({
                 discipline: b.discipline ?? null,
                 category: b.category ?? null,
                 externalId: b.externalId ?? null,
+                custom: custom as Prisma.InputJsonObject,
               },
             });
             const row = await loadRow(tx, record.id);
+            // Doğrudan gönderilen RFI'da tipin zorunlu alanları dolu olmalı (taslak serbest)
+            if (submitted) assertNoMissing(missingFor(row, customFields));
             await syncBallInCourt(tx, record.id, rfiState(row));
             await audit(tx, {
               projectId,
@@ -529,6 +564,7 @@ export function rfiRoutes({
         for (const w of b.watchers ?? [])
           await assertPrincipal(db, projectId, w.principalType, w.principalId);
         if (b.locationId) await assertLocation(db, projectId, b.locationId);
+        const customFields = await loadRfiCustomFields(db, projectId);
 
         await db.$transaction(async (tx) => {
           await lockRecord(tx, v.row.id);
@@ -536,6 +572,16 @@ export function rfiRoutes({
           const s = rfiState(row);
           if (!canEditRfi(s, v.subject, v.level))
             throw conflict('RFI bu arada değişti; yeniden açın');
+          // Özel alanlar yeni tipe (tip de değişiyorsa) göre denetlenir
+          const fieldsType = typeFields(
+            b.typeId !== undefined
+              ? (await tx.rfiType.findUniqueOrThrow({ where: { id: b.typeId } })).fields
+              : row.rfi?.type.fields,
+          );
+          const custom = b.custom
+            ? mergeCustomValues(customValues(row.rfi?.custom), b.custom, fieldsType, customFields)
+                .values
+            : undefined;
           // İnceleme sürerken inceleyen listesi değişirse yanıt bekleyenler de değişir (top yeniden hesaplanır)
           await writePeople(tx, row.id, b);
           const typeChange: Prisma.RfiUncheckedUpdateInput =
@@ -561,12 +607,16 @@ export function rfiRoutes({
               ...(b.discipline !== undefined && { discipline: b.discipline }),
               ...(b.category !== undefined && { category: b.category }),
               ...(b.externalId !== undefined && { externalId: b.externalId }),
+              ...(custom !== undefined && { custom: custom as Prisma.InputJsonObject }),
             },
           });
           if (b.title !== undefined)
             await tx.record.update({ where: { id: row.id }, data: { title: b.title } });
           else await tx.record.update({ where: { id: row.id }, data: { updatedAt: new Date() } });
-          await syncBallInCourt(tx, row.id, rfiState(await loadRow(tx, row.id)));
+          const after = await loadRow(tx, row.id);
+          // Gönderilmiş RFI'da yalnızca bu düzenlemeyle yeni boşalan zorunlu alan engellenir
+          if (after.status !== 'draft') assertNoMissing(missingFor(after, customFields, row));
+          await syncBallInCourt(tx, row.id, rfiState(after));
           const fields = Object.keys(b);
           await tx.recordActivity.create({
             data: { recordId: row.id, actorId: actor.id, kind: 'rfi_fields', data: { fields } },
@@ -622,6 +672,7 @@ export function rfiRoutes({
             case 'submit': {
               if (!s.managerId)
                 throw badRequest('manager_required', 'Göndermek için bir RFI yöneticisi seçin');
+              assertNoMissing(missingFor(row, await loadRfiCustomFields(tx, row.projectId)));
               const d = typeDefaults(
                 (await tx.rfiType.findUnique({ where: { id: rfi.typeId } }))?.defaults,
               );
@@ -862,6 +913,105 @@ export function rfiRoutes({
     );
 
     /** Yanıt bekleyen zorunlu inceleyen kalmadıysa RFI'yı cevaplandıya geçirir */
+    // --- Özel alanlar (3.1e): proje düzeyi; silinmez, pasife alınır ---
+
+    const fieldConflict = (name: string | undefined) =>
+      conflict(name ? `"${name}" adlı bir alan zaten var` : 'Aynı adlı bir alan zaten var');
+
+    r.post(
+      '/projects/:projectId/rfi-custom-fields',
+      {
+        schema: {
+          params: projectParams,
+          body: createCustomFieldSchema,
+          response: { 201: customFieldSchema },
+        },
+      },
+      async (request, reply) => {
+        const actor = await getActor(request, users);
+        const { projectId } = request.params;
+        await requireRfiAdmin(actor, projectId);
+        const { name, kind, options } = request.body;
+        const field = await db.$transaction(async (tx) => {
+          if ((await tx.rfiCustomField.count({ where: { projectId } })) >= 200)
+            throw badRequest('too_many_fields', 'En çok 200 özel alan');
+          const f = await tx.rfiCustomField
+            .create({
+              data: {
+                projectId,
+                name,
+                nameSearch: searchKey(name),
+                kind,
+                options: isListKind(kind) ? options : [],
+              },
+            })
+            .catch(() => {
+              throw fieldConflict(name);
+            });
+          await audit(tx, {
+            projectId,
+            actorId: actor.id,
+            action: 'rfi_field.create',
+            entityType: 'rfi_custom_field',
+            entityId: f.id,
+            data: { name, kind },
+          });
+          return f;
+        });
+        return reply.code(201).send(customFieldSchema.parse(field));
+      },
+    );
+
+    r.patch(
+      '/rfi-custom-fields/:id',
+      {
+        schema: {
+          params: idParams,
+          body: updateCustomFieldSchema,
+          response: { 200: customFieldSchema },
+        },
+      },
+      async (request) => {
+        const actor = await getActor(request, users);
+        const field = await db.rfiCustomField.findUnique({ where: { id: request.params.id } });
+        if (!field) throw notFound('Alan');
+        await requireRfiAdmin(actor, field.projectId).catch((err: unknown) => {
+          throw err instanceof HttpError && err.statusCode === 404 ? notFound('Alan') : err;
+        });
+        const { name, options, active } = request.body;
+        if (options !== undefined) {
+          if (!isListKind(field.kind as CustomFieldKind))
+            throw badRequest('invalid_options', 'Yalnızca liste alanının seçenekleri olur');
+          if (!options.length)
+            throw badRequest('invalid_options', 'Liste alanı en az bir seçenek ister');
+        }
+        const updated = await db.$transaction(async (tx) => {
+          const f = await tx.rfiCustomField
+            .update({
+              where: { id: field.id },
+              data: {
+                ...(name !== undefined && { name, nameSearch: searchKey(name) }),
+                ...(options !== undefined && { options }),
+                ...(active !== undefined && { active }),
+              },
+            })
+            .catch(() => {
+              throw fieldConflict(name);
+            });
+          await audit(tx, {
+            projectId: field.projectId,
+            actorId: actor.id,
+            action: 'rfi_field.update',
+            entityType: 'rfi_custom_field',
+            entityId: field.id,
+            data: { fields: Object.keys(request.body) },
+          });
+          return f;
+        });
+        return customFieldSchema.parse(updated);
+      },
+    );
+
     // --- Dosya referansları (3.1c) ---
 
     r.post(

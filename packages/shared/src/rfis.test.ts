@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Subject } from './permissions.js';
 import {
+  EMPTY_RFI_TYPE_FIELDS,
+  missingRfiFields,
+  rfiTypeFieldsSchema,
   updateRfiTypeSchema,
   ballInCourt,
   canAttachRfi,
@@ -253,5 +256,43 @@ describe('RFI görünürlüğü ve yetkiler', () => {
 describe('RFI tipi düzenleme şeması', () => {
   it('verilmeyen alanlar varsayılanla dolmaz', () => {
     expect(updateRfiTypeSchema.parse({ name: 'Yeni ad' })).toEqual({ name: 'Yeni ad' });
+  });
+});
+
+describe('RFI zorunlu alanları (3.1e)', () => {
+  const F = '00000000-0000-4000-8000-000000000099';
+  const values = {
+    suggestedAnswer: null,
+    reviewers: [],
+    watchers: [],
+    dueDate: '2026-12-20',
+    location: null,
+    locationDetail: '  ',
+    priority: 'high',
+    costImpact: null,
+    scheduleImpact: null,
+    discipline: null,
+    category: null,
+    externalId: null,
+    custom: { [F]: [] },
+  };
+  it('boş standart ve özel alanlar ad olarak döner', () => {
+    expect(
+      missingRfiFields(
+        { required: ['dueDate', 'reviewers', 'locationDetail', F], custom: [F] },
+        values,
+        [{ id: F, name: 'Paket' }],
+      ),
+    ).toEqual(['İnceleyenler', 'Konum ayrıntısı', 'Paket']);
+    expect(missingRfiFields(EMPTY_RFI_TYPE_FIELDS, values, [])).toEqual([]);
+  });
+  it('tipte olmayan özel alan zorunlu yapılamaz', () => {
+    expect(rfiTypeFieldsSchema.safeParse({ required: [F], custom: [] }).success).toBe(false);
+    expect(rfiTypeFieldsSchema.safeParse({ required: ['bilinmeyen'], custom: [] }).success).toBe(
+      false,
+    );
+    expect(rfiTypeFieldsSchema.safeParse({ required: [F, 'priority'], custom: [F] }).success).toBe(
+      true,
+    );
   });
 });

@@ -48,7 +48,7 @@ export const ACTIVITY_CATEGORY_PREFIXES: Record<ActivityCategory, readonly strin
   folders: ['folder.'],
   members: ['member.', 'company.', 'role.'],
   issues: ['issue.', 'attachment.'],
-  rfis: ['rfi.', 'rfi_type.'],
+  rfis: ['rfi.', 'rfi_type.', 'rfi_field.'],
   markups: ['markup.', 'stamp_template.'],
   settings: ['project.', 'file_attribute.', 'notification.', 'activity.', 'location.'],
 };
@@ -143,6 +143,8 @@ export const ACTIVITY_ACTION_LABELS: Record<string, string> = {
   'rfi.reference': "RFI'ya dosya bağlandı",
   'rfi.unreference': "RFI'dan dosya bağı kaldırıldı",
   'rfi.settings': 'RFI ayarları değişti',
+  'rfi_field.create': 'RFI özel alanı eklendi',
+  'rfi_field.update': 'RFI özel alanı değişti',
   'rfi_type.create': 'RFI tipi oluşturuldu',
   'rfi_type.update': 'RFI tipi değişti',
   'attachment.create': 'Ek eklendi',

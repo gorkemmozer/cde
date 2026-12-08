@@ -203,8 +203,8 @@ export async function assertRootCause(db: Db, projectId: string, id: string) {
 export function mergeCustomValues(
   current: Record<string, CustomValue>,
   input: Record<string, CustomValue | null>,
-  fields: IssueTypeFields,
-  customFields: CustomField[],
+  fields: Pick<IssueTypeFields, 'custom'>,
+  customFields: readonly CustomField[],
 ) {
   const out = new Map(Object.entries(current));
   const changes: { id: string; name: string; from: CustomValue | null; to: CustomValue | null }[] =

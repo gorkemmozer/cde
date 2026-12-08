@@ -142,6 +142,7 @@ model Project {
   issueCategories IssueCategory[]
   issueSettings   IssueSettings?
   rfiTypes        RfiType[]
+  rfiCustomFields RfiCustomField[]
   rfiSettings     RfiSettings?
   rootCauseCats   IssueRootCauseCategory[]
   customFields    IssueCustomField[]
@@ -949,6 +950,8 @@ model RfiType {
   isDefault  Boolean  @default(false) @map("is_default")
   /// Varsayılan yönetici, koordinatör, inceleyenler, izleyiciler, termin (gün)
   defaults   Json     @default("{}")
+  /// Zorunlu standart alanlar ve tipteki özel alanlar (`rfiTypeFieldsSchema`, 3.1e)
+  fields     Json     @default("{}")
   createdAt  DateTime @default(now()) @map("created_at")
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
@@ -956,6 +959,23 @@ model RfiType {
 
   @@index([projectId])
   @@map("rfi_types")
+}
+
+/// RFI özel alanı (3.1e): proje düzeyi, tiplere `RfiType.fields.custom` ile eklenir; silinmez, pasife alınır
+model RfiCustomField {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  projectId  String   @map("project_id") @db.Uuid
+  name       String
+  nameSearch String   @map("name_search")
+  kind       String
+  options    String[]
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, nameSearch])
+  @@map("rfi_custom_fields")
 }
 
 /// RFI'ya özgü alanlar (ortak `records` satırına bağlı)
@@ -986,6 +1006,8 @@ model Rfi {
   externalId         String?   @map("external_id")
   submittedAt        DateTime? @map("submitted_at")
   closedAt           DateTime? @map("closed_at")
+  /// Özel alan değerleri: alan kimliği → değer (3.1e)
+  custom             Json      @default("{}")
 
   record   Record    @relation(fields: [recordId], references: [id], onDelete: Cascade)
   type     RfiType   @relation(fields: [typeId], references: [id], onDelete: Cascade)

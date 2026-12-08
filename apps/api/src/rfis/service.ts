@@ -4,6 +4,7 @@ import {
   canEditRfi,
   canAttachRfi,
   canRespondRfi,
+  type CustomValue,
   canViewRfi,
   DEFAULT_RFI_SETTINGS,
   pendingReviewers,
@@ -63,7 +64,7 @@ export async function rfiAccess(db: Db, actor: Actor, projectId: string): Promis
 export const rfiInclude = {
   participants: true,
   createdBy: { select: { id: true, name: true, username: true } },
-  rfi: { include: { type: { select: { id: true, name: true, workflow: true } } } },
+  rfi: { include: { type: { select: { id: true, name: true, workflow: true, fields: true } } } },
   rfiResponses: { select: { authorId: true } },
 } as const satisfies Prisma.RecordInclude;
 export type RfiRow = Prisma.RecordGetPayload<{ include: typeof rfiInclude }>;
@@ -171,6 +172,9 @@ export async function toRfis(db: Db, rows: RfiRow[], access: RfiAccess): Promise
       discipline: rfi.discipline,
       category: rfi.category,
       externalId: rfi.externalId,
+      custom: (rfi.custom && typeof rfi.custom === 'object' && !Array.isArray(rfi.custom)
+        ? rfi.custom
+        : {}) as Record<string, CustomValue>,
       createdBy: { id: row.createdBy.id, name: displayName(row.createdBy) },
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),

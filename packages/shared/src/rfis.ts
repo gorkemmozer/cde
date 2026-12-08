@@ -2,6 +2,13 @@
 // koordinatörlü), "ball in court", görünürlük. API ve web aynı kuralları kullanır.
 import { z } from 'zod';
 import { attachmentSchema } from './attachments.js';
+import {
+  customFieldSchema,
+  customValueSchema,
+  customValuesInputSchema,
+  isEmptyValue,
+  type CustomField,
+} from './issue-config.js';
 import { appliesTo, type PrincipalType, type Subject } from './permissions.js';
 
 export const RFI_LEVELS = [
@@ -347,6 +354,78 @@ export function canAttachRfi(s: RfiState, subject: Subject, level: RfiLevel): bo
   return s.holder === 'coordinator' && s.coordinatorId === subject.userId;
 }
 
+// --- Tip başına alanlar (3.1e) ---
+
+/** Tipte zorunlu yapılabilen standart alanlar (başlık, soru, yönetici her zaman gerekli) */
+export const RFI_STANDARD_FIELDS = [
+  'suggestedAnswer',
+  'reviewers',
+  'watchers',
+  'dueDate',
+  'location',
+  'locationDetail',
+  'priority',
+  'costImpact',
+  'scheduleImpact',
+  'discipline',
+  'category',
+  'externalId',
+] as const;
+export type RfiStandardField = (typeof RFI_STANDARD_FIELDS)[number];
+export const RFI_FIELD_LABELS: Record<RfiStandardField, string> = {
+  suggestedAnswer: 'Önerilen yanıt',
+  reviewers: 'İnceleyenler',
+  watchers: 'İzleyiciler',
+  dueDate: 'Termin',
+  location: 'Konum',
+  locationDetail: 'Konum ayrıntısı',
+  priority: 'Öncelik',
+  costImpact: 'Maliyet etkisi',
+  scheduleImpact: 'Süre etkisi',
+  discipline: 'Disiplin',
+  category: 'Kategori',
+  externalId: 'Dış numara',
+};
+const isStandard = (k: string): k is RfiStandardField =>
+  (RFI_STANDARD_FIELDS as readonly string[]).includes(k);
+
+/** Tipin alan ayarı: `required` standart alan adı ya da tipteki özel alanın kimliği */
+export const rfiTypeFieldsSchema = z
+  .object({
+    required: z.array(z.string()).max(100),
+    custom: z.array(z.uuid()).max(100),
+  })
+  .refine((f) => f.required.every((k) => isStandard(k) || f.custom.includes(k)), {
+    message: 'Zorunlu alan tipte yok',
+  });
+export type RfiTypeFields = z.infer<typeof rfiTypeFieldsSchema>;
+export const EMPTY_RFI_TYPE_FIELDS: RfiTypeFields = { required: [], custom: [] };
+
+/** Zorunluluk denetimi için RFI'nın alan değerleri */
+export type RfiFieldValues = Record<RfiStandardField, unknown> & {
+  custom: Record<string, unknown>;
+};
+
+/** Eksik zorunlu alanların görünen adları (boşsa tamam) */
+export function missingRfiFields(
+  fields: RfiTypeFields,
+  values: RfiFieldValues,
+  customFields: readonly Pick<CustomField, 'id' | 'name'>[],
+): string[] {
+  const out: string[] = [];
+  for (const key of fields.required) {
+    if (isStandard(key)) {
+      if (isEmptyValue(values[key])) out.push(RFI_FIELD_LABELS[key]);
+    } else if (isEmptyValue(values.custom[key])) {
+      out.push(customFields.find((f) => f.id === key)?.name ?? 'Özel alan');
+    }
+  }
+  return out;
+}
+
+export const rfiRequiredMessage = (missing: string[]) =>
+  `Zorunlu alanlar eksik: ${missing.join(', ')}. RFI taslak olarak kaydedilebilir.`;
+
 // --- API şemaları ---
 
 const text = (max: number) => z.string().trim().max(max);
@@ -375,6 +454,8 @@ export const rfiFieldsSchema = z.object({
   discipline: text(100).nullable(),
   category: text(100).nullable(),
   externalId: text(100).nullable(),
+  /** Özel alan değerleri; null değeri siler */
+  custom: customValuesInputSchema,
 });
 export const createRfiSchema = rfiFieldsSchema.partial().extend({
   title: rfiFieldsSchema.shape.title,
@@ -444,6 +525,7 @@ export const rfiSchema = z.object({
   discipline: z.string().nullable(),
   category: z.string().nullable(),
   externalId: z.string().nullable(),
+  custom: z.record(z.string(), customValueSchema),
   createdBy: z.object({ id: z.uuid(), name: z.string() }),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
@@ -515,6 +597,7 @@ export const rfiTypeSchema = z.object({
     watchers: z.array(watcher),
     dueDays: z.number().int().min(0).max(365).nullable(),
   }),
+  fields: rfiTypeFieldsSchema,
 });
 export type RfiType = z.infer<typeof rfiTypeSchema>;
 const rfiTypeFields = z.object({
@@ -523,11 +606,13 @@ const rfiTypeFields = z.object({
   active: z.boolean(),
   isDefault: z.boolean(),
   defaults: rfiTypeSchema.shape.defaults.partial(),
+  fields: rfiTypeFieldsSchema,
 });
 export const saveRfiTypeSchema = rfiTypeFields.extend({
   active: z.boolean().default(true),
   isDefault: z.boolean().default(false),
   defaults: rfiTypeSchema.shape.defaults.partial().default({}),
+  fields: rfiTypeFieldsSchema.default(EMPTY_RFI_TYPE_FIELDS),
 });
 export type SaveRfiTypeInput = z.input<typeof saveRfiTypeSchema>;
 /** Düzenleme: verilmeyen alan değişmez (varsayılanlı şemadan türetilmez, bkz. CLAUDE.md) */
@@ -542,6 +627,7 @@ export const rfiSettingsSchema = z.object({
 });
 export const rfiConfigSchema = z.object({
   types: z.array(rfiTypeSchema),
+  customFields: z.array(customFieldSchema),
   settings: rfiSettingsSchema,
   level: rfiLevelSchema,
 });

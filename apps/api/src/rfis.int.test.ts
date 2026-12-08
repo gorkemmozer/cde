@@ -518,6 +518,92 @@ describe('RFI ekleri ve dosya referansları (3.1c)', () => {
   });
 });
 
+describe('RFI özel ve zorunlu alanları (3.1e)', () => {
+  let paket: string;
+  let cizim: string;
+  let typeId: string;
+  const base3 = () => ({ title: 'Alanlı', question: 'S?', managerId: id('mert') });
+
+  it('özel alan: yalnızca proje yöneticisi; aynı ad 409; liste dışı türde seçenek 400', async () => {
+    const list = { name: 'Paket', kind: 'list', options: ['A', 'B'] };
+    expect((await call('mert', 'POST', `${base()}/rfi-custom-fields`, list)).status).toBe(403);
+    const p = await call('admin', 'POST', `${base()}/rfi-custom-fields`, list);
+    expect(p.status).toBe(201);
+    paket = p.body.id;
+    expect(
+      (await call('admin', 'POST', `${base()}/rfi-custom-fields`, { ...list, name: 'paket' }))
+        .status,
+    ).toBe(409);
+    cizim = (
+      await call('admin', 'POST', `${base()}/rfi-custom-fields`, { name: 'Çizim no', kind: 'text' })
+    ).body.id;
+    expect(
+      (await call('admin', 'PATCH', `/rfi-custom-fields/${cizim}`, { options: ['x'] })).status,
+    ).toBe(400);
+    const cfg = (await call('ali', 'GET', `${base()}/rfi-config`)).body as RfiConfig;
+    expect(cfg.customFields.map((f) => f.name)).toEqual(['Çizim no', 'Paket']);
+  });
+
+  it('tip alanları: başka projenin/olmayan alanı 400; zorunlu alan tipte olmalı', async () => {
+    const t = (fields: object) =>
+      call('admin', 'POST', `${base()}/rfi-types`, {
+        name: `Z-${randomUUID().slice(0, 4)}`,
+        workflow: 'default',
+        fields,
+      });
+    expect((await t({ required: [], custom: [randomUUID()] })).status).toBe(400);
+    expect((await t({ required: [paket], custom: [] })).status).toBe(400);
+    const res = await t({ required: ['dueDate', paket], custom: [paket, cizim] });
+    expect(res.status).toBe(201);
+    expect(res.body.fields).toEqual({ required: ['dueDate', paket], custom: [paket, cizim] });
+    typeId = res.body.id;
+  });
+
+  it('değerler doğrulanır; taslak eksikle kaydedilir, gönderim zorunluları ister', async () => {
+    const create = (extra: object) =>
+      call('ali', 'POST', `${base()}/rfis`, { ...base3(), typeId, ...extra });
+    expect((await create({ custom: { [paket]: 'Z' } })).body.error).toBe('invalid_field');
+    const other = (
+      await call('admin', 'POST', `${base()}/rfi-custom-fields`, {
+        name: 'Tipte yok',
+        kind: 'text',
+      })
+    ).body.id;
+    expect((await create({ custom: { [other]: 'x' } })).body.error).toBe('invalid_field');
+    const direct = await create({ draft: false, custom: { [paket]: 'A' } });
+    expect(direct.status).toBe(400);
+    expect(direct.body).toMatchObject({ error: 'required_fields' });
+    expect(direct.body.message).toContain('Termin');
+
+    let r = (await create({ custom: { [cizim]: 'A-101' } })).body as Rfi;
+    expect(r.custom).toEqual({ [cizim]: 'A-101' });
+    const sub = await act('ali', r.id, 'submit');
+    expect(sub.status).toBe(400);
+    expect(sub.body.message).toContain('Termin, Paket');
+    r = (
+      await call('ali', 'PATCH', `/rfis/${r.id}`, {
+        dueDate: '2026-12-31',
+        custom: { [paket]: 'B' },
+      })
+    ).body;
+    expect(r.custom).toEqual({ [cizim]: 'A-101', [paket]: 'B' });
+    expect((await act('ali', r.id, 'submit')).status).toBe(200);
+
+    // Gönderilmişte zorunlu alan boşaltılamaz; zorunlu olmayan boşaltılır
+    expect(
+      (await call('mert', 'PATCH', `/rfis/${r.id}`, { custom: { [paket]: null } })).body.error,
+    ).toBe('required_fields');
+    r = (await call('mert', 'PATCH', `/rfis/${r.id}`, { custom: { [cizim]: null } })).body;
+    expect(r.custom).toEqual({ [paket]: 'B' });
+
+    // Pasif alana değer yazılamaz
+    await call('admin', 'PATCH', `/rfi-custom-fields/${cizim}`, { active: false });
+    expect(
+      (await call('mert', 'PATCH', `/rfis/${r.id}`, { custom: { [cizim]: 'x' } })).body.error,
+    ).toBe('inactive_field');
+  });
+});
+
 describe('RFI işlem kaydı', () => {
   it('eylemler RFI kategorisinde', async () => {
     const log = await call('admin', 'GET', `${base()}/activity?categories=rfis`);
