@@ -243,7 +243,7 @@ describe('yetki bazlı görünürlük', () => {
     renderWithProviders(<AppRoutes />, { route: `/projects/${P}` });
     // Açılan menünün kendi listesi (kapanan menü geçiş sırasında DOM'da kalır)
     const items = async (name: string) => {
-      const button = await screen.findByRole('button', { name: `Actions for ${name}` });
+      const button = await screen.findByRole('button', { name });
       await userEvent.click(button);
       const dropdown = await waitFor(() => {
         const el = document.getElementById(button.getAttribute('aria-controls') ?? '');
@@ -256,13 +256,10 @@ describe('yetki bazlı görünürlük', () => {
       await userEvent.keyboard('{Escape}');
       return list;
     };
-    expect(await items('benim.pdf')).toEqual(['Details', 'Rename', 'Copy', 'Delete']);
-    expect(await items('onun.pdf')).toEqual(['Details', 'Copy']);
+    expect(await items('Actions for benim.pdf')).toEqual(['Details', 'Rename', 'Copy', 'Delete']);
+    expect(await items('Actions for onun.pdf')).toEqual(['Details', 'Copy']);
     expect(screen.getByLabelText('Locked: Veli')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Folder actions' }));
-    expect(
-      await screen.findByRole('menuitem', { name: 'Deleted items' }, { timeout: 5000 }),
-    ).toBeInTheDocument();
+    expect(await items('Folder actions')).toContain('Deleted items');
   });
 
   it('API hatası Türkçe mesajla gösterilir', async () => {

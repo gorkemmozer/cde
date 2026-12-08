@@ -1345,9 +1345,14 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      testleri kırıldı** (yerelde yalnızca birim ve e2e çalıştırılmıştı; CI'da yakalandı) → testler
      güncellendi. Ders: `packages/shared` metnini değiştiren dilimde `pnpm test:int` de çalıştırılır.
      İşlem kaydı ayrıntısı U6/ilgili dilime kadar karışık dilde ("Seviye: Edit").
-278. **Web birim testinde menü öğesi CI yükünde 1 sn'de bulunamadı** (`permissions.test.tsx`,
-     "Deleted items"; yerelde de bir kez) → `findByRole` zaman aşımı 5 sn.
-279. **Docker bu dilimde de iki kez düştü** → konteynerleri silip `infra:up` + `db:deploy` (volume'lar
+278. **Web birim testinde klasör menüsünün öğesi CI'da bulunamadı** (`permissions.test.tsx`,
+     "Deleted items"; yerelde de bir kez; 5 sn beklemek de yetmedi) → Mantine menüsü geçiş
+     sırasında erişilebilirlik ağacında gizli sayılıyor; öğeler dosya menüleri gibi
+     `aria-controls` listesinde `hidden: true` ile aranır.
+279. **CI entegrasyon işi 25 dk sınırında iptal oldu** (U1'deki açıklanamayan iptal de buydu): e2e
+     CI'da tek işçiyle 97 testte ~17 dk, adım işin ~11. dakikasında başlıyor; turbo e2e çıktısını
+     bitene kadar gruplayıp tuttuğu için günlükte ilerleme görünmüyor → işin sınırı 40 dk.
+280. **Docker bu dilimde de iki kez düştü** → konteynerleri silip `infra:up` + `db:deploy` (volume'lar
      korunur).
 
 ### 5.52 Dilim U1'de eklenenler
