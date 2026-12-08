@@ -13,6 +13,13 @@
   --mantine-color-default-color: var(--ink);
   --mantine-color-default-border: var(--border-control);
   --mantine-color-error: var(--danger);
+  /* Kırmızı (silme, arşiv) danger token'ı: koyu temada da okunur */
+  --mantine-color-red-text: var(--danger);
+  --mantine-color-red-light-color: var(--danger);
+  --mantine-color-red-light: var(--danger-subtle);
+  --mantine-color-red-light-hover: var(--danger-subtle);
+  --mantine-color-red-filled: var(--danger);
+  --mantine-color-red-filled-hover: var(--danger-hover);
   --mantine-font-family: var(--font-sans);
   --mantine-font-family-monospace: var(--font-mono);
 }
