@@ -511,7 +511,7 @@ function RfiCustomFields({ projectId, fields }: { projectId: string; fields: Cus
             )
           }
         >
-          Alan ekle
+          RFI alanı ekle
         </Button>
       </Group>
     </Stack>
