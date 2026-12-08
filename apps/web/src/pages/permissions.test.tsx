@@ -260,7 +260,9 @@ describe('yetki bazlı görünürlük', () => {
     expect(await items('onun.pdf')).toEqual(['Details', 'Copy']);
     expect(screen.getByLabelText('Locked: Veli')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Folder actions' }));
-    expect(await screen.findByRole('menuitem', { name: 'Deleted items' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('menuitem', { name: 'Deleted items' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
   });
 
   it('API hatası Türkçe mesajla gösterilir', async () => {

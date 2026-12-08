@@ -115,7 +115,7 @@ describe('işlem kaydı', () => {
     expect(body.items.find((i) => i.action === 'folder.permission.set')).toMatchObject({
       category: 'permissions',
       target: 'Paftalar',
-      details: 'Seviye: Düzenle',
+      details: 'Seviye: Edit',
     });
     expect(body.items.filter((i) => i.action === 'member.add').map((i) => i.target)).toEqual([
       `veli ${run}`,

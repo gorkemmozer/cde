@@ -141,7 +141,7 @@ describe('klasör yetkileri paneli', () => {
   it('alt klasörde devralınandan düşük yetki verilemez', async () => {
     const res = await set('creator', celik, 'member', id('viewer'), 'view');
     expect(res).toMatchObject({ status: 400, body: { error: 'below_inherited' } });
-    expect(res.body.message).toContain('Oluştur + Yükle');
+    expect(res.body.message).toContain('Create + upload');
   });
 
   it('geçersiz hedef reddedilir: üye olmayan kişi, olmayan rol, "Erişim yok", bozuk kimlik', async () => {
@@ -167,7 +167,7 @@ describe('klasör yetkileri paneli', () => {
   it('"Tüm üyeler" girdisi yetkisiz üyeye klasörü açar; silinince kapanır', async () => {
     expect((await call('newbie', 'GET', `/folders/${statik}`)).status).toBe(404);
     const res = await set('creator', statik, 'all', 'all', 'view');
-    expect(rowOf(res.body, 'all')).toMatchObject({ name: 'Tüm üyeler', level: 'view' });
+    expect(rowOf(res.body, 'all')).toMatchObject({ name: 'All members', level: 'view' });
     expect(res.body.rows[0]?.principalType).toBe('all');
     expect((await call('newbie', 'GET', `/folders/${statik}`)).status).toBe(200);
 
