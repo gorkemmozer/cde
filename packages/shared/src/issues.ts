@@ -6,6 +6,7 @@ import {
   issueTypeFieldsSchema,
   rootCauseCategorySchema,
 } from './issue-config.js';
+import { attachmentSchema } from './attachments.js';
 import { folderNameSchema } from './projects.js';
 import { principalTypeSchema, type Subject } from './permissions.js';
 import { canRecord, type RecordState } from './records.js';
@@ -258,15 +259,7 @@ export const deleteIssueSchema = z.object({ reason: text(2000).optional() });
 
 export const createCommentSchema = z.object({ body: text(10_000).min(1, 'Yorum boş olamaz') });
 
-export const attachmentSchema = z.object({
-  id: z.uuid(),
-  name: z.string(),
-  sizeBytes: z.number().int(),
-  contentType: z.string(),
-  createdBy: userRef,
-  createdAt: z.iso.datetime(),
-});
-export type Attachment = z.infer<typeof attachmentSchema>;
+export { attachmentSchema, type Attachment } from './attachments.js';
 
 /** Kayıt akışı: etkinlik + yorum, zaman sırasıyla */
 export const activityItemSchema = z.object({

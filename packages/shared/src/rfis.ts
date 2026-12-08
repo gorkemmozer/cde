@@ -1,6 +1,7 @@
 // RFI (bilgi talebi) kuralları – ADR 0030, dilim 3.1a. Forma'nın iki iş akışı (varsayılan ve
 // koordinatörlü), "ball in court", görünürlük. API ve web aynı kuralları kullanır.
 import { z } from 'zod';
+import { attachmentSchema } from './attachments.js';
 import { appliesTo, type PrincipalType, type Subject } from './permissions.js';
 
 export const RFI_LEVELS = [
@@ -335,6 +336,17 @@ export function canEditRfi(s: RfiState, subject: Subject, level: RfiLevel): bool
 
 export const canCreateRfi = (level: RfiLevel) => rfiAtLeast(level, 'creator');
 
+/**
+ * Ek ekleyebilir mi (3.1c): RFI kapanmamışken düzenleyebilen (taslakta oluşturan, yönetici),
+ * yanıt yazabilen inceleyen ya da top kendisindeki koordinatör. Kendi ekini bu durumda siler;
+ * başkasınınkini yalnızca yönetici.
+ */
+export function canAttachRfi(s: RfiState, subject: Subject, level: RfiLevel): boolean {
+  if (s.deleted || s.status === 'closed' || s.status === 'void') return false;
+  if (canEditRfi(s, subject, level) || canRespondRfi(s, subject)) return true;
+  return s.holder === 'coordinator' && s.coordinatorId === subject.userId;
+}
+
 // --- API şemaları ---
 
 const text = (max: number) => z.string().trim().max(max);
@@ -440,6 +452,7 @@ export const rfiSchema = z.object({
   can: z.object({
     edit: z.boolean(),
     respond: z.boolean(),
+    attach: z.boolean(),
     comment: z.boolean(),
     skipReviewers: z.boolean(),
     transitions: z.array(
@@ -463,9 +476,25 @@ export const rfiActivitySchema = z.object({
   createdAt: z.iso.datetime(),
   data: z.record(z.string(), z.unknown()),
 });
+/** Bağlı proje dosyası (3.1c); yalnızca klasörünü görebilene listelenir */
+export const rfiReferenceSchema = z.object({
+  id: z.uuid(),
+  documentId: z.uuid(),
+  folderId: z.uuid(),
+  name: z.string(),
+  latestVersionId: z.uuid().nullable(),
+  latestVersionNumber: z.number().int().nullable(),
+  createdBy: z.object({ id: z.uuid(), name: z.string() }),
+  createdAt: z.iso.datetime(),
+});
+export type RfiReference = z.infer<typeof rfiReferenceSchema>;
+export const addRfiReferenceSchema = z.object({ documentId: z.uuid() });
+
 export const rfiDetailSchema = z.object({
   rfi: rfiSchema,
   responses: z.array(rfiResponseSchema),
+  attachments: z.array(attachmentSchema),
+  references: z.array(rfiReferenceSchema),
   activity: z.array(rfiActivitySchema),
 });
 export type RfiDetail = z.infer<typeof rfiDetailSchema>;

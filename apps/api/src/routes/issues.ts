@@ -37,6 +37,7 @@ import {
   locationPath,
 } from '@cde/shared';
 import { randomUUID } from 'node:crypto';
+import { attachmentAccess, requireAttachmentTarget } from '../records/attachments.js';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -140,7 +141,7 @@ async function issueById(db: PrismaClient | Tx, id: string, access: IssueAccess)
   return issue;
 }
 
-function toAttachment(a: {
+export function toAttachment(a: {
   id: string;
   name: string;
   sizeBytes: bigint;
@@ -156,13 +157,6 @@ function toAttachment(a: {
     createdAt: a.createdAt.toISOString(),
     createdBy: { id: a.createdBy.id, name: displayName(a.createdBy) },
   };
-}
-
-/** Yükleme tamamlanınca (uploads.ts) Issue eki oluşturur; erişim yeniden denetlenir */
-export async function requireAttachmentTarget(db: PrismaClient, actor: Actor, recordId: string) {
-  const v = await loadVisibleIssue(db, actor, recordId);
-  if (!canRecord(v.level, v.state, v.subject, 'edit')) throw forbidden();
-  return v.row;
 }
 
 export async function createAttachmentFromUpload(
@@ -1054,69 +1048,70 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
 
     // --- Ekler ---
 
-    r.post(
-      '/issues/:id/attachments/uploads',
-      {
-        schema: {
-          params: idParams,
-          body: startUploadSchema.extend({
-            sizeBytes: z
-              .number()
-              .int()
-              .positive()
-              .max(MAX_ATTACHMENT_BYTES, 'Ek en fazla 200 MB olabilir'),
-          }),
-          response: { 201: uploadSessionSchema },
+    for (const tool of ['issues', 'rfis'] as const)
+      r.post(
+        `/${tool}/:id/attachments/uploads`,
+        {
+          schema: {
+            params: idParams,
+            body: startUploadSchema.extend({
+              sizeBytes: z
+                .number()
+                .int()
+                .positive()
+                .max(MAX_ATTACHMENT_BYTES, 'Ek en fazla 200 MB olabilir'),
+            }),
+            response: { 201: uploadSessionSchema },
+          },
         },
-      },
-      async (request, reply) => {
-        const actor = await getActor(request, users);
-        const row = await requireAttachmentTarget(db, actor, request.params.id);
-        const { fileName, sizeBytes } = request.body;
-        const contentType = contentTypeFor(fileName);
-        const storageKey = `projects/${row.projectId}/records/${row.id}/${randomUUID()}/${fileName}`;
-        const s3UploadId = await storage.createMultipart(storageKey, contentType);
-        const partSize = partSizeFor(sizeBytes);
-        const upload = await db.$transaction(async (tx) => {
-          const u = await tx.upload.create({
-            data: {
-              recordId: row.id,
-              fileName,
-              sizeBytes: BigInt(sizeBytes),
-              contentType,
-              partSize,
-              s3UploadId,
-              storageKey,
-              createdById: actor.id,
-            },
+        async (request, reply) => {
+          const actor = await getActor(request, users);
+          const row = await requireAttachmentTarget(db, actor, request.params.id, tool);
+          const { fileName, sizeBytes } = request.body;
+          const contentType = contentTypeFor(fileName);
+          const storageKey = `projects/${row.projectId}/records/${row.recordId}/${randomUUID()}/${fileName}`;
+          const s3UploadId = await storage.createMultipart(storageKey, contentType);
+          const partSize = partSizeFor(sizeBytes);
+          const upload = await db.$transaction(async (tx) => {
+            const u = await tx.upload.create({
+              data: {
+                recordId: row.recordId,
+                fileName,
+                sizeBytes: BigInt(sizeBytes),
+                contentType,
+                partSize,
+                s3UploadId,
+                storageKey,
+                createdById: actor.id,
+              },
+            });
+            await audit(tx, {
+              projectId: row.projectId,
+              actorId: actor.id,
+              action: 'upload.start',
+              entityType: 'upload',
+              entityId: u.id,
+              data: { recordId: row.recordId, fileName, sizeBytes },
+            });
+            return u;
           });
-          await audit(tx, {
-            projectId: row.projectId,
-            actorId: actor.id,
-            action: 'upload.start',
-            entityType: 'upload',
-            entityId: u.id,
-            data: { recordId: row.id, fileName, sizeBytes },
+          return reply.code(201).send({
+            uploadId: upload.id,
+            partSize,
+            partCount: partCountFor(sizeBytes),
+            existingDocumentId: null,
           });
-          return u;
-        });
-        return reply.code(201).send({
-          uploadId: upload.id,
-          partSize,
-          partCount: partCountFor(sizeBytes),
-          existingDocumentId: null,
-        });
-      },
-    );
+        },
+      );
 
-    /** Ek + görebildiği Issue (göremiyorsa ek de yok: 404) */
+    /** Ek + görebildiği kayıt (Issue ya da RFI; göremiyorsa ek de yok: 404) */
     const loadAttachment = async (actor: Actor, id: string) => {
       const a = await db.recordAttachment.findUnique({ where: { id } });
       if (!a || a.deletedAt) throw notFound('Ek');
-      const v = await loadVisibleIssue(db, actor, a.recordId).catch(() => {
+      const access = await attachmentAccess(db, actor, a.recordId).catch(() => {
         throw notFound('Ek');
       });
-      return { a, v };
+      return { a, access };
     };
 
     for (const mode of ['download', 'view-url'] as const) {
@@ -1125,13 +1120,13 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
         { schema: { params: idParams, response: { 200: downloadUrlSchema } } },
         async (request) => {
           const actor = await getActor(request, users);
-          const { a, v } = await loadAttachment(actor, request.params.id);
+          const { a, access } = await loadAttachment(actor, request.params.id);
           // Tarayıcıda yalnızca görseller gösterilir (önizleme); diğerleri indirilir
           if (mode === 'view-url' && !IMAGE_TYPES.has(a.contentType))
             throw new HttpError(403, 'not_viewable', 'Bu ek tarayıcıda görüntülenemez');
           await db.$transaction((tx) =>
             audit(tx, {
-              projectId: v.row.projectId,
+              projectId: access.projectId,
               actorId: actor.id,
               action: mode === 'download' ? 'attachment.download' : 'attachment.view',
               entityType: 'attachment',
@@ -1151,9 +1146,9 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
 
     r.delete('/attachments/:id', { schema: { params: idParams } }, async (request, reply) => {
       const actor = await getActor(request, users);
-      const { a, v } = await loadAttachment(actor, request.params.id);
-      const own = a.createdById === actor.id && canRecord(v.level, v.state, v.subject, 'edit');
-      if (!own && !toolAtLeast('issues', v.level, 'manage')) throw forbidden();
+      const { a, access } = await loadAttachment(actor, request.params.id);
+      const own = a.createdById === actor.id && access.canAdd;
+      if (!own && !access.canManage) throw forbidden();
       await db.$transaction(async (tx) => {
         await tx.recordAttachment.update({ where: { id: a.id }, data: { deletedAt: new Date() } });
         await tx.recordActivity.create({
@@ -1165,7 +1160,7 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
           },
         });
         await audit(tx, {
-          projectId: v.row.projectId,
+          projectId: access.projectId,
           actorId: actor.id,
           action: 'attachment.delete',
           entityType: 'attachment',

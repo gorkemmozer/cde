@@ -1,6 +1,8 @@
 // RFI uç noktaları (dilim 3.1a, ADR 0030): yapılandırma, tipler, ayarlar, oluşturma, liste, ayrıntı,
 // düzenleme, iş akışı geçişleri, yanıtlar, inceleyen atlama, yorumlar.
 import {
+  addRfiReferenceSchema,
+  canAttachRfi,
   canCreateRfi,
   canEditRfi,
   canRespondRfi,
@@ -50,6 +52,8 @@ import {
   toRfis,
   writePeople,
 } from '../rfis/service.js';
+import { documentVisibility } from '../issues/service.js';
+import { toAttachment } from './issues.js';
 import type { UserStore } from './me.js';
 
 type Tx = Prisma.TransactionClient;
@@ -404,7 +408,7 @@ export function rfiRoutes({
         const [rfi] = await toRfis(db, [v.row], v);
         if (!rfi) throw notFound('RFI');
         const user = { select: { id: true, name: true, username: true } } as const;
-        const [responses, activity, comments] = await Promise.all([
+        const [responses, activity, comments, attachments, refs] = await Promise.all([
           db.rfiResponse.findMany({
             where: { recordId: v.row.id },
             include: { author: user },
@@ -420,7 +424,47 @@ export function rfiRoutes({
             include: { author: user },
             orderBy: { createdAt: 'asc' },
           }),
+          db.recordAttachment.findMany({
+            where: { recordId: v.row.id, deletedAt: null },
+            include: { createdBy: user },
+            orderBy: { createdAt: 'asc' },
+          }),
+          db.recordReference.findMany({
+            where: { recordId: v.row.id },
+            include: {
+              createdBy: user,
+              document: {
+                select: {
+                  id: true,
+                  name: true,
+                  folderId: true,
+                  versions: {
+                    orderBy: { number: 'desc' },
+                    take: 1,
+                    select: { id: true, number: true },
+                  },
+                },
+              },
+            },
+            orderBy: { createdAt: 'asc' },
+          }),
         ]);
+        // Dosya adı yalnızca klasörünü görebilene (referans listesi ve etkinlik, 2.12)
+        const refDocIds = activity
+          .map((a) => (a.data as { documentId?: unknown } | null)?.documentId)
+          .filter((d): d is string => typeof d === 'string');
+        const visible = await documentVisibility(db, v.row.projectId, v.subject, [
+          ...refs.map((x) => x.documentId),
+          ...refDocIds,
+        ]);
+        const docNames = new Map(
+          (
+            await db.document.findMany({
+              where: { id: { in: refDocIds.filter(visible) } },
+              select: { id: true, name: true },
+            })
+          ).map((d) => [d.id, d.name]),
+        );
         return {
           rfi,
           responses: responses.map((x) => ({
@@ -431,13 +475,26 @@ export function rfiRoutes({
             createdAt: x.createdAt.toISOString(),
             updatedAt: x.updatedAt.toISOString(),
           })),
+          attachments: attachments.map(toAttachment),
+          references: refs
+            .filter((x) => visible(x.documentId))
+            .map((x) => ({
+              id: x.id,
+              documentId: x.documentId,
+              folderId: x.document.folderId,
+              name: x.document.name,
+              latestVersionId: x.document.versions[0]?.id ?? null,
+              latestVersionNumber: x.document.versions[0]?.number ?? null,
+              createdBy: { id: x.createdBy.id, name: displayName(x.createdBy) },
+              createdAt: x.createdAt.toISOString(),
+            })),
           activity: [
             ...activity.map((a) => ({
               id: `a${a.id}`,
               kind: a.kind,
               actor: { id: a.actor.id, name: displayName(a.actor) },
               createdAt: a.createdAt.toISOString(),
-              data: (a.data ?? {}) as Record<string, unknown>,
+              data: withDocumentName((a.data ?? {}) as Record<string, unknown>, docNames),
             })),
             ...comments.map((c) => ({
               id: `c${c.id}`,
@@ -804,6 +861,94 @@ export function rfiRoutes({
     );
 
     /** Yanıt bekleyen zorunlu inceleyen kalmadıysa RFI'yı cevaplandıya geçirir */
+    // --- Dosya referansları (3.1c) ---
+
+    r.post(
+      '/rfis/:id/references',
+      {
+        schema: {
+          params: idParams,
+          body: addRfiReferenceSchema,
+          response: { 201: z.object({ id: z.uuid() }) },
+        },
+      },
+      async (request, reply) => {
+        const actor = await getActor(request, users);
+        const v = await loadVisibleRfi(db, actor, request.params.id);
+        if (!canAttachRfi(v.state, v.subject, v.level)) throw forbidden();
+        const { documentId } = request.body;
+        // Görmediği dosyanın varlığı söylenmez (2.12): yok ya da görünmüyor → 404
+        const visible = await documentVisibility(db, v.row.projectId, v.subject, [documentId]);
+        if (!visible(documentId)) throw notFound('Dosya');
+        const id = await db.$transaction(async (tx) => {
+          const dup = await tx.recordReference.findUnique({
+            where: { recordId_documentId: { recordId: v.row.id, documentId } },
+          });
+          if (dup) throw conflict("Dosya bu RFI'ya zaten bağlı");
+          const ref = await tx.recordReference.create({
+            data: { recordId: v.row.id, documentId, createdById: actor.id },
+          });
+          await tx.recordActivity.create({
+            data: {
+              recordId: v.row.id,
+              actorId: actor.id,
+              kind: 'reference',
+              data: { documentId },
+            },
+          });
+          await audit(tx, {
+            projectId: v.row.projectId,
+            actorId: actor.id,
+            action: 'rfi.reference',
+            entityType: 'record',
+            entityId: v.row.id,
+            data: { documentId },
+          });
+          return ref.id;
+        });
+        return reply.code(201).send({ id });
+      },
+    );
+
+    r.delete(
+      '/rfis/:id/references/:refId',
+      { schema: { params: idParams.extend({ refId: z.uuid() }) } },
+      async (request, reply) => {
+        const actor = await getActor(request, users);
+        const v = await loadVisibleRfi(db, actor, request.params.id);
+        const ref = await db.recordReference.findUnique({ where: { id: request.params.refId } });
+        if (!ref || ref.recordId !== v.row.id) throw notFound('Referans');
+        const visible = await documentVisibility(db, v.row.projectId, v.subject, [ref.documentId]);
+        if (!visible(ref.documentId)) throw notFound('Referans');
+        const own = ref.createdById === actor.id && canAttachRfi(v.state, v.subject, v.level);
+        const manager =
+          rfiRoles(v.state, v.subject, v.level).has('manager') &&
+          v.state.status !== 'closed' &&
+          v.state.status !== 'void';
+        if (!own && !manager) throw forbidden();
+        await db.$transaction(async (tx) => {
+          await tx.recordReference.delete({ where: { id: ref.id } });
+          await tx.recordActivity.create({
+            data: {
+              recordId: v.row.id,
+              actorId: actor.id,
+              kind: 'reference.remove',
+              data: { documentId: ref.documentId },
+            },
+          });
+          await audit(tx, {
+            projectId: v.row.projectId,
+            actorId: actor.id,
+            action: 'rfi.unreference',
+            entityType: 'record',
+            entityId: v.row.id,
+            data: { documentId: ref.documentId },
+          });
+        });
+        return reply.code(204).send();
+      },
+    );
+
     async function advanceIfAnswered(tx: Tx, recordId: string, actorId: string): Promise<string[]> {
       const row = await loadRow(tx, recordId);
       const s = rfiState(row);
@@ -897,4 +1042,12 @@ async function officialResponseFor(
   }
   if (existing) return existing;
   throw badRequest('response_required', 'Resmi yanıt için en az bir yanıt seçin');
+}
+
+/** Etkinlikteki dosya kimliğine, görebilene adını ekler; göremeyene kimlik de gösterilmez */
+function withDocumentName(data: Record<string, unknown>, names: Map<string, string>) {
+  if (typeof data.documentId !== 'string') return data;
+  const { documentId, ...rest } = data;
+  const name = names.get(documentId);
+  return name ? { ...rest, documentId, name } : rest;
 }

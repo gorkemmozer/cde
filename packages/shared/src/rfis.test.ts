@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Subject } from './permissions.js';
 import {
   ballInCourt,
+  canAttachRfi,
   canEditRfi,
   canRespondRfi,
   canViewRfi,
@@ -231,5 +232,19 @@ describe('RFI görünürlüğü ve yetkiler', () => {
       canEditRfi(base({ status: 'submitted', holder: 'manager' }), subj(MANAGER), 'manager'),
     ).toBe(true);
     expect(canEditRfi(base({ status: 'closed' }), subj(MANAGER), 'manager')).toBe(false);
+  });
+  it('ek: düzenleyebilen, yanıt yazabilen ya da top kendisindeki koordinatör; kapalıda kimse', () => {
+    expect(canAttachRfi(base(), subj(CREATOR), 'creator')).toBe(true);
+    const sub = base({ status: 'submitted', holder: 'manager' });
+    expect(canAttachRfi(sub, subj(CREATOR), 'creator')).toBe(false);
+    expect(canAttachRfi(sub, subj(MANAGER), 'manager')).toBe(true);
+    const rev = base({ status: 'in_review', holder: 'reviewers' });
+    expect(canAttachRfi(rev, subj(REV1), 'reviewer')).toBe(true);
+    expect(canAttachRfi(rev, subj(OTHER), 'reviewer')).toBe(false);
+    const c = base({ workflow: 'coordinator', coordinatorId: COORD, status: 'in_review' });
+    expect(canAttachRfi({ ...c, holder: 'coordinator' }, subj(COORD), 'coordinator')).toBe(true);
+    expect(canAttachRfi({ ...c, holder: 'reviewers' }, subj(COORD), 'coordinator')).toBe(false);
+    expect(canAttachRfi(base({ status: 'closed' }), subj(MANAGER), 'manager')).toBe(false);
+    expect(canAttachRfi(base({ deleted: true }), subj(CREATOR), 'creator')).toBe(false);
   });
 });

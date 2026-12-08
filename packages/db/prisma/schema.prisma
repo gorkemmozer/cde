@@ -93,6 +93,7 @@ model User {
   recordComments       RecordComment[]
   rfiResponses         RfiResponse[]            @relation("RfiResponseAuthor")
   recordAttachments    RecordAttachment[]
+  recordReferences     RecordReference[]        @relation("RecordReferenceCreator")
   notifications        Notification[]
   folderSubscriptions  FolderSubscription[]
   downloadTickets      DownloadTicket[]
@@ -281,14 +282,15 @@ model Document {
   lockedById  String?   @map("locked_by_id") @db.Uuid
   lockedAt    DateTime? @map("locked_at")
 
-  project         Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  folder          Folder           @relation(fields: [folderId], references: [id], onDelete: Cascade)
-  createdBy       User             @relation(fields: [createdById], references: [id])
-  deletedBy       User?            @relation("DocumentDelete", fields: [deletedById], references: [id], onDelete: SetNull)
-  lockedBy        User?            @relation("DocumentLock", fields: [lockedById], references: [id], onDelete: SetNull)
+  project         Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  folder          Folder            @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  createdBy       User              @relation(fields: [createdById], references: [id])
+  deletedBy       User?             @relation("DocumentDelete", fields: [deletedById], references: [id], onDelete: SetNull)
+  lockedBy        User?             @relation("DocumentLock", fields: [lockedById], references: [id], onDelete: SetNull)
   versions        Version[]
   issuePlacements IssuePlacement[]
   markups         Markup[]
+  recordRefs      RecordReference[]
 
   @@unique([folderId, name])
   @@index([projectId])
@@ -440,6 +442,7 @@ model Record {
   notifications Notification[]
   comments      RecordComment[]
   attachments   RecordAttachment[]
+  references    RecordReference[]
   uploads       Upload[]
   issue         Issue?
   rfi           Rfi?
@@ -559,6 +562,23 @@ model RecordAttachment {
 
   @@index([recordId])
   @@map("record_attachments")
+}
+
+/// Kayıttan proje dosyasına başvuru (RFI 3.1c): yalnızca dosyanın klasörünü görebilene gösterilir
+model RecordReference {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  recordId    String   @map("record_id") @db.Uuid
+  documentId  String   @map("document_id") @db.Uuid
+  createdById String   @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  record    Record   @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  document  Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  createdBy User     @relation("RecordReferenceCreator", fields: [createdById], references: [id])
+
+  @@unique([recordId, documentId])
+  @@index([documentId])
+  @@map("record_references")
 }
 
 /// Issue kategorisi (proje başına, yönetici tanımlı; yeni projeye Türkçe varsayılanlar)

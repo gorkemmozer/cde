@@ -29,7 +29,8 @@ import { Prisma, type PrismaClient } from '@cde/db';
 import { conflict, HttpError, notFound } from '../http/errors.js';
 import type { JobQueue } from '../infra/jobs.js';
 import type { FileStorage } from '../infra/storage.js';
-import { createAttachmentFromUpload, requireAttachmentTarget } from './issues.js';
+import { requireAttachmentTarget } from '../records/attachments.js';
+import { createAttachmentFromUpload } from './issues.js';
 import type { UserStore } from './me.js';
 
 const uploadParams = z.object({ uploadId: z.uuid() });

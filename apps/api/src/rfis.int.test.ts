@@ -338,6 +338,154 @@ describe('RFI koordinatörlü iş akışı', () => {
   });
 });
 
+async function uploadFile(folderId: string, fileName: string) {
+  const data = Buffer.from(`%PDF-1.4 ${run} ${fileName}`);
+  const start = await call('admin', 'POST', `/folders/${folderId}/uploads`, {
+    fileName,
+    sizeBytes: data.length,
+  });
+  const parts = await call('admin', 'POST', `/uploads/${start.body.uploadId}/parts`, {
+    partNumbers: [1],
+  });
+  const put = await fetch(parts.body.parts[0].url, { method: 'PUT', body: data });
+  return (
+    await call('admin', 'POST', `/uploads/${start.body.uploadId}/complete`, {
+      parts: [{ partNumber: 1, etag: put.headers.get('etag') ?? '' }],
+    })
+  ).body as { id: string; name: string };
+}
+
+async function attach(who: Who, rfiId: string, fileName: string) {
+  const data = Buffer.from(`ek ${run}`);
+  const start = await call(who, 'POST', `/rfis/${rfiId}/attachments/uploads`, {
+    fileName,
+    sizeBytes: data.length,
+  });
+  if (start.status !== 201) return start;
+  const parts = await call(who, 'POST', `/uploads/${start.body.uploadId}/parts`, {
+    partNumbers: [1],
+  });
+  const put = await fetch(parts.body.parts[0].url, { method: 'PUT', body: data });
+  return call(who, 'POST', `/uploads/${start.body.uploadId}/complete`, {
+    parts: [{ partNumber: 1, etag: put.headers.get('etag') ?? '' }],
+  });
+}
+
+describe('RFI ekleri ve dosya referansları (3.1c)', () => {
+  let rfi: Rfi;
+  let open: { id: string; name: string };
+  let secret: { id: string; name: string };
+
+  beforeAll(async () => {
+    const folder = async (name: string) =>
+      (await call('admin', 'POST', '/folders', { parentId: project.rootFolderId, name })).body;
+    const acik = await folder('Acik');
+    const gizli = await folder('Gizli');
+    for (const who of ['ali', 'mert', 'r1'] as const)
+      await call('admin', 'PUT', `/folders/${acik.id}/permissions`, {
+        principalType: 'member',
+        principalId: id(who),
+        level: 'view',
+      });
+    open = await uploadFile(acik.id, 'A-101.pdf');
+    secret = await uploadFile(gizli.id, 'GIZLI-teklif.pdf');
+    rfi = (
+      await call('ali', 'POST', `${base()}/rfis`, {
+        title: 'Ekli',
+        question: 'S?',
+        managerId: id('mert'),
+        reviewers: [id('r1')],
+      })
+    ).body;
+  });
+
+  it('ek: taslakta oluşturan ekler; görmeyen 404; gönderilince oluşturan ekleyemez', async () => {
+    expect((await attach('ali', rfi.id, 'foto.jpg')).status).toBe(201);
+    expect((await attach('göz', rfi.id, 'x.jpg')).status).toBe(404);
+    // Issue yolu RFI kimliğini kabul etmez
+    expect(
+      (
+        await call('ali', 'POST', `/issues/${rfi.id}/attachments/uploads`, {
+          fileName: 'x.jpg',
+          sizeBytes: 3,
+        })
+      ).status,
+    ).toBe(404);
+    const d = (await call('mert', 'GET', `/rfis/${rfi.id}`)).body as RfiDetail;
+    expect(d.attachments.map((a) => a.name)).toEqual(['foto.jpg']);
+    expect(d.rfi.can.attach).toBe(true);
+    rfi = (await act('ali', rfi.id, 'submit')).body;
+    expect(rfi.can.attach).toBe(false);
+    expect((await attach('ali', rfi.id, 'y.jpg')).status).toBe(403);
+    expect((await call('göz', 'GET', `/attachments/${d.attachments[0]?.id}/download`)).status).toBe(
+      404,
+    );
+  });
+
+  it('ek: incelemede inceleyen ekler ve kendi ekini siler; başkasınınkini yalnızca yönetici', async () => {
+    rfi = (await act('mert', rfi.id, 'open')).body;
+    const res = await attach('r1', rfi.id, 'olcu.pdf');
+    expect(res.status).toBe(201);
+    const ali = (await call('mert', 'GET', `/rfis/${rfi.id}`)).body.attachments.find(
+      (a: { name: string }) => a.name === 'foto.jpg',
+    );
+    expect((await call('r1', 'DELETE', `/attachments/${ali.id}`)).status).toBe(403);
+    expect((await call('r1', 'DELETE', `/attachments/${res.body.id}`)).status).toBe(204);
+    expect((await call('mert', 'DELETE', `/attachments/${ali.id}`)).status).toBe(204);
+    expect((await call('mert', 'GET', `/rfis/${rfi.id}`)).body.attachments).toEqual([]);
+  });
+
+  it('referans: görmediği dosya 404 (varlığı söylenmez); tekrar 409; ad yalnızca görebilene', async () => {
+    expect(
+      (await call('r1', 'POST', `/rfis/${rfi.id}/references`, { documentId: secret.id })).status,
+    ).toBe(404);
+    expect(
+      (await call('r1', 'POST', `/rfis/${rfi.id}/references`, { documentId: randomUUID() })).status,
+    ).toBe(404);
+    expect(
+      (await call('r1', 'POST', `/rfis/${rfi.id}/references`, { documentId: open.id })).status,
+    ).toBe(201);
+    expect(
+      (await call('mert', 'POST', `/rfis/${rfi.id}/references`, { documentId: open.id })).status,
+    ).toBe(409);
+    // Proje yöneticisi gizli dosyayı bağlar
+    expect(
+      (await call('admin', 'POST', `/rfis/${rfi.id}/references`, { documentId: secret.id })).status,
+    ).toBe(201);
+    const asAdmin = (await call('admin', 'GET', `/rfis/${rfi.id}`)).body as RfiDetail;
+    expect(asAdmin.references.map((x) => x.name).sort()).toEqual(['A-101.pdf', 'GIZLI-teklif.pdf']);
+    expect(asAdmin.references[0]?.latestVersionNumber).toBe(1);
+    const asMert = (await call('mert', 'GET', `/rfis/${rfi.id}`)).body as RfiDetail;
+    expect(asMert.references.map((x) => x.name)).toEqual(['A-101.pdf']);
+    const body = JSON.stringify(asMert);
+    expect(body).not.toContain('GIZLI');
+    expect(body).not.toContain(secret.id);
+    const refActs = asMert.activity.filter((a) => a.kind === 'reference');
+    expect(refActs.map((a) => a.data.name ?? null)).toEqual(['A-101.pdf', null]);
+  });
+
+  it('referans kaldırma: bağlayan ya da yönetici; görmediği referans 404', async () => {
+    const d = (await call('admin', 'GET', `/rfis/${rfi.id}`)).body as RfiDetail;
+    const openRef = d.references.find((x) => x.documentId === open.id);
+    const secretRef = d.references.find((x) => x.documentId === secret.id);
+    expect((await call('ali', 'DELETE', `/rfis/${rfi.id}/references/${openRef?.id}`)).status).toBe(
+      403,
+    );
+    expect(
+      (await call('mert', 'DELETE', `/rfis/${rfi.id}/references/${secretRef?.id}`)).status,
+    ).toBe(404);
+    expect((await call('r1', 'DELETE', `/rfis/${rfi.id}/references/${openRef?.id}`)).status).toBe(
+      204,
+    );
+    expect(
+      (await call('admin', 'DELETE', `/rfis/${rfi.id}/references/${secretRef?.id}`)).status,
+    ).toBe(204);
+    expect(((await call('admin', 'GET', `/rfis/${rfi.id}`)).body as RfiDetail).references).toEqual(
+      [],
+    );
+  });
+});
+
 describe('RFI işlem kaydı', () => {
   it('eylemler RFI kategorisinde', async () => {
     const log = await call('admin', 'GET', `${base()}/activity?categories=rfis`);
@@ -345,5 +493,6 @@ describe('RFI işlem kaydı', () => {
     expect(labels).toContain('RFI oluşturuldu');
     expect(labels).toContain('RFI durumu değişti');
     expect(labels).toContain('RFI yanıtlandı');
+    expect(labels).toContain("RFI'ya dosya bağlandı");
   });
 });

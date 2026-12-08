@@ -2,6 +2,7 @@
 import {
   ballInCourt,
   canEditRfi,
+  canAttachRfi,
   canRespondRfi,
   canViewRfi,
   DEFAULT_RFI_SETTINGS,
@@ -178,6 +179,7 @@ export async function toRfis(db: Db, rows: RfiRow[], access: RfiAccess): Promise
       can: {
         edit: canEditRfi(s, access.subject, access.level),
         respond: canRespondRfi(s, access.subject),
+        attach: canAttachRfi(s, access.subject, access.level),
         comment: !s.deleted && s.status !== 'void',
         skipReviewers:
           roles.has('manager') &&
