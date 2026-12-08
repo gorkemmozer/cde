@@ -597,6 +597,14 @@ describe('RFI özel ve zorunlu alanları (3.1e)', () => {
     r = (await call('mert', 'PATCH', `/rfis/${r.id}`, { custom: { [cizim]: null } })).body;
     expect(r.custom).toEqual({ [paket]: 'B' });
 
+    // Tipe sonradan eklenen zorunlu alan, gönderilmiş RFI'nın başka alanlarının düzenlenmesini engellemez
+    await call('admin', 'PATCH', `/rfi-types/${typeId}`, {
+      fields: { required: ['dueDate', paket, 'category'], custom: [paket, cizim] },
+    });
+    expect((await call('mert', 'PATCH', `/rfis/${r.id}`, { title: 'Alanlı 2' })).status).toBe(200);
+    expect((await call('mert', 'PATCH', `/rfis/${r.id}`, { dueDate: null })).body.error).toBe(
+      'required_fields',
+    );
     // Pasif alana değer yazılamaz
     await call('admin', 'PATCH', `/rfi-custom-fields/${cizim}`, { active: false });
     expect(
@@ -676,7 +684,8 @@ describe('RFI raporları (3.1e)', () => {
         })
       ).bytes,
     );
-    expect(detail).toContain('RFI sayısı: 1');
+    expect(detail).toMatch(/RFI sayısı: 1\n|RFI sayısı: 1 /);
+    expect(detail).not.toContain('Cephe');
     expect(detail).toContain('RFI #1 Kolon donatısı');
     expect(detail).toContain('Ø8/10 sıklaştırma');
     expect(detail).toContain('Bence 10 cm');
