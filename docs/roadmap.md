@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                                                                                                                                                                                                                                                                                   |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Son güncelleme     | 2026-12-08                                                                                                                                                                                                                                                                                                                        |
-| Faz                | **Faz 3** (RFI; Faz 2'de 2.1/2.8 bekliyor)                                                                                                                                                                                                                                                                                        |
-| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–c, 2.12a–b, 3.1a–b (2.1 bekliyor)                                                                                                                                                                                                         |
-| **Sıradaki dilim** | **3.1c** RFI ayarları, ekler/referanslar, raporlar (sonra 3.1d e-postayla yanıt; 3.2 Reviews, 3.3 Transmittals, 3.4 Revit eklentisi). Açıklar (kullanıcı kararıyla sonra): DWG kararı (ADR 0026 önerildi: LibreDWG + ezdxf → vektör PDF; kullanıcının dosyalarıyla deneme bekleniyor) → 2.8, Revit BCF denemesi, 3B karşılaştırma |
-| `main`             | CI yeşil; birim 277, entegrasyon 269, e2e 94 (+ prod yığınına karşı)                                                                                                                                                                                                                                                              |
+|                    |                                                                                                                                                                                                                                                                                                                                               |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Son güncelleme     | 2026-12-08                                                                                                                                                                                                                                                                                                                                    |
+| Faz                | **Faz 3** (RFI; Faz 2'de 2.1/2.8 bekliyor)                                                                                                                                                                                                                                                                                                    |
+| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–c, 2.12a–b, 3.1a–c (2.1 bekliyor)                                                                                                                                                                                                                     |
+| **Sıradaki dilim** | **3.1e** RFI özel/zorunlu alanlar, pafta pini, PDF/Excel rapor (sonra 3.1d e-postayla yanıt; 3.2 Reviews, 3.3 Transmittals, 3.4 Revit eklentisi). Açıklar (kullanıcı kararıyla sonra): DWG kararı (ADR 0026 önerildi: LibreDWG + ezdxf → vektör PDF; kullanıcının dosyalarıyla deneme bekleniyor) → 2.8, Revit BCF denemesi, 3B karşılaştırma |
+| `main`             | CI yeşil; birim 280, entegrasyon 274, e2e 95 (+ prod yığınına karşı)                                                                                                                                                                                                                                                                          |
 
 ### Şu an çalışan özellikler
 
@@ -644,15 +644,16 @@ formunda yol etiketli "Konum", ayrıntıda yol, süzgeçte "Konum".
 
 **Dilim planı (2026-12-07):**
 
-| Dilim | İçerik                                                                                                            | Durum |
-| ----- | ----------------------------------------------------------------------------------------------------------------- | ----- |
-| 3.1a  | RFI çekirdeği: veri modeli, kurallar (`packages/shared/src/rfis.ts`), API, testler (ADR 0030)                     | ✅    |
-| 3.1b  | RFI arayüzü: liste, oluşturma/taslak, ayrıntı (durum düğmeleri, yanıtlar, resmi yanıt, etkinlik)                  | ✅    |
-| 3.1c  | RFI ayarları (tipler, zorunlu/özel alanlar), ekler, referanslar (dosya/pafta pin), liste süzgeci, PDF/Excel rapor | ⏳    |
-| 3.1d  | E-postayla yanıt (gelen posta altyapısı kararı kullanıcıyla)                                                      | ⏳    |
-| 3.2   | Reviews (onay iş akışları)                                                                                        | ⏳    |
-| 3.3   | Transmittals                                                                                                      | ⏳    |
-| 3.4   | Revit eklentisi (+ BimRv denemesi)                                                                                | ⏳    |
+| Dilim | İçerik                                                                                           | Durum |
+| ----- | ------------------------------------------------------------------------------------------------ | ----- |
+| 3.1a  | RFI çekirdeği: veri modeli, kurallar (`packages/shared/src/rfis.ts`), API, testler (ADR 0030)    | ✅    |
+| 3.1b  | RFI arayüzü: liste, oluşturma/taslak, ayrıntı (durum düğmeleri, yanıtlar, resmi yanıt, etkinlik) | ✅    |
+| 3.1c  | RFI ayarları (tipler, genel ayarlar), ekler, dosya referansları                                  | ✅    |
+| 3.1d  | E-postayla yanıt (gelen posta altyapısı kararı kullanıcıyla)                                     | ⏳    |
+| 3.1e  | RFI özel/zorunlu alanlar (tip başına), pafta pini, PDF/Excel rapor                               | ⏳    |
+| 3.2   | Reviews (onay iş akışları)                                                                       | ⏳    |
+| 3.3   | Transmittals                                                                                     | ⏳    |
+| 3.4   | Revit eklentisi (+ BimRv denemesi)                                                               | ⏳    |
 
 **3.1a notu:** RFI ortak kayıt altyapısında (`records` + `rfis`, `rfi_responses`, `rfi_types`,
 `rfi_settings`). Seviyeler `none < creator < reviewer < coordinator < manager < admin` (araç
@@ -672,6 +673,18 @@ erken kapatmada resmi yanıt yazılır, sonra yanıtlardan seçilir (ayar açık
 Proje ayarlarında araç yetki panelleri `section` (erişilebilir bölge) oldu. RFI bildirimi RFI
 sayfasını açar. Testler: web birim 9, e2e `rfis.spec.ts` (5, üç kullanıcıyla baştan sona);
 mutasyon 13 web mutantı, hepsi öldü.
+
+**3.1c notu:** Ekler Issue ile ortak: erişim `apps/api/src/records/attachments.ts`
+(`attachmentAccess` kaydın aracına göre o aracın kuralını uygular; `/issues|rfis/:id/attachments/
+uploads`, `/attachments/:id/*`), RFI kuralı `canAttachRfi` (kapanmamışken düzenleyebilen, yanıt
+yazabilen ya da top kendisindeki koordinatör; başkasınınkini yönetici kaldırır, `can.manage`).
+Dosya referansları `record_references` (kayıt + doküman, tekil): bağlama/kaldırma
+`POST/DELETE /rfis/:id/references`, görmediği dosya 404; listede ve etkinlikte dosya adı yalnızca
+klasörünü görebilene (etkinlikte kimlik yazılır, okumada ad eklenir — 2.12 deseni). Ayarlar
+ekranı `RfiSettings` (genel ayarlar iyimser anahtarlar, tipler: iş akışı, varsayılan kişiler,
+termin, etkin/varsayılan). Ortak web bileşeni `components/RecordAttachments.tsx`. Bölüm planı
+değişti: özel alanlar, pafta pini ve raporlar 3.1e'ye. Mutasyon: 15 API mutantı, 1'i eşdeğer
+(tekrar bağlama denetimi; benzersizlik kısıtı da 409 verir), diğerleri öldü.
 
 **Hedef:** Tasarımcılar Revit'ten tek tıkla yayınlıyor; RFI süreci sistem üzerinden.
 
@@ -1247,6 +1260,22 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      tıklama sırasında düğme değişip tık kaybolabilirdi. → `useMemo` ile yalnızca veri değişince.
 141. **Mutasyon "başka projenin sürümü" denetimini yakalamadı:** test rastgele kimlik kullandığı
      için istek o satıra hiç ulaşmıyordu. → kişinin gerçekten görebildiği başka projedeki PDF ile test.
+
+### 5.50 Dilim 3.1c'de eklenenler
+
+257. **RFI tipini yalnızca adıyla düzenlemek varsayılan tipte 409, diğerlerinde etkin/varsayılan/
+     varsayılan kişileri sıfırlıyordu:** PATCH şeması `saveRfiTypeSchema.partial()` idi; Zod 4'te
+     `partial()` içteki `.default()`'ları yine uygular (CLAUDE.md'deki kural, 3.1a'da gözden
+     kaçmış) → varsayılansız `updateRfiTypeSchema`; birim ve entegrasyon testi.
+258. **Paylaşılan pakette döngüsel içe aktarma riski:** `rfis.ts` ek şeması için `issues.ts`'i
+     içe aktarsaydı `issues → tools → rfis` döngüsünde `RFI_LEVELS` başlatılmadan okunurdu →
+     ek şeması `attachments.ts`'e taşındı (`issues.ts` yeniden dışa aktarır).
+259. **Ek erişimi Issue'ya özeldi** (`requireAttachmentTarget` → `loadVisibleIssue`) → kayıt
+     aracına göre dağıtan `attachmentAccess`; yükleme yolu aracı da denetler (RFI kimliği Issue
+     yolundan 404).
+260. **Mutasyon: referans kaldırmada "bağlayan mı" ve "yönetici mi" denetimleri test edilmiyordu**
+     → ekleyebilen ama bağlamayan inceleyen 403, yönetici başkasının bağını kaldırır, başka RFI'nın
+     yolundan 404 testleri.
 
 ### 5.49 Dilim 3.1b'de eklenenler
 

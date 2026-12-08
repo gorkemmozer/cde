@@ -387,6 +387,7 @@ describe('RFI ekleri ve dosya referansları (3.1c)', () => {
   let rfi: Rfi;
   let open: { id: string; name: string };
   let secret: { id: string; name: string };
+  let open2: { id: string; name: string };
 
   beforeAll(async () => {
     const folder = async (name: string) =>
@@ -401,6 +402,7 @@ describe('RFI ekleri ve dosya referansları (3.1c)', () => {
       });
     open = await uploadFile(acik.id, 'A-101.pdf');
     secret = await uploadFile(gizli.id, 'GIZLI-teklif.pdf');
+    open2 = await uploadFile(acik.id, 'A-102.pdf');
     rfi = (
       await call('ali', 'POST', `${base()}/rfis`, {
         title: 'Ekli',
@@ -448,6 +450,10 @@ describe('RFI ekleri ve dosya referansları (3.1c)', () => {
   });
 
   it('referans: görmediği dosya 404 (varlığı söylenmez); tekrar 409; ad yalnızca görebilene', async () => {
+    // Dosyayı görse de ek/referans ekleyemeyen (gönderilmiş RFI'nın oluşturanı) bağlayamaz
+    expect(
+      (await call('ali', 'POST', `/rfis/${rfi.id}/references`, { documentId: open.id })).status,
+    ).toBe(403);
     expect(
       (await call('r1', 'POST', `/rfis/${rfi.id}/references`, { documentId: secret.id })).status,
     ).toBe(404);
@@ -483,12 +489,26 @@ describe('RFI ekleri ve dosya referansları (3.1c)', () => {
     expect((await call('ali', 'DELETE', `/rfis/${rfi.id}/references/${openRef?.id}`)).status).toBe(
       403,
     );
+    // Başka RFI'nın yolundan silinemez
+    const other = (await call('ali', 'POST', `${base()}/rfis`, { title: 'Başka', question: 'S?' }))
+      .body as Rfi;
+    expect(
+      (await call('admin', 'DELETE', `/rfis/${other.id}/references/${openRef?.id}`)).status,
+    ).toBe(404);
+    // Ekleyebilen ama bağlamayan (inceleyen) başkasının bağını kaldıramaz; yönetici kaldırır
+    const ref2 = (
+      await call('mert', 'POST', `/rfis/${rfi.id}/references`, { documentId: open2.id })
+    ).body;
+    expect((await call('r1', 'DELETE', `/rfis/${rfi.id}/references/${ref2.id}`)).status).toBe(403);
+    expect((await call('mert', 'DELETE', `/rfis/${rfi.id}/references/${openRef?.id}`)).status).toBe(
+      204,
+    );
+    expect((await call('mert', 'DELETE', `/rfis/${rfi.id}/references/${ref2.id}`)).status).toBe(
+      204,
+    );
     expect(
       (await call('mert', 'DELETE', `/rfis/${rfi.id}/references/${secretRef?.id}`)).status,
     ).toBe(404);
-    expect((await call('r1', 'DELETE', `/rfis/${rfi.id}/references/${openRef?.id}`)).status).toBe(
-      204,
-    );
     expect(
       (await call('admin', 'DELETE', `/rfis/${rfi.id}/references/${secretRef?.id}`)).status,
     ).toBe(204);

@@ -95,15 +95,15 @@ Proje yöneticisinin tanımladığı **onay iş akışları** ile dosyaların in
 | Roller: Oluşturan, **RFI Yöneticisi**, Koordinatör, İnceleyenler (≤10), İzleyiciler; "ball in court"                             | 🟡    | 3       |
 | Durumlar: Taslak → Açık (gönderim bekliyor / yöneticide / koordinatörde / incelemede / cevaplandı) → Kapalı; yeniden açma; iptal | 🟡    | 3       |
 | **RFI tipleri** ve tip başına iş akışı (yönetici/koordinatör/inceleme yolu), özel alanlar                                        | 🟡    | 3       |
-| Resmi cevap, inceleyen cevapları, yorumlar, ekler, referanslar (dosya/pafta pin)                                                 | ⏳    | 3       |
+| Resmi cevap, inceleyen cevapları, yorumlar, ekler, referanslar (dosya/pafta pin)                                                 | 🟡    | 3       |
 | Termin, maliyet/süre etkisi, öncelik, disiplin, konum                                                                            | 🟡    | 3       |
 | Kapanınca dağıtım ve RFI raporunu (PDF) klasöre kaydetme; dışa aktarma; arama/filtre                                             | ⏳    | 3       |
 | E-posta bildirimleri ve **e-postayla cevap**                                                                                     | ⏳    | 3       |
 | Projeler arası paylaşım (Bridge)                                                                                                 | ⏳    | sonrası |
 
 > 3.1a–b (2026-12-08): 🟡 satırlar API ve arayüzde hazır (ADR 0030; iki iş akışı, ball in
-> court, resmi yanıt, alanlar; liste, oluşturma, ayrıntı paneli). Tip/ayar ekranları, özel alanlar,
-> ekler ve referanslar 3.1c'de.
+> court, resmi yanıt, alanlar; liste, oluşturma, ayrıntı paneli). 3.1c: tip ve ayar ekranları,
+> ekler, dosya referansları. Özel/zorunlu alanlar, pafta pini ve raporlar 3.1e'de.
 
 ## 6. Meetings (Toplantılar)
 

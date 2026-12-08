@@ -218,6 +218,11 @@ kodu `spikes/`'ten içe aktarmaz.
   sekme `tools/me` `rfis` seviyesine göre. Düzenleme yalnızca değişen alanları gönderir
   (`changedRfiFields`). Ayarlarda araç yetki paneli tek bölge (`section`, aria-label
   "<araç> yetkileri"): testler o bölge içinde arar
+- RFI 3.1c: ekler Issue ile ortak (`apps/api/src/records/attachments.ts` `attachmentAccess` kaydın
+  aracına göre; web `components/RecordAttachments.tsx`), RFI kuralı `canAttachRfi`. Dosya
+  referansları `record_references`: görmediği dosya 404, ad yalnızca klasörünü görebilene (etkinlikte
+  kimlik). Ek şeması `packages/shared/src/attachments.ts` (döngüsel içe aktarma olmasın). Ayarlar
+  `RfiSettings`; tip PATCH şeması `updateRfiTypeSchema` (varsayılansız)
 - Güvenlik denetimi 2.12 (`docs/denetim/2.12-guvenlik-denetimi.md`, regresyon testleri
   `apps/api/src/security-2-12.int.test.ts`): kimlikle nesne eşleyen her yol (ör. BCF içe aktarma)
   eşleşeni görünürlük ve düzenleme kurallarıyla denetler, görünmeyenin varlığını söylemez; dışarıdan
