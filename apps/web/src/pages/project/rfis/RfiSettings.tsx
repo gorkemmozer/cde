@@ -1,4 +1,11 @@
 import {
+  CUSTOM_FIELD_KIND_LABELS,
+  CUSTOM_FIELD_KINDS,
+  isListKind,
+  RFI_FIELD_LABELS,
+  RFI_STANDARD_FIELDS,
+  type CustomField,
+  type CustomFieldKind,
   RFI_LIMITS,
   RFI_WORKFLOW_LABELS,
   RFI_WORKFLOWS,
@@ -22,6 +29,7 @@ import {
   Switch,
   Table,
   Text,
+  Textarea,
   TextInput,
 } from '@mantine/core';
 import { useState } from 'react';
@@ -84,6 +92,14 @@ export function RfiSettings({ projectId }: { projectId: string }) {
           />
         ))}
       </Stack>
+      <Text fw={600} mt="sm">
+        RFI özel alanları
+      </Text>
+      <Text size="sm" c="dimmed">
+        Alanlar proje düzeyindedir; tipe eklenince o tipteki RFI formunda görünür. Kullanılan alan
+        silinmez, pasife alınır.
+      </Text>
+      <RfiCustomFields projectId={projectId} fields={config.data.customFields} />
       <Group justify="space-between" mt="sm">
         <Text fw={600}>RFI tipleri</Text>
         <Button size="xs" onClick={() => setEditing('new')}>
@@ -139,6 +155,7 @@ export function RfiSettings({ projectId }: { projectId: string }) {
         <TypeModal
           projectId={projectId}
           type={editing === 'new' ? null : editing}
+          customFields={config.data.customFields}
           onClose={() => setEditing(null)}
         />
       )}
@@ -157,6 +174,8 @@ interface TypeValues {
   optionalReviewers: string[];
   watchers: Watcher[];
   dueDays: number | null;
+  required: string[];
+  custom: string[];
 }
 
 /** Form değerlerinden API gövdesi (koordinatör yalnızca koordinatörlü akışta) */
@@ -174,16 +193,25 @@ export function typeBody(v: TypeValues) {
       watchers: v.watchers,
       dueDays: v.dueDays,
     },
+    // Tipten çıkarılan özel alan zorunlu kalmaz
+    fields: {
+      required: v.required.filter((k) => !isCustomId(k) || v.custom.includes(k)),
+      custom: v.custom,
+    },
   };
 }
+
+const isCustomId = (k: string) => !(RFI_STANDARD_FIELDS as readonly string[]).includes(k);
 
 function TypeModal({
   projectId,
   type,
+  customFields,
   onClose,
 }: {
   projectId: string;
   type: RfiType | null;
+  customFields: CustomField[];
   onClose: () => void;
 }) {
   const m = useRfiSettingsMutations(projectId);
@@ -204,7 +232,14 @@ function TypeModal({
     optionalReviewers: type?.defaults.optionalReviewers ?? [],
     watchers: (type?.defaults.watchers ?? []) as Watcher[],
     dueDays: type?.defaults.dueDays ?? null,
+    required: type?.fields.required ?? [],
+    custom: type?.fields.custom ?? [],
   });
+  const toggleRequired = (key: string, on: boolean) =>
+    setV((p) => ({
+      ...p,
+      required: on ? [...p.required, key] : p.required.filter((k) => k !== key),
+    }));
   const set = <K extends keyof TypeValues>(k: K, value: TypeValues[K]) =>
     setV((p) => ({ ...p, [k]: value }));
   const save = type ? m.updateType : m.createType;
@@ -293,6 +328,49 @@ function TypeModal({
             onChange={(n) => set('dueDays', typeof n === 'number' ? n : null)}
           />
         </SimpleGrid>
+        <Text size="sm" fw={600}>
+          Zorunlu alanlar (göndermek için)
+        </Text>
+        <SimpleGrid cols={{ base: 2, sm: 3 }} spacing={6} aria-label="Zorunlu standart alanlar">
+          {RFI_STANDARD_FIELDS.map((f) => (
+            <Checkbox
+              key={f}
+              size="xs"
+              label={RFI_FIELD_LABELS[f]}
+              checked={v.required.includes(f)}
+              onChange={(e) => {
+                const on = e.currentTarget.checked;
+                toggleRequired(f, on);
+              }}
+            />
+          ))}
+        </SimpleGrid>
+        <MultiSelect
+          label="Tipteki özel alanlar"
+          aria-label="Tipteki özel alanlar"
+          data={customFields
+            .filter((f) => f.active || v.custom.includes(f.id))
+            .map((f) => ({ value: f.id, label: f.name }))}
+          value={v.custom}
+          onChange={(ids) => set('custom', ids)}
+          placeholder={customFields.length ? 'Seçin' : 'Önce özel alan ekleyin'}
+          searchable
+        />
+        {v.custom.map((id) => {
+          const f = customFields.find((x) => x.id === id);
+          return f ? (
+            <Checkbox
+              key={id}
+              size="xs"
+              label={`${f.name} zorunlu`}
+              checked={v.required.includes(id)}
+              onChange={(e) => {
+                const on = e.currentTarget.checked;
+                toggleRequired(id, on);
+              }}
+            />
+          ) : null;
+        })}
         <Group>
           <Checkbox
             label="Etkin"
@@ -329,5 +407,113 @@ function TypeModal({
         </Group>
       </Stack>
     </Modal>
+  );
+}
+
+const KIND_OPTIONS = CUSTOM_FIELD_KINDS.map((value) => ({
+  value,
+  label: CUSTOM_FIELD_KIND_LABELS[value],
+}));
+/** Satır başına bir seçenek; boşlar atılır */
+const parseOptions = (text: string) =>
+  text
+    .split('\n')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
+/** RFI özel alanları: ekleme, etkinlik, liste seçenekleri (silinmez) */
+function RfiCustomFields({ projectId, fields }: { projectId: string; fields: CustomField[] }) {
+  const m = useRfiSettingsMutations(projectId);
+  const [name, setName] = useState('');
+  const [kind, setKind] = useState<CustomFieldKind>('text');
+  const [options, setOptions] = useState('');
+  return (
+    <Stack gap="xs" component="section" aria-label="RFI özel alanları">
+      <ErrorAlert error={m.createField.error ?? m.updateField.error} />
+      {fields.length > 0 && (
+        <Table>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Ad</Table.Th>
+              <Table.Th>Tür</Table.Th>
+              <Table.Th>Seçenekler</Table.Th>
+              <Table.Th>Etkin</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {fields.map((f) => (
+              <Table.Tr key={f.id} data-testid={`rfi-field-${f.name}`}>
+                <Table.Td>{f.name}</Table.Td>
+                <Table.Td>{CUSTOM_FIELD_KIND_LABELS[f.kind]}</Table.Td>
+                <Table.Td>{f.options.join(', ') || '—'}</Table.Td>
+                <Table.Td>
+                  <Switch
+                    size="xs"
+                    aria-label={`${f.name} alanı etkin`}
+                    checked={f.active}
+                    onChange={(e) => {
+                      const active = e.currentTarget.checked;
+                      m.updateField.mutate({ id: f.id, active });
+                    }}
+                  />
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      )}
+      <Group align="flex-start">
+        <TextInput
+          aria-label="Yeni RFI alanı adı"
+          placeholder="Alan adı"
+          value={name}
+          onChange={(e) => {
+            const value = e.currentTarget.value;
+            setName(value);
+          }}
+          w={200}
+        />
+        <Select
+          aria-label="Yeni RFI alanı türü"
+          data={KIND_OPTIONS}
+          value={kind}
+          allowDeselect={false}
+          onChange={(k) => k && setKind(k as CustomFieldKind)}
+          w={150}
+        />
+        {isListKind(kind) && (
+          <Textarea
+            aria-label="RFI alanı seçenekleri"
+            placeholder="Her satıra bir seçenek"
+            autosize
+            minRows={2}
+            value={options}
+            onChange={(e) => {
+              const value = e.currentTarget.value;
+              setOptions(value);
+            }}
+            w={220}
+          />
+        )}
+        <Button
+          variant="default"
+          disabled={!name.trim() || (isListKind(kind) && parseOptions(options).length === 0)}
+          loading={m.createField.isPending}
+          onClick={() =>
+            m.createField.mutate(
+              { name: name.trim(), kind, options: isListKind(kind) ? parseOptions(options) : [] },
+              {
+                onSuccess: () => {
+                  setName('');
+                  setOptions('');
+                },
+              },
+            )
+          }
+        >
+          Alan ekle
+        </Button>
+      </Group>
+    </Stack>
   );
 }

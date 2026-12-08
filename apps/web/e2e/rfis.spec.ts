@@ -285,3 +285,52 @@ test('yönetici RFI tipi ve ayarı düzenler; yeni RFI tipin varsayılanlarını
   await expect(page).toHaveURL(/\/pdf\//);
   await page.context().close();
 });
+
+test('özel ve zorunlu alanlar: tipe eklenir, gönderimde istenir; liste Excel olarak indirilir', async ({
+  browser,
+}) => {
+  const admin = await session(browser, 'admin');
+  await admin.goto(`/projects/${project.id}/settings`);
+  const fields = admin.getByRole('region', { name: 'RFI özel alanları' });
+  await fields.getByLabel('Yeni RFI alanı adı').fill('Paket');
+  await pick(admin, fields, 'Yeni RFI alanı türü', 'Liste');
+  await fields.getByLabel('RFI alanı seçenekleri').fill('A Paketi\nB Paketi');
+  await fields.getByRole('button', { name: 'Alan ekle' }).click();
+  await expect(fields.getByTestId('rfi-field-Paket')).toContainText('A Paketi, B Paketi');
+
+  await admin.getByRole('button', { name: 'Cephe tipini düzenle' }).click();
+  const modal = admin.getByRole('dialog', { name: 'Tip: Cephe' });
+  await modal.getByRole('combobox', { name: 'Tipteki özel alanlar' }).click();
+  await admin.getByRole('option', { name: 'Paket', exact: true }).click();
+  await admin.keyboard.press('Escape');
+  await modal.getByLabel('Paket zorunlu').check();
+  await modal.getByLabel('Öncelik').check();
+  await modal.getByRole('button', { name: 'Kaydet' }).click();
+  await expect(modal).toBeHidden();
+  await admin.context().close();
+
+  const page = await session(browser, 'editor');
+  await page.goto(`/projects/${project.id}/rfis`);
+  await page.getByRole('button', { name: 'Yeni RFI' }).click();
+  const form = page.getByRole('dialog', { name: 'Yeni RFI' });
+  await pick(page, form, 'RFI tipi', 'Cephe');
+  await form.getByLabel('Başlık').fill('Derz dolgusu');
+  await form.getByLabel('Soru').fill('Hangi mastik?');
+  await form.getByRole('button', { name: 'Gönder' }).click();
+  await expect(
+    form.getByText(/Zorunlu alanlar eksik: (Paket, Öncelik|Öncelik, Paket)/),
+  ).toBeVisible();
+  await pick(page, form, 'Paket', 'B Paketi');
+  await pick(page, form, 'Öncelik', 'Düşük');
+  await form.getByRole('button', { name: 'Gönder' }).click();
+  const drawer = page.getByRole('dialog', { name: /RFI #\d+ Derz dolgusu/ });
+  await expect(drawer.getByText('B Paketi')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Dışa aktar' }).click();
+  const exp = page.getByRole('dialog', { name: 'RFI raporu' });
+  const download = page.waitForEvent('download');
+  await exp.getByRole('button', { name: 'İndir' }).click();
+  expect((await download).suggestedFilename()).toBe('RFI raporu.xlsx');
+  await page.context().close();
+});

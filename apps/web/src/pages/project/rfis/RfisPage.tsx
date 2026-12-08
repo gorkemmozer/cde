@@ -5,6 +5,7 @@ import {
   searchKey,
   type Project,
   type Rfi,
+  type CustomField,
   type RfiType,
 } from '@cde/shared';
 import {
@@ -13,6 +14,7 @@ import {
   Group,
   Modal,
   MultiSelect,
+  Select,
   Skeleton,
   Stack,
   Table,
@@ -21,7 +23,7 @@ import {
 } from '@mantine/core';
 import { useState } from 'react';
 import { useNavigate, useOutletContext, useParams } from 'react-router';
-import { useMe, useRfiConfig, useRfiMutations, useRfis } from '../../../api/hooks.js';
+import { useMe, useRfiConfig, useRfiExport, useRfiMutations, useRfis } from '../../../api/hooks.js';
 import { ErrorAlert } from '../../../components/ErrorAlert.js';
 import { formatDate } from '../../../labels.js';
 import { StatusBadge } from './StatusBadge.js';
@@ -58,6 +60,7 @@ export function RfisPage() {
   const [statuses, setStatuses] = useState<string[]>([]);
   const [mine, setMine] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const base = `/projects/${project.id}/rfis`;
   const items = filterRfis(rfis.data?.items ?? [], { q, statuses, mine }, me.data?.id ?? null);
   const today = new Date().toISOString().slice(0, 10);
@@ -95,8 +98,16 @@ export function RfisPage() {
           }}
           mb={8}
         />
+        <Button
+          ml="auto"
+          variant="default"
+          disabled={items.length === 0}
+          onClick={() => setExporting(true)}
+        >
+          Dışa aktar
+        </Button>
         {rfis.data?.canCreate && (
-          <Button ml="auto" onClick={() => setCreating(true)} disabled={!config.data}>
+          <Button onClick={() => setCreating(true)} disabled={!config.data}>
             Yeni RFI
           </Button>
         )}
@@ -160,11 +171,19 @@ export function RfisPage() {
           projectId={project.id}
           opened={creating}
           types={config.data.types.filter((t) => t.active)}
+          customFields={config.data.customFields}
           onClose={() => setCreating(false)}
           onCreated={(r) => {
             setCreating(false);
             void navigate(`${base}/${r.id}`);
           }}
+        />
+      )}
+      {exporting && (
+        <ExportModal
+          projectId={project.id}
+          ids={items.map((r) => r.id)}
+          onClose={() => setExporting(false)}
         />
       )}
       <RfiDrawer projectId={project.id} rfiId={rfiId} onClose={() => void navigate(base)} />
@@ -176,12 +195,14 @@ function CreateRfiModal({
   projectId,
   opened,
   types,
+  customFields,
   onClose,
   onCreated,
 }: {
   projectId: string;
   opened: boolean;
   types: RfiType[];
+  customFields: CustomField[];
   onClose: () => void;
   onCreated: (r: Rfi) => void;
 }) {
@@ -198,6 +219,7 @@ function CreateRfiModal({
       <RfiForm
         projectId={projectId}
         types={types}
+        customFields={customFields}
         initial={initial}
         typeEditable
         submitting={m.create.isPending}
@@ -207,6 +229,101 @@ function CreateRfiModal({
           { label: 'Gönder', onClick: (v) => create(v, false) },
         ]}
       />
+    </Modal>
+  );
+}
+
+const EXPORT_KINDS = [
+  { value: 'xlsx', label: 'Excel (liste)' },
+  { value: 'pdf-summary', label: 'PDF özet (tablo)' },
+  { value: 'pdf-detail', label: 'PDF ayrıntılı (RFI başına)' },
+];
+
+/** Listede görünen (süzülmüş) RFI'ların raporu (3.1e) */
+function ExportModal({
+  projectId,
+  ids,
+  onClose,
+}: {
+  projectId: string;
+  ids: string[];
+  onClose: () => void;
+}) {
+  const exp = useRfiExport(projectId);
+  const [kind, setKind] = useState('xlsx');
+  const [title, setTitle] = useState('RFI raporu');
+  const [opts, setOpts] = useState({
+    cover: true,
+    customFields: true,
+    responses: true,
+    comments: true,
+    photos: true,
+  });
+  const detail = kind === 'pdf-detail';
+  const toggle = (k: keyof typeof opts, label: string, show = true) =>
+    show && (
+      <Checkbox
+        label={label}
+        checked={opts[k]}
+        onChange={(e) => {
+          const on = e.currentTarget.checked;
+          setOpts((o) => ({ ...o, [k]: on }));
+        }}
+      />
+    );
+  return (
+    <Modal opened onClose={onClose} title="RFI raporu">
+      <Stack>
+        <Text size="sm" c="dimmed">
+          Listede görünen {ids.length} RFI rapora alınır.
+        </Text>
+        <Select
+          label="Biçim"
+          aria-label="Rapor biçimi"
+          data={EXPORT_KINDS}
+          value={kind}
+          allowDeselect={false}
+          onChange={(k) => k && setKind(k)}
+        />
+        <TextInput
+          label="Başlık"
+          value={title}
+          maxLength={200}
+          onChange={(e) => {
+            const value = e.currentTarget.value;
+            setTitle(value);
+          }}
+        />
+        {toggle('cover', 'Kapak sayfası', kind !== 'xlsx')}
+        {toggle('customFields', 'Özel alanlar', kind !== 'pdf-summary')}
+        {toggle('responses', 'Yanıtlar', detail)}
+        {toggle('comments', 'Yorumlar', detail)}
+        {toggle('photos', 'Fotoğraflar', detail)}
+        <ErrorAlert error={exp.error} />
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onClose}>
+            Vazgeç
+          </Button>
+          <Button
+            disabled={!title.trim()}
+            loading={exp.isPending}
+            onClick={() =>
+              exp.mutate(
+                {
+                  format: kind === 'xlsx' ? 'xlsx' : 'pdf',
+                  layout: detail ? 'detail' : 'summary',
+                  title: title.trim(),
+                  ids,
+                  options: opts,
+                },
+                { onSuccess: onClose },
+              )
+            }
+          >
+            İndir
+          </Button>
+        </Group>
+      </Stack>
     </Modal>
   );
 }

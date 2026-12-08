@@ -5,8 +5,11 @@ import {
   RFI_PRIORITIES,
   RFI_PRIORITY_LABELS,
   RFI_WORKFLOW_LABELS,
+  type CustomField,
+  type CustomValue,
   type PrincipalRef,
   type Rfi,
+  type RfiStandardField,
   type RfiType,
   type UpdateRfiInput,
 } from '@cde/shared';
@@ -24,6 +27,7 @@ import {
 import { useState } from 'react';
 import { useLocations, useMembers } from '../../../api/hooks.js';
 import { locationOptions } from '../Locations.js';
+import { CustomFieldInput } from '../issues/fields.js';
 import { fromRef, toRef, usePrincipalOptions } from '../issues/principals.js';
 
 type Watcher = Exclude<PrincipalRef, { principalType: 'all' }>;
@@ -47,6 +51,8 @@ export interface RfiFormValues {
   discipline: string;
   category: string;
   externalId: string;
+  /** Özel alan değerleri (alan kimliği → değer) */
+  custom: Record<string, CustomValue>;
 }
 
 const addDays = (days: number) => {
@@ -77,6 +83,7 @@ export function valuesForType(type: RfiType | null, prev?: RfiFormValues): RfiFo
     discipline: prev?.discipline ?? '',
     category: prev?.category ?? '',
     externalId: prev?.externalId ?? '',
+    custom: prev?.custom ?? {},
   };
 }
 
@@ -103,14 +110,16 @@ export function valuesFromRfi(rfi: Rfi): RfiFormValues {
     discipline: rfi.discipline ?? '',
     category: rfi.category ?? '',
     externalId: rfi.externalId ?? '',
+    custom: rfi.custom,
   };
 }
 
 const orNull = (s: string) => (s.trim() ? s.trim() : null);
 
-/** API gövdesi (tümü) */
+/** API gövdesi (tümü; özel alanlarda yalnızca dolu olanlar) */
 export function toRfiInput(v: RfiFormValues) {
   return {
+    custom: v.custom as Record<string, CustomValue | null>,
     title: v.title.trim(),
     question: v.question.trim(),
     suggestedAnswer: orNull(v.suggestedAnswer),
@@ -140,7 +149,16 @@ export function changedRfiFields(rfi: Rfi, v: RfiFormValues): UpdateRfiInput & {
   const before = toRfiInput(valuesFromRfi(rfi));
   const after = toRfiInput(v);
   const out: Record<string, unknown> = {};
+  // Özel alanlar: yalnızca değişen anahtarlar; silinen null
+  const custom: Record<string, CustomValue | null> = {};
+  for (const id of new Set([...Object.keys(rfi.custom), ...Object.keys(v.custom)])) {
+    const a = rfi.custom[id] ?? null;
+    const b = v.custom[id] ?? null;
+    if (!same(a, b)) custom[id] = b;
+  }
+  if (Object.keys(custom).length) out.custom = custom;
   for (const key of Object.keys(after) as (keyof typeof after)[]) {
+    if (key === 'custom') continue;
     const a = before[key];
     const b = after[key];
     const equal =
@@ -163,6 +181,7 @@ export function changedRfiFields(rfi: Rfi, v: RfiFormValues): UpdateRfiInput & {
 export function RfiForm({
   projectId,
   types,
+  customFields,
   initial,
   typeEditable,
   submitting,
@@ -171,6 +190,7 @@ export function RfiForm({
 }: {
   projectId: string;
   types: RfiType[];
+  customFields: CustomField[];
   initial: RfiFormValues;
   typeEditable: boolean;
   submitting: boolean;
@@ -190,6 +210,12 @@ export function RfiForm({
   }));
   const type = types.find((t) => t.id === v.typeId) ?? null;
   const coordinatorFlow = type?.workflow === 'coordinator';
+  const required = new Set(type?.fields.required ?? []);
+  const req = (f: RfiStandardField) => required.has(f);
+  // Tipteki özel alanlar; pasif alan yalnızca değeri varsa (veri kaybolmasın) gösterilir
+  const typeCustom = (type?.fields.custom ?? [])
+    .map((id) => customFields.find((f) => f.id === id))
+    .filter((f): f is CustomField => !!f && (f.active || v.custom[f.id] !== undefined));
   const valid = v.title.trim() !== '' && v.question.trim() !== '';
   const impact = RFI_IMPACTS.map((i) => ({ value: i, label: RFI_IMPACT_LABELS[i] }));
 
@@ -237,6 +263,7 @@ export function RfiForm({
       />
       <Textarea
         label="Önerilen yanıt"
+        withAsterisk={req('suggestedAnswer')}
         autosize
         minRows={2}
         maxLength={RFI_LIMITS.question}
@@ -270,6 +297,7 @@ export function RfiForm({
         )}
         <MultiSelect
           label="İnceleyenler"
+          withAsterisk={req('reviewers')}
           aria-label="İnceleyenler"
           data={people}
           value={v.reviewers}
@@ -287,6 +315,7 @@ export function RfiForm({
         />
         <MultiSelect
           label="İzleyiciler"
+          withAsterisk={req('watchers')}
           aria-label="İzleyiciler"
           data={principals}
           value={v.watchers.map(fromRef)}
@@ -295,6 +324,7 @@ export function RfiForm({
         />
         <TextInput
           label="Termin"
+          withAsterisk={req('dueDate')}
           type="date"
           value={v.dueDate ?? ''}
           onChange={(e) => {
@@ -304,6 +334,7 @@ export function RfiForm({
         />
         <Select
           label="Konum"
+          withAsterisk={req('location')}
           aria-label="Konum"
           data={locationOptions(locations.data?.items ?? [])}
           value={v.locationId}
@@ -314,6 +345,7 @@ export function RfiForm({
         />
         <TextInput
           label="Konum ayrıntısı"
+          withAsterisk={req('locationDetail')}
           value={v.locationDetail}
           onChange={(e) => {
             const value = e.currentTarget.value;
@@ -322,6 +354,7 @@ export function RfiForm({
         />
         <Select
           label="Öncelik"
+          withAsterisk={req('priority')}
           aria-label="Öncelik"
           data={RFI_PRIORITIES.map((p) => ({ value: p, label: RFI_PRIORITY_LABELS[p] }))}
           value={v.priority}
@@ -330,6 +363,7 @@ export function RfiForm({
         />
         <Select
           label="Maliyet etkisi"
+          withAsterisk={req('costImpact')}
           aria-label="Maliyet etkisi"
           data={impact}
           value={v.costImpact}
@@ -338,6 +372,7 @@ export function RfiForm({
         />
         <Select
           label="Süre etkisi"
+          withAsterisk={req('scheduleImpact')}
           aria-label="Süre etkisi"
           data={impact}
           value={v.scheduleImpact}
@@ -346,6 +381,7 @@ export function RfiForm({
         />
         <TextInput
           label="Disiplin"
+          withAsterisk={req('discipline')}
           maxLength={100}
           value={v.discipline}
           onChange={(e) => {
@@ -355,6 +391,7 @@ export function RfiForm({
         />
         <TextInput
           label="Kategori"
+          withAsterisk={req('category')}
           maxLength={100}
           value={v.category}
           onChange={(e) => {
@@ -364,6 +401,7 @@ export function RfiForm({
         />
         <TextInput
           label="Dış numara"
+          withAsterisk={req('externalId')}
           maxLength={100}
           value={v.externalId}
           onChange={(e) => {
@@ -371,7 +409,30 @@ export function RfiForm({
             set('externalId', value);
           }}
         />
+        {typeCustom.map((f) => (
+          <CustomFieldInput
+            key={f.id}
+            field={f}
+            value={v.custom[f.id] ?? null}
+            required={required.has(f.id)}
+            onChange={(value) =>
+              setV((p) => ({
+                ...p,
+                custom: Object.fromEntries(
+                  [...Object.entries(p.custom).filter(([k]) => k !== f.id)].concat(
+                    value === null ? [] : [[f.id, value]],
+                  ),
+                ),
+              }))
+            }
+          />
+        ))}
       </SimpleGrid>
+      {required.size > 0 && (
+        <Text size="xs" c="dimmed">
+          * Göndermek için gerekli; taslak eksik alanlarla kaydedilir.
+        </Text>
+      )}
       <Group justify="flex-end">
         <Button variant="default" onClick={onCancel}>
           Vazgeç

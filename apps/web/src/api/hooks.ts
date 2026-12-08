@@ -1,6 +1,7 @@
 import {
   rfiTypeSchema,
   type RfiConfig,
+  type RfiExportInput,
   type SaveRfiTypeInput,
   type UpdateRfiTypeInput,
   rfiConfigSchema,
@@ -1185,6 +1186,22 @@ export function useIssueBulk(projectId: string) {
 }
 
 /** Rapor dosyasını sunucuda üretir ve indirir */
+/** RFI raporu (3.1e): dosya yanıtı indirilir */
+export function useRfiExport(projectId: string) {
+  const { getToken } = useToken();
+  return useMutation({
+    mutationFn: async (input: RfiExportInput) => {
+      const { blob, fileName } = await apiDownload(
+        `/projects/${projectId}/rfis/export`,
+        getToken,
+        input,
+      );
+      saveBlob(blob, fileName);
+      return fileName;
+    },
+  });
+}
+
 export function useIssueExport(projectId: string) {
   const { getToken } = useToken();
   return useMutation({
@@ -1699,6 +1716,19 @@ export function useRfiSettingsMutations(projectId: string) {
     updateType: useMutation({
       mutationFn: ({ id, ...body }: UpdateRfiTypeInput & { id: string }) =>
         apiFetch(`/rfi-types/${id}`, getToken, parseType, { method: 'PATCH', body }),
+      onSuccess: refresh,
+    }),
+    createField: useMutation({
+      mutationFn: (body: CreateCustomFieldInput) =>
+        apiFetch(`/projects/${projectId}/rfi-custom-fields`, getToken, (d) => d, {
+          method: 'POST',
+          body,
+        }),
+      onSuccess: refresh,
+    }),
+    updateField: useMutation({
+      mutationFn: ({ id, ...body }: UpdateCustomFieldInput & { id: string }) =>
+        apiFetch(`/rfi-custom-fields/${id}`, getToken, (d) => d, { method: 'PATCH', body }),
       onSuccess: refresh,
     }),
     // İyimser: anahtar isteği beklemeden değişir; hata olursa geri alınır

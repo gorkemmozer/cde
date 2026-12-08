@@ -31,6 +31,7 @@ import { useMe, useRfiConfig, useRfiDetail, useRfiMutations } from '../../../api
 import { ErrorAlert } from '../../../components/ErrorAlert.js';
 import { RecordAttachments } from '../../../components/RecordAttachments.js';
 import { References } from './References.js';
+import { formatCustomValue } from '../issues/fields.js';
 import { formatDate, formatDateTime } from '../../../labels.js';
 import { rfiActivityText, transitionLabel } from './labels.js';
 import { StatusBadge } from './StatusBadge.js';
@@ -86,6 +87,7 @@ function RfiBody({ projectId, detail }: { projectId: string; detail: RfiDetail }
         <RfiForm
           projectId={projectId}
           types={(config.data?.types ?? []).filter((t) => t.active || t.id === rfi.type.id)}
+          customFields={config.data?.customFields ?? []}
           initial={valuesFromRfi(rfi)}
           typeEditable={rfi.status === 'draft' && (config.data?.types.length ?? 0) > 1}
           submitting={m.update.isPending}
@@ -198,6 +200,13 @@ function RfiBody({ projectId, detail }: { projectId: string; detail: RfiDetail }
         {rfi.discipline && <Field label="Disiplin">{rfi.discipline}</Field>}
         {rfi.category && <Field label="Kategori">{rfi.category}</Field>}
         {rfi.externalId && <Field label="Dış numara">{rfi.externalId}</Field>}
+        {(config.data?.customFields ?? [])
+          .filter((f) => rfi.custom[f.id] !== undefined)
+          .map((f) => (
+            <Field key={f.id} label={f.name}>
+              {formatCustomValue(rfi.custom[f.id])}
+            </Field>
+          ))}
         <Field label="Oluşturan">
           {rfi.createdBy.name} · {formatDateTime(rfi.createdAt)}
         </Field>

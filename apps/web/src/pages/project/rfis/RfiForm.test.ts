@@ -40,6 +40,7 @@ const rfi = (over: Partial<Rfi> = {}): Rfi => ({
   discipline: null,
   category: null,
   externalId: null,
+  custom: {},
   createdBy: { id: U(1), name: 'Ali' },
   createdAt: '2026-12-01T10:00:00.000Z',
   updatedAt: '2026-12-01T10:00:00.000Z',
@@ -63,6 +64,11 @@ describe('RFI formu', () => {
     const v = valuesFromRfi(r);
     expect(changedRfiFields(r, v)).toEqual({});
     expect(changedRfiFields(r, { ...v, reviewers: [U(4), U(3)] })).toEqual({});
+    // Özel alanlar: yalnızca değişen anahtar; silinen null
+    const c = rfi({ custom: { [U(70)]: 'A', [U(71)]: 3 } });
+    expect(
+      changedRfiFields(c, { ...valuesFromRfi(c), custom: { [U(71)]: 3, [U(72)]: ['x'] } }),
+    ).toEqual({ custom: { [U(70)]: null, [U(72)]: ['x'] } });
     const two = rfi({
       watchers: [
         { principalType: 'role', principalId: U(50), name: 'Mimar' },
@@ -102,6 +108,7 @@ describe('RFI formu', () => {
         watchers: [],
         dueDays: 0,
       },
+      fields: { required: [], custom: [] },
     };
     const prev = { ...valuesForType(null), title: 'Panel', question: 'Derz?' };
     const v = valuesForType(type, prev);
@@ -153,11 +160,15 @@ describe('RFI tipi gövdesi', () => {
       optionalReviewers: [],
       watchers: [],
       dueDays: 7,
+      required: ['dueDate', U(70), U(71)],
+      custom: [U(70)],
     };
     expect(typeBody(v)).toMatchObject({
       name: 'Cephe',
       defaults: { managerId: U(2), coordinatorId: null, dueDays: 7 },
     });
     expect(typeBody({ ...v, workflow: 'coordinator' }).defaults.coordinatorId).toBe(U(5));
+    // Tipten çıkarılan özel alan zorunlu listesinden düşer
+    expect(typeBody(v).fields).toEqual({ required: ['dueDate', U(70)], custom: [U(70)] });
   });
 });
