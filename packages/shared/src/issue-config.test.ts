@@ -73,8 +73,8 @@ describe('tip alan ayarı', () => {
       custom: { [ID]: [] },
     };
     expect(missingRequiredFields(fields, values, [field('multilist')])).toEqual([
-      'Atanan',
-      'Kök neden',
+      'Assigned to',
+      'Root cause',
       'Blok',
     ]);
     expect(

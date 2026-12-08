@@ -5,7 +5,7 @@ import { MultiSelect, NumberInput, Select, Textarea, TextInput } from '@mantine/
 export function formatCustomValue(value: CustomValue | null | undefined): string {
   if (value === null || value === undefined || value === '') return '—';
   if (Array.isArray(value)) return value.join(', ') || '—';
-  if (typeof value === 'number') return value.toLocaleString('tr-TR');
+  if (typeof value === 'number') return value.toLocaleString('en-GB');
   return value;
 }
 
@@ -55,7 +55,6 @@ export function CustomFieldInput({
       return (
         <NumberInput
           {...common}
-          decimalSeparator=","
           value={typeof value === 'number' ? value : ''}
           onChange={(v) => onChange(typeof v === 'number' ? v : null)}
         />
@@ -68,7 +67,7 @@ export function CustomFieldInput({
           value={typeof value === 'string' ? value : null}
           onChange={(v) => onChange(v)}
           clearable
-          placeholder="Seçin"
+          placeholder="Select"
         />
       );
     case 'multilist':

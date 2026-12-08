@@ -38,25 +38,25 @@ export const ACTIVE_ISSUE_STATUSES: readonly IssueStatus[] = [
   'closed',
 ];
 export const ISSUE_STATUS_LABELS: Record<IssueStatus, string> = {
-  draft: 'Taslak',
-  open: 'Açık',
-  pending: 'Beklemede',
-  in_progress: 'Devam ediyor',
-  completed: 'Tamamlandı',
-  in_review: 'İncelemede',
-  not_approved: 'Onaylanmadı',
-  disputed: 'İhtilaflı',
-  closed: 'Kapalı',
+  draft: 'Draft',
+  open: 'Open',
+  pending: 'Pending',
+  in_progress: 'In progress',
+  completed: 'Completed',
+  in_review: 'In review',
+  not_approved: 'Not approved',
+  disputed: 'Disputed',
+  closed: 'Closed',
 };
 
 export const ISSUE_PRIORITIES = ['low', 'medium', 'high', 'critical'] as const;
 export const issuePrioritySchema = z.enum(ISSUE_PRIORITIES);
 export type IssuePriority = z.infer<typeof issuePrioritySchema>;
 export const ISSUE_PRIORITY_LABELS: Record<IssuePriority, string> = {
-  low: 'Düşük',
-  medium: 'Orta',
-  high: 'Yüksek',
-  critical: 'Kritik',
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  critical: 'Critical',
 };
 
 /** Yeni projede kurulan Türkçe kategori ve tipler (yönetici değiştirebilir) */

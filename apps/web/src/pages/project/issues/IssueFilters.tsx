@@ -7,12 +7,13 @@ import {
   ISSUE_STATUS_LABELS,
   isListKind,
   type IssueExportInput,
+  type IssuePriority,
+  type IssueStatus,
 } from '@cde/shared';
 import {
   ActionIcon,
   Button,
   Checkbox,
-  Chip,
   Drawer,
   Group,
   Modal,
@@ -35,6 +36,8 @@ import {
 } from '../../../api/hooks.js';
 import { locationOptions } from '../Locations.js';
 import { ErrorAlert } from '../../../components/ErrorAlert.js';
+import type { Chip } from '../../../components/apc/FilterChips.js';
+import { Icon } from '../../../components/Icon.js';
 import { usePrincipalOptions } from './principals.js';
 
 /** Liste sorgusu: adres dizgileri (`IssueListQuery`); boş değer anahtarı kaldırır */
@@ -47,6 +50,10 @@ export function withValue(f: Filters, key: string, value: string | string[] | nu
   return v ? { ...rest, [key]: v } : rest;
 }
 
+/** "1 issue" / "3 issues" (+ ek) */
+export const issueCount = (n: number, suffix = '') =>
+  `${n} issue${n === 1 ? '' : 's'}${suffix ? ` ${suffix}` : ''}`;
+
 /** Görünümü değiştirmeyen anahtarlar (sayılmaz): sıralama */
 const VIEW_KEYS = ['sort', 'dir'];
 export const activeFilterCount = (f: Filters) =>
@@ -58,44 +65,135 @@ const STATUS_OPTIONS = ISSUE_STATUSES.map((value) => ({
 }));
 const OPEN_STATUSES = ISSUE_STATUSES.filter((s) => s !== 'closed').join(',');
 const PRIORITY_OPTIONS = [
-  { value: 'none', label: 'Yok' },
+  { value: 'none', label: 'None' },
   ...ISSUE_PRIORITIES.map((value) => ({ value, label: ISSUE_PRIORITY_LABELS[value] })),
 ];
 
-/** Hızlı süzgeçler (Forma: Quick filters): tek tıkla açılıp kapanan etiketler */
-export function QuickFilters({
-  filters,
-  onChange,
-}: {
-  filters: Filters;
-  onChange: (f: Filters) => void;
-}) {
-  const flag = (key: string, label: string) => (
-    <Chip
-      size="xs"
-      checked={filters[key] === 'true'}
-      onChange={(on) => onChange(withValue(filters, key, on ? 'true' : null))}
-    >
-      {label}
-    </Chip>
-  );
-  return (
-    <Group gap={6} aria-label="Hızlı süzgeçler">
-      {flag('assignedToMe', 'Bana atananlar')}
-      {flag('createdByMe', 'Oluşturduklarım')}
-      {flag('overdue', 'Termini geçmiş')}
-      <Chip
-        size="xs"
-        checked={filters.status === OPEN_STATUSES}
-        onChange={(on) => onChange(withValue(filters, 'status', on ? OPEN_STATUSES : null))}
-      >
-        Kapalılar hariç
-      </Chip>
-    </Group>
-  );
+/** Hızlı süzgeçler: tek tıkla açılıp kapanan çipler */
+const QUICK: { id: string; label: string }[] = [
+  { id: 'assignedToMe', label: 'Assigned to me' },
+  { id: 'createdByMe', label: 'Created by me' },
+  { id: 'overdue', label: 'Overdue' },
+  { id: 'hideClosed', label: 'Hide closed' },
+];
+
+/** Paneldeki süzgeçler; çip etiketi ve kaldırınca silinen anahtarlar */
+const PANEL: { id: string; label: string; keys: string[] }[] = [
+  { id: 'status', label: 'Status', keys: ['status'] },
+  { id: 'typeIds', label: 'Type', keys: ['typeIds'] },
+  { id: 'assignee', label: 'Assigned to', keys: ['assignee'] },
+  { id: 'createdBy', label: 'Created by', keys: ['createdBy'] },
+  { id: 'priority', label: 'Priority', keys: ['priority'] },
+  { id: 'rootCauseIds', label: 'Root cause', keys: ['rootCauseIds'] },
+  { id: 'locationIds', label: 'Location', keys: ['locationIds'] },
+  { id: 'due', label: 'Due date', keys: ['dueFrom', 'dueTo'] },
+  { id: 'created', label: 'Created', keys: ['createdFrom', 'createdTo'] },
+  { id: 'published', label: 'Published', keys: ['published'] },
+  { id: 'custom', label: 'Custom fields', keys: ['custom'] },
+];
+
+/** Çipte gösterilecek adlar (kimlik → ad) */
+export interface FilterNames {
+  [key: string]: ReadonlyMap<string, string> | undefined;
 }
 
-/** Ayrıntılı süzgeç paneli (Forma: Filter flyout) */
+const dayText = (d: string | undefined) => (d ? d.split('-').reverse().join('/') : '…');
+
+/**
+ * Süzgeç çipleri: önce hızlı süzgeçler (aç/kapa), sonra paneldeki süzgeçlerden ayarlı olanlar
+ * (değeriyle). "Hide closed" durum süzgecini kullanır; o zaman durum çipi ayrıca gösterilmez.
+ */
+export function issueChips(f: Filters, names: FilterNames): Chip[] {
+  const hideClosed = f.status === OPEN_STATUSES;
+  const quick: Chip[] = QUICK.map((q) => ({
+    id: q.id,
+    label: q.label,
+    toggle: true,
+    on: q.id === 'hideClosed' ? hideClosed : f[q.id] === 'true',
+  }));
+  const named = (key: string, ids: string[]) =>
+    ids.map((id) => names[key]?.get(id) ?? (id === 'none' ? 'None' : '…')).join(', ');
+  const value = (id: string): string | undefined => {
+    switch (id) {
+      case 'status':
+        return hideClosed
+          ? undefined
+          : csvOf(f, 'status')
+              .map((s) => ISSUE_STATUS_LABELS[s as IssueStatus] ?? s)
+              .join(', ') || undefined;
+      case 'priority':
+        return (
+          csvOf(f, 'priority')
+            .map((p) => (p === 'none' ? 'None' : (ISSUE_PRIORITY_LABELS[p as IssuePriority] ?? p)))
+            .join(', ') || undefined
+        );
+      case 'due':
+      case 'created': {
+        const [from, to] = id === 'due' ? ['dueFrom', 'dueTo'] : ['createdFrom', 'createdTo'];
+        return f[from] || f[to] ? `${dayText(f[from])} – ${dayText(f[to])}` : undefined;
+      }
+      case 'published':
+        return f.published ? (f.published === 'true' ? 'Published' : 'Draft') : undefined;
+      case 'custom': {
+        const n = Object.keys(parseCustom(f.custom)).length;
+        return n ? `${n} set` : undefined;
+      }
+      default:
+        return f[id] ? named(id, csvOf(f, id)) : undefined;
+    }
+  };
+  return [
+    ...quick,
+    ...PANEL.map((p) => ({ id: p.id, label: p.label, value: value(p.id) })).filter((c) => c.value),
+  ];
+}
+
+/** Çipe tıklanınca: hızlı süzgeci değiştirir; paneldeki süzgeç için `null` (panel açılır) */
+export function toggleQuick(f: Filters, id: string): Filters | null {
+  if (id === 'hideClosed')
+    return withValue(f, 'status', f.status === OPEN_STATUSES ? null : OPEN_STATUSES);
+  if (QUICK.some((q) => q.id === id)) return withValue(f, id, f[id] === 'true' ? null : 'true');
+  return null;
+}
+
+/** Çipteki süzgeci kaldırır */
+export function removeChip(f: Filters, id: string): Filters {
+  const keys = PANEL.find((p) => p.id === id)?.keys ?? [id];
+  return keys.reduce((acc, k) => withValue(acc, k, null), f);
+}
+
+/** Tüm süzgeçleri kaldırır; arama ve sıralama kalır */
+export const clearFilters = (f: Filters) =>
+  Object.fromEntries(Object.entries(f).filter(([k]) => VIEW_KEYS.includes(k) || k === 'q'));
+
+/** Çipler için kimlik → ad sözlükleri (tip, atanan, oluşturan, kök neden, konum) */
+export function useFilterNames(projectId: string): FilterNames {
+  const config = useIssueConfig(projectId);
+  const members = useMembers(projectId);
+  const principals = usePrincipalOptions(projectId);
+  const locations = useLocations(projectId).query;
+  const map = (pairs: [string, string][]) => new Map(pairs);
+  return {
+    typeIds: map(
+      (config.data?.categories ?? []).flatMap((c) =>
+        c.types.map((t): [string, string] => [t.id, t.name]),
+      ),
+    ),
+    assignee: map([
+      ['none', 'Unassigned'],
+      ...principals.flatMap((g) => g.items.map((i): [string, string] => [i.value, i.label])),
+    ]),
+    createdBy: map((members.data ?? []).map((m) => [m.userId, m.name ?? m.username])),
+    rootCauseIds: map(
+      (config.data?.rootCauses ?? []).flatMap((c) =>
+        c.causes.map((x): [string, string] => [x.id, x.name]),
+      ),
+    ),
+    locationIds: map(locationOptions(locations.data?.items ?? []).map((o) => [o.value, o.label])),
+  };
+}
+
+/** Ayrıntılı süzgeç paneli */
 export function FilterPanel({
   projectId,
   opened,
@@ -139,11 +237,11 @@ export function FilterPanel({
     onChange(withValue(filters, 'custom', Object.keys(next).length ? JSON.stringify(next) : null));
   };
   return (
-    <Drawer opened={opened} onClose={onClose} position="right" title="Süzgeçler">
+    <Drawer opened={opened} onClose={onClose} position="right" title="Filters">
       <Stack gap="sm">
-        <MultiSelect label="Durum" data={STATUS_OPTIONS} {...multi('status')} />
+        <MultiSelect label="Status" data={STATUS_OPTIONS} {...multi('status')} />
         <MultiSelect
-          label="Tip"
+          label="Type"
           data={(config.data?.categories ?? [])
             .map((c) => ({
               group: c.name,
@@ -155,18 +253,21 @@ export function FilterPanel({
           {...multi('typeIds')}
         />
         <MultiSelect
-          label="Atanan"
-          data={[{ group: 'Genel', items: [{ value: 'none', label: 'Atanmamış' }] }, ...principals]}
+          label="Assigned to"
+          data={[
+            { group: 'General', items: [{ value: 'none', label: 'Unassigned' }] },
+            ...principals,
+          ]}
           {...multi('assignee')}
         />
         <MultiSelect
-          label="Oluşturan"
+          label="Created by"
           data={(members.data ?? []).map((m) => ({ value: m.userId, label: m.name ?? m.username }))}
           {...multi('createdBy')}
         />
-        <MultiSelect label="Öncelik" data={PRIORITY_OPTIONS} {...multi('priority')} />
+        <MultiSelect label="Priority" data={PRIORITY_OPTIONS} {...multi('priority')} />
         <MultiSelect
-          label="Kök neden"
+          label="Root cause"
           data={(config.data?.rootCauses ?? []).map((c) => ({
             group: c.name,
             items: c.causes.map((x) => ({ value: x.id, label: x.name })),
@@ -174,29 +275,29 @@ export function FilterPanel({
           {...multi('rootCauseIds')}
         />
         <MultiSelect
-          label="Konum"
-          description="Alt konumlar da dahil"
+          label="Location"
+          description="Includes sub-locations"
           data={locationOptions(locations.data?.items ?? [])}
           {...multi('locationIds')}
         />
         <Group grow>
-          {date('dueFrom', 'Termin (başlangıç)')}
-          {date('dueTo', 'Termin (bitiş)')}
+          {date('dueFrom', 'Due from')}
+          {date('dueTo', 'Due to')}
         </Group>
         <Group grow>
-          {date('createdFrom', 'Oluşturma (başlangıç)')}
-          {date('createdTo', 'Oluşturma (bitiş)')}
+          {date('createdFrom', 'Created from')}
+          {date('createdTo', 'Created to')}
         </Group>
         <Select
-          label="Yayım"
+          label="Published"
           data={[
-            { value: 'true', label: 'Yayımlanmış' },
-            { value: 'false', label: 'Taslak' },
+            { value: 'true', label: 'Published' },
+            { value: 'false', label: 'Draft' },
           ]}
           value={filters.published ?? null}
           onChange={(v) => onChange(withValue(filters, 'published', v))}
           clearable
-          placeholder="Tümü"
+          placeholder="All"
         />
         {(config.data?.customFields ?? [])
           .filter((f) => isListKind(f.kind))
@@ -211,17 +312,10 @@ export function FilterPanel({
             />
           ))}
         <Group justify="space-between">
-          <Button
-            variant="subtle"
-            onClick={() =>
-              onChange(
-                Object.fromEntries(Object.entries(filters).filter(([k]) => VIEW_KEYS.includes(k))),
-              )
-            }
-          >
-            Tümünü temizle
+          <Button variant="subtle" onClick={() => onChange(clearFilters(filters))}>
+            Clear all
           </Button>
-          <Button onClick={onClose}>Uygula</Button>
+          <Button onClick={onClose}>Done</Button>
         </Group>
       </Stack>
     </Drawer>
@@ -237,7 +331,7 @@ function parseCustom(raw: string | undefined): Record<string, string[]> {
   }
 }
 
-/** Kayıtlı süzgeçler (Forma: Saved filters): uygula, kaydet, güncelle, sil */
+/** Kayıtlı süzgeçler: uygula, kaydet, güncelle, sil */
 export function SavedFilters({
   projectId,
   filters,
@@ -260,16 +354,21 @@ export function SavedFilters({
     <>
       <Popover opened={opened} onChange={setOpened} position="bottom-start" width={320}>
         <Popover.Target>
-          <Button variant="default" onClick={() => setOpened((o) => !o)}>
-            Kayıtlı süzgeçler
-          </Button>
+          <button
+            type="button"
+            className="apc-chip"
+            aria-expanded={opened}
+            onClick={() => setOpened((o) => !o)}
+          >
+            Saved filters
+          </button>
         </Popover.Target>
         <Popover.Dropdown>
           <Stack gap={4} data-testid="saved-filters">
             <ErrorAlert error={list.error ?? m.update.error ?? m.remove.error} />
             {(list.data ?? []).length === 0 && (
               <Text size="sm" c="dimmed">
-                Kayıtlı süzgeç yok.
+                No saved filters yet.
               </Text>
             )}
             {list.data?.map((f) => (
@@ -283,26 +382,26 @@ export function SavedFilters({
                   }}
                 >
                   {f.name}
-                  {f.shared ? ' (paylaşılan)' : ''}
+                  {f.shared ? ' (shared)' : ''}
                 </Button>
                 {f.canEdit && (
                   <Group gap={2} wrap="nowrap">
                     <Button
                       size="compact-xs"
                       variant="subtle"
-                      aria-label={`${f.name} süzgecini güncelle`}
+                      aria-label={`Update ${f.name}`}
                       onClick={() => m.update.mutate({ id: f.id, query: filters })}
                     >
-                      Güncelle
+                      Update
                     </Button>
                     <ActionIcon
                       size="xs"
                       variant="subtle"
                       color="red"
-                      aria-label={`${f.name} süzgecini sil`}
+                      aria-label={`Delete ${f.name}`}
                       onClick={() => m.remove.mutate(f.id)}
                     >
-                      ×
+                      <Icon name="close" size={12} />
                     </ActionIcon>
                   </Group>
                 )}
@@ -320,15 +419,15 @@ export function SavedFilters({
                 setSaving(true);
               }}
             >
-              Bu görünümü kaydet…
+              Save this view…
             </Button>
           </Stack>
         </Popover.Dropdown>
       </Popover>
-      <Modal opened={saving} onClose={() => setSaving(false)} title="Süzgeci kaydet">
+      <Modal opened={saving} onClose={() => setSaving(false)} title="Save filter">
         <Stack>
           <TextInput
-            label="Ad"
+            label="Name"
             data-autofocus
             value={name}
             onChange={(e) => {
@@ -338,18 +437,18 @@ export function SavedFilters({
           />
           {canShare && (
             <Checkbox
-              label="Projedeki herkesle paylaş"
+              label="Share with everyone in the project"
               checked={shared}
               onChange={(e) => setShared(e.currentTarget.checked)}
             />
           )}
           <Text size="xs" c="dimmed">
-            Süzgeçler, arama metni ve sıralama kaydedilir.
+            Filters, search text and sort order are saved.
           </Text>
           <ErrorAlert error={m.create.error} />
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setSaving(false)}>
-              Vazgeç
+              Cancel
             </Button>
             <Button
               disabled={!name.trim()}
@@ -361,7 +460,7 @@ export function SavedFilters({
                 )
               }
             >
-              Kaydet
+              Save
             </Button>
           </Group>
         </Stack>
@@ -370,7 +469,7 @@ export function SavedFilters({
   );
 }
 
-/** Dışa aktarma (Forma: Export report): seçilenler ya da süzülmüş liste */
+/** Dışa aktarma: seçilenler ya da süzülmüş liste */
 export function ExportModal({
   projectId,
   opened,
@@ -388,7 +487,7 @@ export function ExportModal({
   total: number;
 }) {
   const exp = useIssueExport(projectId);
-  const [title, setTitle] = useState('Issue raporu');
+  const [title, setTitle] = useState('Issue report');
   const [format, setFormat] = useState<'xlsx' | 'pdf' | 'bcf'>('xlsx');
   const [bcfVersion, setBcfVersion] = useState<'2.1' | '3.0'>('2.1');
   const [layout, setLayout] = useState<'summary' | 'detail'>('summary');
@@ -419,14 +518,15 @@ export function ExportModal({
     />
   );
   return (
-    <Modal opened={opened} onClose={onClose} title="Dışa aktar">
+    <Modal opened={opened} onClose={onClose} title="Export issues">
       <Stack>
         <Text size="sm">
-          {ids.length ? `Seçilen ${ids.length} Issue` : `Listedeki ${total} Issue`} rapora alınır.
-          {count > limit && ` İlk ${limit} Issue alınır (biçim sınırı).`}
+          {ids.length ? issueCount(ids.length, 'selected') : issueCount(total, 'in the list')} will
+          be exported.
+          {count > limit && ` Only the first ${limit} are included (format limit).`}
         </Text>
         <TextInput
-          label="Rapor başlığı"
+          label="Report title"
           value={title}
           onChange={(e) => {
             const value = e.currentTarget.value;
@@ -434,7 +534,7 @@ export function ExportModal({
           }}
         />
         <SegmentedControl
-          aria-label="Biçim"
+          aria-label="Format"
           data={[
             { value: 'xlsx', label: 'Excel (XLSX)' },
             { value: 'pdf', label: 'PDF' },
@@ -446,7 +546,7 @@ export function ExportModal({
         {format === 'bcf' && (
           <>
             <SegmentedControl
-              aria-label="BCF sürümü"
+              aria-label="BCF version"
               data={[
                 { value: '2.1', label: 'BCF 2.1 (Revit, Forma)' },
                 { value: '3.0', label: 'BCF 3.0' },
@@ -455,30 +555,30 @@ export function ExportModal({
               onChange={(v) => setBcfVersion(v as '2.1' | '3.0')}
             />
             <Text size="xs" c="dimmed">
-              Modele yerleştirilmiş Issue'lar kamera ve seçili elemanla, diğerleri yalnızca
-              bilgileriyle aktarılır. Yorumlar ve ekler dosyaya eklenir.
+              Issues placed in a model are exported with their camera and selected element; others
+              with their details only. Comments and attachments are included.
             </Text>
           </>
         )}
         {format === 'pdf' && (
           <SegmentedControl
-            aria-label="Rapor türü"
+            aria-label="Report type"
             data={[
-              { value: 'summary', label: 'Özet' },
-              { value: 'detail', label: 'Ayrıntılı' },
+              { value: 'summary', label: 'Summary' },
+              { value: 'detail', label: 'Detailed' },
             ]}
             value={layout}
             onChange={(v) => setLayout(v as 'summary' | 'detail')}
           />
         )}
-        {format === 'pdf' && option('cover', 'Kapak sayfası')}
-        {(format === 'xlsx' || detail) && option('customFields', 'Özel alanlar')}
-        {detail && option('comments', 'Yorumlar')}
-        {detail && option('photos', 'Fotoğraflar')}
+        {format === 'pdf' && option('cover', 'Cover page')}
+        {(format === 'xlsx' || detail) && option('customFields', 'Custom fields')}
+        {detail && option('comments', 'Comments')}
+        {detail && option('photos', 'Photos')}
         <ErrorAlert error={exp.error} />
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>
-            Vazgeç
+            Cancel
           </Button>
           <Button
             loading={exp.isPending}
@@ -495,7 +595,7 @@ export function ExportModal({
               exp.mutate(input, { onSuccess: onClose });
             }}
           >
-            Raporu indir
+            Download report
           </Button>
         </Group>
       </Stack>

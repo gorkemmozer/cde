@@ -19,20 +19,22 @@ export interface ReportComment {
 }
 
 export const dateTime = (d: Date | string) =>
-  new Date(d).toLocaleString('tr-TR', {
-    timeZone: REPORT_TIME_ZONE,
-    dateStyle: 'short',
-    timeStyle: 'short',
-  });
-/** YYYY-MM-DD → GG.AA.YYYY */
-export const day = (d: string | null) => (d ? d.split('-').reverse().join('.') : '');
+  new Date(d)
+    .toLocaleString('en-GB', {
+      timeZone: REPORT_TIME_ZONE,
+      dateStyle: 'short',
+      timeStyle: 'short',
+    })
+    .replace(',', '');
+/** YYYY-MM-DD → GG/AA/YYYY (arayüz dili, ADR 0031) */
+export const day = (d: string | null) => (d ? d.split('-').reverse().join('/') : '');
 export const customText = (v: CustomValue | undefined) =>
   v === undefined
     ? ''
     : Array.isArray(v)
       ? v.join(', ')
       : typeof v === 'number'
-        ? v.toLocaleString('tr-TR')
+        ? v.toLocaleString('en-GB')
         : v;
 
 export const MARGIN = 40;
@@ -44,7 +46,7 @@ export function newPdf(title: string, author: string, layout: 'portrait' | 'land
     layout,
     margin: MARGIN,
     bufferPages: true,
-    info: { Title: title, Author: author, Creator: 'CDE' },
+    info: { Title: title, Author: author, Creator: 'Ahen Project Center' },
   });
   doc.registerFont('r', FONT_REGULAR);
   doc.registerFont('b', FONT_BOLD);
@@ -76,7 +78,7 @@ export function finish(
       lineBreak: false,
       width: doc.page.width / 2,
     });
-    doc.text(`Sayfa ${p + 1} / ${range.count}`, doc.page.width / 2, bottom, {
+    doc.text(`Page ${p + 1} of ${range.count}`, doc.page.width / 2, bottom, {
       width: doc.page.width / 2 - MARGIN,
       align: 'right',
       lineBreak: false,

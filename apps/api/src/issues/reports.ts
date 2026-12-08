@@ -39,9 +39,9 @@ export interface ReportData {
 const placementText = (i: Issue) =>
   i.placement
     ? `${i.placement.documentName} v${i.placement.versionNumber}` +
-      (i.placement.kind === 'pdf' ? ` · sayfa ${i.placement.page}` : ' · model')
+      (i.placement.kind === 'pdf' ? ` · page ${i.placement.page}` : ' · model')
     : i.placementHidden
-      ? '(erişim yok)'
+      ? '(no access)'
       : '';
 const reportFields = (d: ReportData) => (d.options.customFields ? d.customFields : []);
 
@@ -58,34 +58,34 @@ export async function issuesXlsx(d: ReportData): Promise<Buffer> {
     value: (i: Issue) => string | number | Date | null;
   }[] = [
     { header: 'No', width: 7, value: (i) => i.number },
-    { header: 'Başlık', width: 40, value: (i) => i.title },
-    { header: 'Durum', width: 14, value: (i) => ISSUE_STATUS_LABELS[i.status] },
-    { header: 'Kategori', width: 16, value: (i) => i.type.category },
-    { header: 'Tip', width: 20, value: (i) => i.type.name },
+    { header: 'Title', width: 40, value: (i) => i.title },
+    { header: 'Status', width: 14, value: (i) => ISSUE_STATUS_LABELS[i.status] },
+    { header: 'Category', width: 16, value: (i) => i.type.category },
+    { header: 'Type', width: 20, value: (i) => i.type.name },
     {
-      header: 'Öncelik',
+      header: 'Priority',
       width: 10,
       value: (i) => (i.priority ? ISSUE_PRIORITY_LABELS[i.priority] : ''),
     },
-    { header: 'Açıklama', width: 50, value: (i) => i.description ?? '' },
-    { header: 'Atanan', width: 22, value: (i) => i.assignee?.name ?? '' },
-    { header: 'İzleyiciler', width: 26, value: (i) => i.watchers.map((w) => w.name).join(', ') },
-    { header: 'Oluşturan', width: 20, value: (i) => i.createdBy.name },
-    { header: 'Oluşturma', width: 17, value: (i) => new Date(i.createdAt) },
-    { header: 'Başlangıç', width: 12, value: (i) => (i.startDate ? new Date(i.startDate) : null) },
-    { header: 'Termin', width: 12, value: (i) => (i.dueDate ? new Date(i.dueDate) : null) },
+    { header: 'Description', width: 50, value: (i) => i.description ?? '' },
+    { header: 'Assigned to', width: 22, value: (i) => i.assignee?.name ?? '' },
+    { header: 'Watchers', width: 26, value: (i) => i.watchers.map((w) => w.name).join(', ') },
+    { header: 'Created by', width: 20, value: (i) => i.createdBy.name },
+    { header: 'Created', width: 17, value: (i) => new Date(i.createdAt) },
+    { header: 'Start date', width: 12, value: (i) => (i.startDate ? new Date(i.startDate) : null) },
+    { header: 'Due date', width: 12, value: (i) => (i.dueDate ? new Date(i.dueDate) : null) },
     {
-      header: 'Konum',
+      header: 'Location',
       width: 28,
       value: (i) => i.location?.path.join(LOCATION_PATH_SEPARATOR) ?? '',
     },
-    { header: 'Konum ayrıntısı', width: 24, value: (i) => i.locationDetail ?? '' },
+    { header: 'Location detail', width: 24, value: (i) => i.locationDetail ?? '' },
     {
-      header: 'Kök neden',
+      header: 'Root cause',
       width: 24,
       value: (i) => (i.rootCause ? `${i.rootCause.category} › ${i.rootCause.name}` : ''),
     },
-    { header: 'Yerleşim', width: 30, value: placementText },
+    { header: 'Placement', width: 30, value: placementText },
     ...reportFields(d).map((f) => ({
       header: f.name,
       width: 18,
@@ -106,12 +106,14 @@ export async function issuesXlsx(d: ReportData): Promise<Buffer> {
     );
   ws.getRow(1).font = { bold: true };
   ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columns.length } };
-  for (const name of ['Oluşturma', 'Başlangıç', 'Termin']) {
+  for (const name of ['Created', 'Start date', 'Due date']) {
     const col = ws.getColumn(columns.findIndex((c) => c.header === name) + 1);
-    col.numFmt = name === 'Oluşturma' ? 'dd.mm.yyyy hh:mm' : 'dd.mm.yyyy';
+    col.numFmt = name === 'Created' ? 'dd/mm/yyyy hh:mm' : 'dd/mm/yyyy';
   }
   if (d.omitted)
-    ws.addRow([`Sınır nedeniyle ${d.omitted} Issue rapora alınmadı.`]).font = { italic: true };
+    ws.addRow([`${d.omitted} issues were left out because of the format limit.`]).font = {
+      italic: true,
+    };
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
 
@@ -124,17 +126,17 @@ function cover(doc: PDFKit.PDFDocument, d: ReportData) {
   doc.font('b').fontSize(24).fillColor('black').text(d.title);
   doc.moveDown(0.5);
   doc.font('r').fontSize(12).fillColor(GRAY);
-  doc.text(`Proje: ${d.projectName}`);
-  doc.text(`Hazırlayan: ${d.exportedBy}`);
-  doc.text(`Tarih: ${dateTime(d.exportedAt)}`);
-  doc.text(`Issue sayısı: ${d.issues.length}`);
+  doc.text(`Project: ${d.projectName}`);
+  doc.text(`Prepared by: ${d.exportedBy}`);
+  doc.text(`Date: ${dateTime(d.exportedAt)}`);
+  doc.text(`Issues: ${d.issues.length}`);
   doc.moveDown();
   doc.fillColor('black');
   for (const [status, n] of counts)
     doc.text(`${ISSUE_STATUS_LABELS[status as Issue['status']]}: ${n}`);
   if (d.omitted) {
     doc.moveDown();
-    doc.fillColor('#c92a2a').text(`Sınır nedeniyle ${d.omitted} Issue rapora alınmadı.`);
+    doc.fillColor('#c92a2a').text(`${d.omitted} issues were left out because of the format limit.`);
   }
   doc.addPage();
 }
@@ -145,13 +147,17 @@ export function issuesSummaryPdf(d: ReportData): Promise<Buffer> {
   if (d.options.cover) cover(doc, d);
   const cols = [
     { h: 'No', w: 40, v: (i: Issue) => String(i.number) },
-    { h: 'Başlık', w: 230, v: (i: Issue) => i.title },
-    { h: 'Durum', w: 80, v: (i: Issue) => ISSUE_STATUS_LABELS[i.status] },
-    { h: 'Tip', w: 120, v: (i: Issue) => `${i.type.category} › ${i.type.name}` },
-    { h: 'Atanan', w: 110, v: (i: Issue) => i.assignee?.name ?? '' },
-    { h: 'Öncelik', w: 55, v: (i: Issue) => (i.priority ? ISSUE_PRIORITY_LABELS[i.priority] : '') },
-    { h: 'Termin', w: 60, v: (i: Issue) => day(i.dueDate) },
-    { h: 'Oluşturan', w: 0, v: (i: Issue) => i.createdBy.name },
+    { h: 'Title', w: 230, v: (i: Issue) => i.title },
+    { h: 'Status', w: 80, v: (i: Issue) => ISSUE_STATUS_LABELS[i.status] },
+    { h: 'Type', w: 120, v: (i: Issue) => `${i.type.category} › ${i.type.name}` },
+    { h: 'Assigned to', w: 110, v: (i: Issue) => i.assignee?.name ?? '' },
+    {
+      h: 'Priority',
+      w: 55,
+      v: (i: Issue) => (i.priority ? ISSUE_PRIORITY_LABELS[i.priority] : ''),
+    },
+    { h: 'Due date', w: 60, v: (i: Issue) => day(i.dueDate) },
+    { h: 'Created by', w: 0, v: (i: Issue) => i.createdBy.name },
   ];
   const width = doc.page.width - 2 * MARGIN;
   const last = cols[cols.length - 1];
@@ -231,18 +237,18 @@ export function issuesDetailPdf(d: ReportData): Promise<Buffer> {
     });
     doc.moveDown(0.3);
     const pairs: [string, string][] = [
-      ['Durum', ISSUE_STATUS_LABELS[i.status]],
-      ['Tip', `${i.type.category} › ${i.type.name}`],
-      ['Atanan', i.assignee?.name ?? ''],
-      ['Öncelik', i.priority ? ISSUE_PRIORITY_LABELS[i.priority] : ''],
-      ['Başlangıç', day(i.startDate)],
-      ['Termin', day(i.dueDate)],
-      ['Oluşturan', `${i.createdBy.name} · ${dateTime(i.createdAt)}`],
-      ['İzleyiciler', i.watchers.map((w) => w.name).join(', ')],
-      ['Konum', i.location?.path.join(LOCATION_PATH_SEPARATOR) ?? ''],
-      ['Konum ayrıntısı', i.locationDetail ?? ''],
-      ['Kök neden', i.rootCause ? `${i.rootCause.category} › ${i.rootCause.name}` : ''],
-      ['Yerleşim', placementText(i)],
+      ['Status', ISSUE_STATUS_LABELS[i.status]],
+      ['Type', `${i.type.category} › ${i.type.name}`],
+      ['Assigned to', i.assignee?.name ?? ''],
+      ['Priority', i.priority ? ISSUE_PRIORITY_LABELS[i.priority] : ''],
+      ['Start date', day(i.startDate)],
+      ['Due date', day(i.dueDate)],
+      ['Created by', `${i.createdBy.name} · ${dateTime(i.createdAt)}`],
+      ['Watchers', i.watchers.map((w) => w.name).join(', ')],
+      ['Location', i.location?.path.join(LOCATION_PATH_SEPARATOR) ?? ''],
+      ['Location detail', i.locationDetail ?? ''],
+      ['Root cause', i.rootCause ? `${i.rootCause.category} › ${i.rootCause.name}` : ''],
+      ['Placement', placementText(i)],
       ...reportFields(d)
         .filter((f) => i.custom[f.id] !== undefined)
         .map((f): [string, string] => [f.name, customText(i.custom[f.id])]),
@@ -258,14 +264,14 @@ export function issuesDetailPdf(d: ReportData): Promise<Buffer> {
     }
     if (i.description) {
       ensure(40);
-      doc.font('b').fontSize(10).text('Açıklama', MARGIN, doc.y, { width });
+      doc.font('b').fontSize(10).text('Description', MARGIN, doc.y, { width });
       doc.font('r').fontSize(10).text(i.description, { width });
     }
     const photos = d.options.photos ? (d.photos.get(i.id) ?? []) : [];
     if (photos.length) {
       ensure(30);
       doc.moveDown(0.5);
-      doc.font('b').fontSize(10).text('Fotoğraflar', MARGIN, doc.y, { width });
+      doc.font('b').fontSize(10).text('Photos', MARGIN, doc.y, { width });
       const pw = (width - 20) / 3;
       const ph = pw * 0.75;
       photos.forEach((img, k) => {
@@ -281,7 +287,7 @@ export function issuesDetailPdf(d: ReportData): Promise<Buffer> {
             .font('r')
             .fontSize(8)
             .fillColor(GRAY)
-            .text('(görsel okunamadı)', x, doc.y + 4);
+            .text('(image could not be read)', x, doc.y + 4);
         }
       });
       doc.y += ph + 12;
@@ -291,7 +297,7 @@ export function issuesDetailPdf(d: ReportData): Promise<Buffer> {
     if (comments.length) {
       ensure(30);
       doc.moveDown(0.5);
-      doc.font('b').fontSize(10).fillColor('black').text('Yorumlar', MARGIN, doc.y, { width });
+      doc.font('b').fontSize(10).fillColor('black').text('Comments', MARGIN, doc.y, { width });
       for (const c of comments) {
         ensure(30);
         doc
@@ -305,6 +311,6 @@ export function issuesDetailPdf(d: ReportData): Promise<Buffer> {
       }
     }
   });
-  if (d.issues.length === 0) doc.font('r').fontSize(11).text('Rapora uyan Issue yok.');
+  if (d.issues.length === 0) doc.font('r').fontSize(11).text('No issues match the report.');
   return finishPdf(doc, d.title, d.projectName);
 }

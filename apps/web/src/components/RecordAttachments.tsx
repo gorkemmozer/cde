@@ -9,7 +9,6 @@ import {
   Skeleton,
   Stack,
   Text,
-  Title,
 } from '@mantine/core';
 import { useState } from 'react';
 import {
@@ -67,12 +66,14 @@ export function RecordAttachments({
   return (
     <Stack gap="xs">
       <Group justify="space-between">
-        <Title order={5}>Ekler</Title>
+        <Text fw={600} size="sm">
+          Attachments
+        </Text>
         {canAdd && (
           <FileButton onChange={add} multiple>
             {(props) => (
               <Button size="xs" variant="light" {...props}>
-                Ek / fotoğraf ekle
+                Add files or photos
               </Button>
             )}
           </FileButton>
@@ -81,15 +82,15 @@ export function RecordAttachments({
       <ErrorAlert error={error ?? download.error} />
       {uploading.map((n) => (
         <Text key={n} size="xs" c="dimmed">
-          Yükleniyor: {n}
+          Uploading: {n}
         </Text>
       ))}
       {attachments.length === 0 && uploading.length === 0 && (
         <Text size="sm" c="dimmed">
-          Ek yok.
+          No attachments.
         </Text>
       )}
-      <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="xs">
+      <SimpleGrid cols={2} spacing="xs">
         {attachments.map((a) => (
           <Stack key={a.id} gap={2} data-testid={`attachment-${a.name}`}>
             {IMAGE.test(a.contentType) && <Preview id={a.id} name={a.name} />}
@@ -110,10 +111,10 @@ export function RecordAttachments({
                   size="compact-xs"
                   variant="subtle"
                   color="red"
-                  aria-label={`${a.name} ekini sil`}
+                  aria-label={`Delete attachment ${a.name}`}
                   onClick={() => onRemove(a)}
                 >
-                  Sil
+                  Delete
                 </Button>
               )}
             </Group>

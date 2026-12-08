@@ -87,7 +87,7 @@ function emptyValues(issue: Issue | undefined): IssueFormValues {
 }
 
 /**
- * Yeni Issue ve düzenleme formu. Oluştururken "Taslak kaydet" ve "Oluştur" düğmeleri; şablon
+ * Yeni Issue ve düzenleme formu. Oluştururken "Save as draft" ve "Create" düğmeleri; şablon
  * seçilirse alanları doldurur. `mode="template"` şablon düzenleyicisidir (2.6b): şablon adı sorulur;
  * durum, tarihler ve zorunluluk yoktur.
  */
@@ -101,6 +101,7 @@ export function IssueForm({
   error,
   onSubmit,
   onCancel,
+  compact = false,
 }: {
   projectId: string;
   /** Düzenlenen Issue; yoksa yeni */
@@ -113,6 +114,8 @@ export function IssueForm({
   error: unknown;
   onSubmit: (values: IssueFormValues, draft: boolean, templateName: string) => void;
   onCancel: () => void;
+  /** Dar alan (inspector): alanlar tek sütun */
+  compact?: boolean;
 }) {
   const config = useIssueConfig(projectId);
   const principals = usePrincipalOptions(projectId);
@@ -157,9 +160,9 @@ export function IssueForm({
 
   const submit = (draft: boolean) => (e?: FormEvent) => {
     e?.preventDefault();
-    if (forTemplate && !name.trim()) return setInvalid('Şablon adı boş olamaz');
-    if (!forTemplate && !v.title.trim()) return setInvalid('Başlık boş olamaz');
-    if (!v.typeId) return setInvalid('Tip seçin');
+    if (forTemplate && !name.trim()) return setInvalid('Enter a template name');
+    if (!forTemplate && !v.title.trim()) return setInvalid('Enter a title');
+    if (!v.typeId) return setInvalid('Choose a type');
     // Yeni Issue yayımlanırken zorunlu alanlar (düzenlemede API denetler)
     if (!issue && !draft && !forTemplate) {
       const missing = missingRequiredFields(fields, formFieldValues(v), customFields);
@@ -174,7 +177,7 @@ export function IssueForm({
       <Stack>
         {forTemplate && (
           <TextInput
-            label="Şablon adı"
+            label="Template name"
             withAsterisk
             data-autofocus
             value={name}
@@ -186,11 +189,11 @@ export function IssueForm({
         )}
         {templates.length > 0 && (
           <Select
-            label="Şablon"
-            aria-label="Şablon"
+            label="Template"
+            aria-label="Template"
             data={templates.map((t) => ({ value: t.id, label: t.name }))}
             value={templateId}
-            placeholder="Şablonsuz"
+            placeholder="No template"
             clearable
             onChange={(id) => {
               setTemplateId(id);
@@ -201,7 +204,7 @@ export function IssueForm({
           />
         )}
         <TextInput
-          label="Başlık"
+          label="Title"
           withAsterisk={!forTemplate}
           data-autofocus={forTemplate ? undefined : true}
           value={v.title}
@@ -210,21 +213,21 @@ export function IssueForm({
             set('title', value);
           }}
         />
-        <SimpleGrid cols={{ base: 1, sm: 2 }}>
+        <SimpleGrid cols={compact ? 1 : { base: 1, sm: 2 }}>
           <Select
-            label="Tip"
+            label="Type"
             withAsterisk
-            aria-label="Issue tipi"
+            aria-label="Issue type"
             data={typeOptions}
             value={v.typeId || null}
             onChange={(t) => set('typeId', t ?? '')}
             searchable
-            placeholder="Seçin"
+            placeholder="Select"
           />
           {!issue && !forTemplate && (
             <Select
-              label="Durum"
-              aria-label="Issue durumu"
+              label="Status"
+              aria-label="Issue status"
               data={statusOptions}
               value={v.status}
               allowDeselect={false}
@@ -234,21 +237,21 @@ export function IssueForm({
           {shown('assignee') && (
             <Select
               withAsterisk={req('assignee')}
-              label="Atanan"
-              aria-label="Atanan"
+              label="Assigned to"
+              aria-label="Assigned to"
               data={principals}
               value={v.assignee ? fromRef(v.assignee) : null}
               onChange={(a) => set('assignee', a ? toRef(a) : null)}
               searchable
               clearable
-              placeholder="Atanmadı"
+              placeholder="Unassigned"
             />
           )}
           {shown('watchers') && (
             <MultiSelect
               withAsterisk={req('watchers')}
-              label="İzleyiciler"
-              aria-label="İzleyiciler"
+              label="Watchers"
+              aria-label="Watchers"
               data={principals}
               value={v.watchers.map(fromRef)}
               onChange={(w) => set('watchers', w.map(toRef))}
@@ -258,45 +261,45 @@ export function IssueForm({
           {shown('priority') && (
             <Select
               withAsterisk={req('priority')}
-              label="Öncelik"
-              aria-label="Öncelik"
+              label="Priority"
+              aria-label="Priority"
               data={PRIORITY_OPTIONS}
               value={v.priority}
               onChange={(p) => set('priority', (p as IssuePriority | null) ?? null)}
               clearable
-              placeholder="Yok"
+              placeholder="None"
             />
           )}
           {shown('rootCause') && (
             <Select
               withAsterisk={req('rootCause')}
-              label="Kök neden"
-              aria-label="Kök neden"
+              label="Root cause"
+              aria-label="Root cause"
               data={rootCauseOptions}
               value={v.rootCauseId}
               onChange={(r) => set('rootCauseId', r)}
               searchable
               clearable
-              placeholder="Yok"
+              placeholder="None"
             />
           )}
           {shown('location') && !forTemplate && (
             <Select
               withAsterisk={req('location')}
-              label="Konum"
-              aria-label="Konum"
+              label="Location"
+              aria-label="Location"
               data={locationOptions(locations.data?.items ?? [])}
               value={v.locationId}
               onChange={(l) => set('locationId', l)}
               searchable
               clearable
-              placeholder={locations.data?.items.length ? 'Yok' : 'Projede konum tanımlı değil'}
+              placeholder={locations.data?.items.length ? 'None' : 'No locations in this project'}
             />
           )}
           {shown('locationDetail') && (
             <TextInput
               withAsterisk={req('locationDetail')}
-              label="Konum ayrıntısı"
+              label="Location detail"
               value={v.locationDetail}
               onChange={(e) => {
                 const value = e.currentTarget.value;
@@ -307,7 +310,7 @@ export function IssueForm({
           {shown('startDate') && !forTemplate && (
             <TextInput
               withAsterisk={req('startDate')}
-              label="Başlangıç"
+              label="Start date"
               type="date"
               value={v.startDate ?? ''}
               onChange={(e) => {
@@ -319,7 +322,7 @@ export function IssueForm({
           {shown('dueDate') && !forTemplate && (
             <TextInput
               withAsterisk={req('dueDate')}
-              label="Termin"
+              label="Due date"
               type="date"
               value={v.dueDate ?? ''}
               onChange={(e) => {
@@ -343,7 +346,7 @@ export function IssueForm({
         {shown('description') && (
           <Textarea
             withAsterisk={req('description')}
-            label="Açıklama"
+            label="Description"
             autosize
             minRows={3}
             value={v.description}
@@ -356,15 +359,15 @@ export function IssueForm({
         <ErrorAlert error={invalid ? new Error(invalid) : error} />
         <Group justify="flex-end">
           <Button variant="default" onClick={onCancel}>
-            Vazgeç
+            Cancel
           </Button>
           {!issue && !forTemplate && (
             <Button variant="light" loading={pending} onClick={() => submit(true)()}>
-              Taslak kaydet
+              Save as draft
             </Button>
           )}
           <Button type="submit" loading={pending}>
-            {issue || forTemplate ? 'Kaydet' : 'Oluştur'}
+            {issue || forTemplate ? 'Save' : 'Create'}
           </Button>
         </Group>
       </Stack>

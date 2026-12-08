@@ -9,6 +9,9 @@ export const FOLDER_LEVEL_OPTIONS = FOLDER_LEVELS.map((value) => ({
 export const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
+/** Takvim günü (`YYYY-MM-DD`, saat dilimsiz) → `08/12/2026` */
+export const formatDay = (day: string) => day.split('-').reverse().join('/');
+
 const sizeFormat = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 1 });
 export function formatBytes(bytes: number): string {
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];

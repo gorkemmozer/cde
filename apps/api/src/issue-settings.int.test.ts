@@ -115,7 +115,7 @@ describe('durumlar', () => {
     const url = `/projects/${project.id}/issue-statuses`;
     const bad = await call('admin', 'PUT', url, { active: ['draft', 'open'] });
     expect(bad.status).toBe(400);
-    expect(bad.body.message).toContain('Kapalı');
+    expect(bad.body.message).toContain('Closed');
     await call('admin', 'PUT', url, { active: ['draft', 'open', 'closed'] });
     const typeId = firstType(await config())?.id;
     const issue = (await create('can', { title: 'Durum', typeId })).body as Issue;

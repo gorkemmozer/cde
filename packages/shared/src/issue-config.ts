@@ -55,12 +55,12 @@ export const CUSTOM_FIELD_KINDS = [
 export const customFieldKindSchema = z.enum(CUSTOM_FIELD_KINDS);
 export type CustomFieldKind = z.infer<typeof customFieldKindSchema>;
 export const CUSTOM_FIELD_KIND_LABELS: Record<CustomFieldKind, string> = {
-  text: 'Metin',
-  paragraph: 'Paragraf',
-  number: 'Sayı',
-  date: 'Tarih',
-  list: 'Liste',
-  multilist: 'Çoklu liste',
+  text: 'Text',
+  paragraph: 'Paragraph',
+  number: 'Number',
+  date: 'Date',
+  list: 'Drop-down list',
+  multilist: 'Multi-select list',
 };
 export const isListKind = (k: CustomFieldKind) => k === 'list' || k === 'multilist';
 
@@ -145,15 +145,15 @@ export const ISSUE_STANDARD_FIELDS = [
 export const issueStandardFieldSchema = z.enum(ISSUE_STANDARD_FIELDS);
 export type IssueStandardField = z.infer<typeof issueStandardFieldSchema>;
 export const ISSUE_FIELD_LABELS: Record<IssueStandardField, string> = {
-  description: 'Açıklama',
-  assignee: 'Atanan',
-  watchers: 'İzleyiciler',
-  priority: 'Öncelik',
-  startDate: 'Başlangıç',
-  dueDate: 'Termin',
-  location: 'Konum',
-  locationDetail: 'Konum ayrıntısı',
-  rootCause: 'Kök neden',
+  description: 'Description',
+  assignee: 'Assigned to',
+  watchers: 'Watchers',
+  priority: 'Priority',
+  startDate: 'Start date',
+  dueDate: 'Due date',
+  location: 'Location',
+  locationDetail: 'Location detail',
+  rootCause: 'Root cause',
 };
 
 /**
@@ -206,11 +206,11 @@ export function missingRequiredFields(
       const k = key as IssueStandardField;
       if (isEmptyValue(values[k])) out.push(ISSUE_FIELD_LABELS[k]);
     } else if (isEmptyValue(values.custom[key])) {
-      out.push(customFields.find((f) => f.id === key)?.name ?? 'Özel alan');
+      out.push(customFields.find((f) => f.id === key)?.name ?? 'Custom field');
     }
   }
   return out;
 }
 
 export const requiredFieldsMessage = (missing: string[]) =>
-  `Zorunlu alanlar eksik: ${missing.join(', ')}. Issue taslak olarak kaydedilebilir.`;
+  `Required fields are missing: ${missing.join(', ')}. You can save the issue as a draft.`;

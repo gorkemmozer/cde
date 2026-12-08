@@ -680,3 +680,30 @@
   align-self: flex-start;
   margin: auto 0 0 var(--space-6);
 }
+
+/* Liste süzgeç satırı (Issues, RFI): çipler ve kayıtlı süzgeçler başlığın altında */
+.apc-page-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-6) 0;
+}
+.apc-page-filters .apc-chips {
+  flex: 0 1 auto;
+}
+.apc-list th button.apc-sort {
+  all: unset;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
+.apc-list th button.apc-sort:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+.apc-list td.apc-late {
+  color: var(--danger);
+  font-weight: 600;
+}

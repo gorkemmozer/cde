@@ -242,7 +242,7 @@ describe('dışa aktarma', () => {
     await wb.xlsx.load(res.bytes as unknown as ArrayBuffer);
     const ws = wb.getWorksheet('Issue');
     const header = (ws?.getRow(1).values as unknown[]).slice(1);
-    expect(header.slice(0, 5)).toEqual(['No', 'Başlık', 'Durum', 'Kategori', 'Tip']);
+    expect(header.slice(0, 5)).toEqual(['No', 'Title', 'Status', 'Category', 'Type']);
     expect(header).toContain('Blok');
     const titles = [2, 3, 4].map((r) => ws?.getRow(r).getCell(2).value);
     expect(titles).toEqual(['Zemin çatlağı', 'Çatı sızıntısı', null]);
@@ -271,7 +271,7 @@ describe('dışa aktarma', () => {
     expect(s.text).toContain('Çatı sızıntısı');
     expect(s.text).toContain('Zemin çatlağı');
     expect(s.text).not.toContain('HYPERLINK');
-    expect(s.text).toContain('Issue sayısı: 2');
+    expect(s.text).toContain('Issues: 2');
 
     const detail = await exportFile('can', {
       format: 'pdf',
@@ -301,7 +301,7 @@ describe('dışa aktarma', () => {
   it('ayrıntılı XLSX yok; başka projenin Issue’su seçilse de girmez', async () => {
     expect((await exportFile('can', { format: 'xlsx', layout: 'detail' })).status).toBe(400);
     const res = await exportFile('ece', { format: 'pdf', ids: [issues['=HYPERLINK("http://x")']] });
-    expect((await pdfText(res.bytes)).text).toContain('Issue sayısı: 0');
+    expect((await pdfText(res.bytes)).text).toContain('Issues: 0');
   });
 });
 

@@ -3,7 +3,7 @@ import { Modal, Text } from '@mantine/core';
 import { useIssueMutations } from '../../../api/hooks.js';
 import { filledCustom, IssueForm } from './IssueForm.js';
 
-/** "Yeni Issue" penceresi; görüntüleyiciden açılırsa yerleşimle (pin) birlikte oluşturur */
+/** "Create issue" penceresi; görüntüleyiciden açılırsa yerleşimle (pin) birlikte oluşturur */
 export function CreateIssueModal({
   projectId,
   opened,
@@ -22,14 +22,14 @@ export function CreateIssueModal({
 }) {
   const m = useIssueMutations(projectId);
   return (
-    <Modal opened={opened} onClose={onClose} title="Yeni Issue" size="lg">
+    <Modal opened={opened} onClose={onClose} title="Create issue" size="lg">
       {placement && (
         <Text size="sm" c="dimmed" mb="sm">
           {placement.kind === 'pdf'
-            ? `Paftada seçilen noktaya (sayfa ${placement.page}) yerleştirilecek.`
-            : 'Modelde seçilen noktaya yerleştirilecek; şu anki görünüm de kaydedilir.'}
+            ? `The issue will be placed at the chosen point on the sheet (page ${placement.page}).`
+            : 'The issue will be placed at the chosen point in the model; the current view is saved too.'}
           {markupIds.length > 0 &&
-            " Seçili işaretleme Issue'ya bağlanır ve yayımlanır (herkes görür)."}
+            ' The selected markup is linked to the issue and published (everyone can see it).'}
         </Text>
       )}
       {opened && (

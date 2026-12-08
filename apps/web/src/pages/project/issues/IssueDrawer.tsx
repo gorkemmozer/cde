@@ -14,29 +14,30 @@ import {
 import {
   Alert,
   Anchor,
-  Badge,
   Button,
   Drawer,
   Group,
   Modal,
   Select,
-  SimpleGrid,
   Skeleton,
   Stack,
   Text,
   Textarea,
-  Title,
 } from '@mantine/core';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { useIssueConfig, useIssueDetail, useIssueMutations, useMe } from '../../../api/hooks.js';
+import { Inspector } from '../../../components/apc/Inspector.js';
+import { PropertyList } from '../../../components/apc/PropertyList.js';
+import { Segmented } from '../../../components/apc/Segmented.js';
+import { StatusDot } from '../../../components/apc/StatusDot.js';
 import { ErrorAlert } from '../../../components/ErrorAlert.js';
 import { RecordAttachments } from '../../../components/RecordAttachments.js';
-import { formatDateTime } from '../../../labels.js';
+import { formatDateTime, formatDay } from '../../../labels.js';
 import { activityText } from './activity.js';
 import { formatCustomValue } from './fields.js';
 import { changedFields, IssueForm } from './IssueForm.js';
-import { ISSUE_STATUS_COLORS } from './labels.js';
+import { issueStatusColor } from './labels.js';
 
 /** Görüntüleyiciden açıldığında: hangi sürüm görüntüleniyor, pini yeniden konumlandırma */
 export interface ViewerContext {
@@ -48,6 +49,50 @@ export interface ViewerContext {
   onShowMarkup?: (markupId: string) => void;
 }
 
+type Section = 'details' | 'activity';
+
+/** Issues sayfasında seçili Issue: yüzen inspector, bölümler Details / Activity (U2b) */
+export function IssueInspector({
+  projectId,
+  issueId,
+  onClose,
+}: {
+  projectId: string;
+  issueId: string;
+  onClose: () => void;
+}) {
+  const detail = useIssueDetail(issueId);
+  const [section, setSection] = useState<Section>('details');
+  const d = detail.data;
+  return (
+    <Inspector
+      label={d ? `Issue #${d.issue.number}` : 'Issue'}
+      eyebrow={d ? `#${d.issue.number}` : undefined}
+      title={d?.issue.title ?? 'Issue'}
+      onClose={onClose}
+      tabs={
+        d && (
+          <Segmented
+            size="sm"
+            label="Issue sections"
+            value={section}
+            onChange={setSection}
+            options={[
+              { value: 'details', label: 'Details' },
+              { value: 'activity', label: 'Activity', count: d.activity.length },
+            ]}
+          />
+        )
+      }
+    >
+      <ErrorAlert error={detail.error} />
+      {detail.isPending && <Skeleton h={200} />}
+      {d && <IssueBody key={d.issue.id} projectId={projectId} detail={d} section={section} />}
+    </Inspector>
+  );
+}
+
+/** Görüntüleyicilerde Issue ayrıntısı (ViewerDock U3'te gelene kadar çekmece) */
 export function IssueDrawer({
   projectId,
   issueId,
@@ -66,7 +111,7 @@ export function IssueDrawer({
       opened={issueId !== null}
       onClose={onClose}
       position="right"
-      size="xl"
+      size="lg"
       title={d ? `#${d.issue.number} ${d.issue.title}` : 'Issue'}
     >
       <ErrorAlert error={detail.error} />
@@ -76,14 +121,17 @@ export function IssueDrawer({
   );
 }
 
+/** Issue içeriği; `section` verilmezse (görüntüleyici) ayrıntılar ve etkinlik alt alta */
 function IssueBody({
   projectId,
   detail,
   viewer,
+  section,
 }: {
   projectId: string;
   detail: IssueDetail;
   viewer?: ViewerContext | undefined;
+  section?: Section;
 }) {
   const { issue } = detail;
   const m = useIssueMutations(projectId);
@@ -100,6 +148,7 @@ function IssueBody({
       <IssueForm
         projectId={projectId}
         issue={issue}
+        compact
         pending={m.update.isPending}
         error={m.update.error}
         onCancel={() => setEditing(false)}
@@ -127,15 +176,19 @@ function IssueBody({
   const customFields = (config.data?.customFields ?? []).filter(
     (f) => fields.custom.includes(f.id) || issue.custom[f.id] !== undefined,
   );
+  const showDetails = section !== 'activity';
+  const showActivity = section !== 'details';
+  const custom = (v: string) => (v === '—' ? null : v);
+
   return (
-    <Stack>
+    <Stack gap="md">
       <ErrorAlert
         error={m.update.error ?? m.comment.error ?? m.removeAttachment.error ?? m.restore.error}
       />
       {issue.deletedAt && (
         <Alert color="red" variant="light" data-testid="issue-deleted">
           <Group justify="space-between">
-            <Text size="sm">Bu Issue {formatDateTime(issue.deletedAt)} tarihinde silindi.</Text>
+            <Text size="sm">Deleted on {formatDateTime(issue.deletedAt)}.</Text>
             {issue.can.restore && (
               <Button
                 size="xs"
@@ -143,19 +196,19 @@ function IssueBody({
                 loading={m.restore.isPending}
                 onClick={() => m.restore.mutate(issue.id)}
               >
-                Geri yükle
+                Restore
               </Button>
             )}
           </Group>
         </Alert>
       )}
-      <Modal opened={deleting} onClose={() => setDeleting(false)} title="Issue silinsin mi?">
+      <Modal opened={deleting} onClose={() => setDeleting(false)} title="Delete this issue?">
         <Stack>
           <Text size="sm">
-            Issue ve bağlı işaretlemeleri gizlenir; yönetenler "Silinenler"den geri yükleyebilir.
+            The issue and its linked markups are hidden; managers can restore it from Deleted.
           </Text>
           <Textarea
-            label="Silme nedeni (isteğe bağlı)"
+            label="Reason (optional)"
             autosize
             minRows={2}
             value={reason}
@@ -167,7 +220,7 @@ function IssueBody({
           <ErrorAlert error={m.remove.error} />
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setDeleting(false)}>
-              Vazgeç
+              Cancel
             </Button>
             <Button
               color="red"
@@ -179,167 +232,231 @@ function IssueBody({
                 )
               }
             >
-              Sil
+              Delete
             </Button>
           </Group>
         </Stack>
       </Modal>
-      <Group>
-        <Select
-          aria-label="Durum"
-          data={statusOptions}
-          value={issue.status}
-          allowDeselect={false}
-          disabled={(!issue.can.edit && !issue.can.publish) || !!issue.deletedAt}
-          w={180}
-          onChange={(s) => s && s !== issue.status && update({ status: s as IssueStatus })}
-        />
-        {issue.can.publish && (
-          <Button size="xs" onClick={() => update({ status: 'open' })} loading={m.update.isPending}>
-            Yayımla
-          </Button>
-        )}
-        {issue.can.edit && (
-          <Button size="xs" variant="default" ml="auto" onClick={() => setEditing(true)}>
-            Düzenle
-          </Button>
-        )}
-        {issue.can.delete && (
-          <Button
-            size="xs"
-            variant="subtle"
-            color="red"
-            {...(!issue.can.edit && { ml: 'auto' })}
-            onClick={() => {
-              setReason('');
-              m.remove.reset();
-              setDeleting(true);
-            }}
-          >
-            Sil
-          </Button>
-        )}
-      </Group>
 
-      <SimpleGrid cols={2} spacing="xs" data-testid="issue-fields">
-        <Field label="Tip">
-          {issue.type.category} › {issue.type.name}
-        </Field>
-        <Field label="Durum">
-          <Badge color={ISSUE_STATUS_COLORS[issue.status]} variant="light" tt="none">
-            {ISSUE_STATUS_LABELS[issue.status]}
-          </Badge>
-        </Field>
-        {shown('assignee') && <Field label="Atanan">{issue.assignee?.name ?? '—'}</Field>}
-        {shown('priority') && (
-          <Field label="Öncelik">
-            {issue.priority ? ISSUE_PRIORITY_LABELS[issue.priority] : '—'}
-          </Field>
-        )}
-        {shown('startDate') && <Field label="Başlangıç">{issue.startDate ?? '—'}</Field>}
-        {shown('dueDate') && <Field label="Termin">{issue.dueDate ?? '—'}</Field>}
-        {shown('watchers') && (
-          <Field label="İzleyiciler">{issue.watchers.map((w) => w.name).join(', ') || '—'}</Field>
-        )}
-        {shown('location') && (
-          <Field label="Konum">{issue.location?.path.join(LOCATION_PATH_SEPARATOR) ?? '—'}</Field>
-        )}
-        {shown('locationDetail') && (
-          <Field label="Konum ayrıntısı">{issue.locationDetail ?? '—'}</Field>
-        )}
-        {shown('rootCause') && (
-          <Field label="Kök neden">
-            {issue.rootCause ? `${issue.rootCause.category} › ${issue.rootCause.name}` : '—'}
-          </Field>
-        )}
-        {customFields.map((f) => (
-          <Field key={f.id} label={f.name}>
-            {formatCustomValue(issue.custom[f.id])}
-          </Field>
-        ))}
-        <Field label="Oluşturan">
-          {issue.createdBy.name} · {formatDateTime(issue.createdAt)}
-        </Field>
-      </SimpleGrid>
-      <PlacementRow
-        issue={issue}
-        projectId={projectId}
-        viewer={viewer}
-        pending={m.update.isPending}
-        onUpdate={update}
-      />
-      {viewer?.linkedMarkups?.(issue.id).map((mk) => (
-        <Group key={mk.id} gap="xs" data-testid="issue-markup">
-          <Text size="sm">Bağlı işaretleme: {mk.label}</Text>
-          <Button size="compact-xs" variant="subtle" onClick={() => viewer.onShowMarkup?.(mk.id)}>
-            Göster
-          </Button>
-        </Group>
-      ))}
-      {issue.description && shown('description') && (
-        <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
-          {issue.description}
-        </Text>
+      {showDetails && (
+        <>
+          <Group gap="xs">
+            <Select
+              aria-label="Status"
+              data={statusOptions}
+              value={issue.status}
+              allowDeselect={false}
+              disabled={(!issue.can.edit && !issue.can.publish) || !!issue.deletedAt}
+              w={170}
+              size="xs"
+              onChange={(s) => s && s !== issue.status && update({ status: s as IssueStatus })}
+            />
+            {issue.can.publish && (
+              <Button
+                size="xs"
+                onClick={() => update({ status: 'open' })}
+                loading={m.update.isPending}
+              >
+                Publish
+              </Button>
+            )}
+            {issue.can.edit && (
+              <Button size="xs" variant="default" ml="auto" onClick={() => setEditing(true)}>
+                Edit
+              </Button>
+            )}
+            {issue.can.delete && (
+              <Button
+                size="xs"
+                variant="subtle"
+                color="red"
+                {...(!issue.can.edit && { ml: 'auto' })}
+                onClick={() => {
+                  setReason('');
+                  m.remove.reset();
+                  setDeleting(true);
+                }}
+              >
+                Delete
+              </Button>
+            )}
+          </Group>
+
+          <div data-testid="issue-fields">
+            <PropertyList
+              items={[
+                {
+                  label: 'Status',
+                  value: (
+                    <StatusDot
+                      color={issueStatusColor(issue.status)}
+                      label={ISSUE_STATUS_LABELS[issue.status]}
+                    />
+                  ),
+                },
+                { label: 'Type', value: `${issue.type.category} › ${issue.type.name}` },
+                ...(shown('assignee')
+                  ? [{ label: 'Assigned to', value: issue.assignee?.name }]
+                  : []),
+                ...(shown('priority')
+                  ? [
+                      {
+                        label: 'Priority',
+                        value: issue.priority ? ISSUE_PRIORITY_LABELS[issue.priority] : null,
+                      },
+                    ]
+                  : []),
+                ...(shown('startDate')
+                  ? [
+                      {
+                        label: 'Start date',
+                        value: issue.startDate && formatDay(issue.startDate),
+                        mono: true,
+                      },
+                    ]
+                  : []),
+                ...(shown('dueDate')
+                  ? [
+                      {
+                        label: 'Due date',
+                        value: issue.dueDate && formatDay(issue.dueDate),
+                        mono: true,
+                      },
+                    ]
+                  : []),
+                ...(shown('watchers')
+                  ? [{ label: 'Watchers', value: issue.watchers.map((w) => w.name).join(', ') }]
+                  : []),
+                ...(shown('location')
+                  ? [
+                      {
+                        label: 'Location',
+                        value: issue.location?.path.join(LOCATION_PATH_SEPARATOR),
+                      },
+                    ]
+                  : []),
+                ...(shown('locationDetail')
+                  ? [{ label: 'Location detail', value: issue.locationDetail }]
+                  : []),
+                ...(shown('rootCause')
+                  ? [
+                      {
+                        label: 'Root cause',
+                        value:
+                          issue.rootCause &&
+                          `${issue.rootCause.category} › ${issue.rootCause.name}`,
+                      },
+                    ]
+                  : []),
+                ...customFields.map((f) => ({
+                  label: f.name,
+                  value: custom(formatCustomValue(issue.custom[f.id])),
+                })),
+                {
+                  label: 'Created by',
+                  value: `${issue.createdBy.name} · ${formatDateTime(issue.createdAt)}`,
+                },
+              ]}
+            />
+          </div>
+          <PlacementRow
+            issue={issue}
+            projectId={projectId}
+            viewer={viewer}
+            pending={m.update.isPending}
+            onUpdate={update}
+          />
+          {viewer?.linkedMarkups?.(issue.id).map((mk) => (
+            <Group key={mk.id} gap="xs" data-testid="issue-markup">
+              <Text size="sm">Linked markup: {mk.label}</Text>
+              <Button
+                size="compact-xs"
+                variant="subtle"
+                onClick={() => viewer.onShowMarkup?.(mk.id)}
+              >
+                Show
+              </Button>
+            </Group>
+          ))}
+          {issue.description && shown('description') && (
+            <div>
+              <Text size="xs" c="dimmed" mb={4}>
+                Description
+              </Text>
+              <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
+                {issue.description}
+              </Text>
+            </div>
+          )}
+
+          <RecordAttachments
+            tool="issues"
+            recordId={issue.id}
+            attachments={detail.attachments}
+            canAdd={issue.can.edit}
+            canRemove={(a) => a.createdBy.id === me.data?.id || issue.can.edit}
+            onRemove={(a) => m.removeAttachment.mutate({ attachmentId: a.id, issueId: issue.id })}
+            onChanged={() => m.refresh(issue.id)}
+          />
+        </>
       )}
 
-      <RecordAttachments
-        tool="issues"
-        recordId={issue.id}
-        attachments={detail.attachments}
-        canAdd={issue.can.edit}
-        canRemove={(a) => a.createdBy.id === me.data?.id || issue.can.edit}
-        onRemove={(a) => m.removeAttachment.mutate({ attachmentId: a.id, issueId: issue.id })}
-        onChanged={() => m.refresh(issue.id)}
-      />
-
-      <Title order={5}>Etkinlik</Title>
-      <Stack gap={6} data-testid="issue-activity">
-        {detail.activity.map((a) => (
-          <div key={a.id}>
-            <Text size="sm">
-              <b>{a.actor.name}</b> {activityText(a.kind, a.data)}
-              <Text span size="xs" c="dimmed">
-                {' '}
-                · {formatDateTime(a.createdAt)}
-              </Text>
+      {showActivity && (
+        <>
+          {!section && (
+            <Text fw={600} size="sm">
+              Activity
             </Text>
-            {a.kind === 'comment' && (
-              <Text size="sm" ml="md" style={{ whiteSpace: 'pre-wrap' }}>
-                {String(a.data.body ?? '')}
-              </Text>
-            )}
-          </div>
-        ))}
-      </Stack>
-      {issue.can.comment && (
-        <Stack gap="xs">
-          <Textarea
-            aria-label="Yorum"
-            placeholder="Yorum yazın"
-            autosize
-            minRows={2}
-            value={comment}
-            onChange={(e) => {
-              const value = e.currentTarget.value;
-              setComment(value);
-            }}
-          />
-          <Group justify="flex-end">
-            <Button
-              size="xs"
-              disabled={!comment.trim()}
-              loading={m.comment.isPending}
-              onClick={() =>
-                m.comment.mutate(
-                  { id: issue.id, body: comment.trim() },
-                  { onSuccess: () => setComment('') },
-                )
-              }
-            >
-              Yorum ekle
-            </Button>
-          </Group>
-        </Stack>
+          )}
+          {issue.can.comment && (
+            <Stack gap="xs">
+              <Textarea
+                aria-label="Comment"
+                placeholder="Write a comment"
+                autosize
+                minRows={2}
+                value={comment}
+                onChange={(e) => {
+                  const value = e.currentTarget.value;
+                  setComment(value);
+                }}
+              />
+              <Group justify="flex-end">
+                <Button
+                  size="xs"
+                  disabled={!comment.trim()}
+                  loading={m.comment.isPending}
+                  onClick={() =>
+                    m.comment.mutate(
+                      { id: issue.id, body: comment.trim() },
+                      { onSuccess: () => setComment('') },
+                    )
+                  }
+                >
+                  Add comment
+                </Button>
+              </Group>
+            </Stack>
+          )}
+          <Stack gap={8} data-testid="issue-activity">
+            {detail.activity.map((a) => (
+              <div key={a.id}>
+                <Text size="sm">
+                  <b>{a.actor.name}</b> {activityText(a.kind, a.data)}
+                  <Text span size="xs" c="dimmed">
+                    {' '}
+                    · {formatDateTime(a.createdAt)}
+                  </Text>
+                </Text>
+                {a.kind === 'comment' && (
+                  <Text size="sm" ml="md" style={{ whiteSpace: 'pre-wrap' }}>
+                    {String(a.data.body ?? '')}
+                  </Text>
+                )}
+              </div>
+            ))}
+          </Stack>
+        </>
       )}
     </Stack>
   );
@@ -369,17 +486,17 @@ function PlacementRow({
   if (issue.placementHidden)
     return (
       <Text size="sm" c="dimmed" data-testid="issue-placement">
-        Yerleşim: dosyaya erişiminiz yok
+        Placement: you don't have access to the file
       </Text>
     );
   if (!p) {
     return viewer && issue.can.edit ? (
       <Group gap="xs" data-testid="issue-placement">
         <Text size="sm" c="dimmed">
-          Yerleşim yok
+          Not placed
         </Text>
         <Button size="compact-xs" variant="light" onClick={() => viewer.onRelocate(issue.id)}>
-          Paftaya yerleştir
+          Place on sheet
         </Button>
       </Group>
     ) : null;
@@ -388,12 +505,12 @@ function PlacementRow({
   return (
     <Group gap="xs" data-testid="issue-placement">
       <Text size="sm">
-        Yerleşim: {p.documentName} · v{p.versionNumber} ·{' '}
-        {p.kind === 'pdf' ? `sayfa ${p.page}` : 'model'}
+        Placement: {p.documentName} · v{p.versionNumber} ·{' '}
+        {p.kind === 'pdf' ? `page ${p.page}` : 'model'}
       </Text>
       {viewer ? (
         <Button size="compact-xs" variant="subtle" onClick={() => viewer.onFocus(issue)}>
-          Pine git
+          Go to pin
         </Button>
       ) : (
         <Anchor
@@ -401,7 +518,7 @@ function PlacementRow({
           component={Link}
           to={`/projects/${projectId}/${p.kind === 'pdf' ? 'pdf' : 'view'}/${p.versionId}?issue=${issue.id}`}
         >
-          {p.kind === 'pdf' ? 'Paftada göster' : 'Modelde göster'}
+          {p.kind === 'pdf' ? 'Show on sheet' : 'Show in model'}
         </Anchor>
       )}
       {issue.can.edit && otherVersion && (
@@ -411,12 +528,12 @@ function PlacementRow({
           loading={pending}
           onClick={() => onUpdate({ placement: atVersion(p, viewer.versionId) })}
         >
-          Bu sürüme taşı
+          Move to this version
         </Button>
       )}
       {issue.can.edit && viewer && (
         <Button size="compact-xs" variant="subtle" onClick={() => viewer.onRelocate(issue.id)}>
-          Konumu değiştir
+          Move pin
         </Button>
       )}
       {issue.can.edit && (
@@ -426,22 +543,9 @@ function PlacementRow({
           color="red"
           onClick={() => onUpdate({ placement: null })}
         >
-          Yerleşimi kaldır
+          Remove placement
         </Button>
       )}
     </Group>
-  );
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div>
-      <Text size="xs" c="dimmed">
-        {label}
-      </Text>
-      <Text size="sm" component="div">
-        {children}
-      </Text>
-    </div>
   );
 }

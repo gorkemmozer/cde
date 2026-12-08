@@ -233,7 +233,7 @@ export const issueExportSchema = z
     bcfVersion: bcfVersionSchema.default('2.1'),
     /** Özet (tablo) ya da ayrıntılı (Issue başına sayfa bölümü; yalnızca PDF) */
     layout: z.enum(['summary', 'detail']).default('summary'),
-    title: z.string().trim().min(1, 'Başlık boş olamaz').max(200).default('Issue raporu'),
+    title: z.string().trim().min(1, 'Başlık boş olamaz').max(200).default('Issue report'),
     /** Seçilen Issue'lar; verilmezse `query` (yoksa tüm görünürler) */
     ids: z.array(z.uuid()).max(ISSUE_EXPORT_LIMITS.xlsx).optional(),
     query: savedQuerySchema.optional(),

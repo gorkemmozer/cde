@@ -143,7 +143,7 @@ export function issueExportRoutes({
               selected: b.ids?.length ?? null,
             },
           });
-          const safeTitle = b.title.replace(/[\\/:*?"<>|\r\n]+/g, ' ').trim() || 'Issue raporu';
+          const safeTitle = b.title.replace(/[\\/:*?"<>|\r\n]+/g, ' ').trim() || 'Issue report';
           return reply
             .header('content-type', CONTENT_TYPES[b.format])
             .header('content-disposition', contentDisposition(`${safeTitle}.${b.format}`))

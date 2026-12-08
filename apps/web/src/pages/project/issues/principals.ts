@@ -8,18 +8,18 @@ export function usePrincipalOptions(projectId: string) {
   const companies = useCompanies();
   return [
     {
-      group: 'Kişiler',
+      group: 'People',
       items: (members.data ?? []).map((m) => ({
         value: `member:${m.userId}`,
         label: m.name ?? m.username,
       })),
     },
     {
-      group: 'Roller',
+      group: 'Roles',
       items: (roles.data ?? []).map((r) => ({ value: `role:${r.id}`, label: r.name })),
     },
     {
-      group: 'Şirketler',
+      group: 'Companies',
       items: (companies.data ?? []).map((c) => ({ value: `company:${c.id}`, label: c.name })),
     },
   ].filter((g) => g.items.length > 0);
