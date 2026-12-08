@@ -67,7 +67,7 @@ test('aynı klasör tekrar yüklenince klasörler yeniden kullanılır, dosyalar
   await page.getByTestId('folder-input').setInputFiles(dir);
   const b = page.getByTestId('upload-Proje/Statik/Çelik Detay/b.txt');
   await expect(b).toHaveAttribute('data-status', 'done');
-  await expect(b).toContainText('yeni sürüm');
+  await expect(b).toContainText('new version');
   // Tek "Proje" klasörü
   await expect(page.getByRole('link', { name: /^Proje Folder/ })).toHaveCount(1);
   await page.getByRole('link', { name: /^Proje Folder/ }).click();

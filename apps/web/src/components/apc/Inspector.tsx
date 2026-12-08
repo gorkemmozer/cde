@@ -3,7 +3,7 @@ import { Icon } from '../Icon.js';
 
 /**
  * Seçili dosya/kayıt için yüzen ayrıntı kartı (400 px, sayfa kenarından 12 px içeride); tam boy
- * çekmece değil. Escape kapatır.
+ * çekmece değil. Escape kapatır (odak bir alandaysa değil).
  */
 export function Inspector({
   title,
@@ -27,7 +27,16 @@ export function Inspector({
 }) {
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape' && !document.querySelector('[role="dialog"]')) onClose();
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      // Açık diyalog ya da odaktaki alan (seçim kutusu, metin) Escape'i kendisi kullanır
+      if (document.querySelector('[role="dialog"]')) return;
+      const t = e.target;
+      if (
+        t instanceof HTMLElement &&
+        t.closest('input, textarea, select, [contenteditable="true"]')
+      )
+        return;
+      onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

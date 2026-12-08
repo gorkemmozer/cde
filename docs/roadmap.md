@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                                                                                                                                                                                                              |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Son güncelleme     | 2026-12-08                                                                                                                                                                                                                                                   |
-| Faz                | **Faz 3** (RFI; Faz 2'de 2.1/2.8 bekliyor)                                                                                                                                                                                                                   |
-| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–c, 2.12a–b, 3.1a–c, 3.1e, U1 (2.1 bekliyor)                                                                                                                          |
-| **Sıradaki dilim** | **U2** Files / Issues / RFI sayfaları (PageHeader, FilterChips, DataList, Inspector; metinler İngilizce), sonra U3–U5; **3.1f** RFI pini, **3.2** Reviews (3.1d canlıya alırken). Açıklar: DWG kararı (ADR 0026) → 2.8, Revit BCF denemesi, 3B karşılaştırma |
-| `main`             | CI yeşil; birim 288, entegrasyon 279, e2e 97 (+ prod yığınına karşı)                                                                                                                                                                                         |
+|                    |                                                                                                                                                                                                                                                          |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Son güncelleme     | 2026-12-08                                                                                                                                                                                                                                               |
+| Faz                | **Faz 3** (RFI; Faz 2'de 2.1/2.8 bekliyor)                                                                                                                                                                                                               |
+| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–c, 2.12a–b, 3.1a–c, 3.1e, U1, U2a (2.1 bekliyor)                                                                                                                 |
+| **Sıradaki dilim** | **U2b** Issues sayfası, **U2c** RFI sayfası (PageHeader, FilterChips, Inspector; metinler İngilizce), sonra U3–U6; **3.1f** RFI pini, **3.2** Reviews (3.1d canlıya alırken). Açıklar: DWG kararı (ADR 0026) → 2.8, Revit BCF denemesi, 3B karşılaştırma |
+| `main`             | CI yeşil; birim 292, entegrasyon 279, e2e 97 (+ prod yığınına karşı)                                                                                                                                                                                     |
 
 ### Şu an çalışan özellikler
 
@@ -736,7 +736,7 @@ rapor üreticisinde de ayarla atlanır), diğerleri öldü.
 | Dilim | İçerik                                                                                                                                                                                 | Durum |
 | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
 | U1    | ADR; token'lar (CSS değişkenleri, açık/koyu), IBM Plex (yerel), Mantine teması; Sidebar + sheet kabuğu (proje kartı, Ctrl K, daraltma), kabuk metinleri İngilizce; favicon ve manifest | ✅    |
-| U2a   | Ortak sayfa bileşenleri (`components/apc`) ve Files: sayfa başlığı, klasör ağacı, liste, toplu işlem çubuğu, dosya inspector'ı; Files metinleri İngilizce                              | 🔄    |
+| U2a   | Ortak sayfa bileşenleri (`components/apc`) ve Files: sayfa başlığı, klasör ağacı, liste, toplu işlem çubuğu, dosya inspector'ı; Files metinleri İngilizce                              | ✅    |
 | U2b   | Issues sayfası (FilterChips, DataList, Inspector) ve metinleri                                                                                                                         | ⏳    |
 | U2c   | RFI sayfası ve metinleri                                                                                                                                                               | ⏳    |
 | U3    | Görüntüleyici (ViewerDock, IssueMarker)                                                                                                                                                | ⏳    |
@@ -759,6 +759,21 @@ Proje sekmeleri ve üst bar kaldırıldı; testler modüllere `sidebarLink(page,
 metinleri (kenar çubuğu, bildirim zili, proje başlığı, bulunamadı sayfası) İngilizce; bildirim
 cümleleri ve e-posta konu etiketleri `packages/shared`'de, e-postayı da etkilediği için kendi
 dilimlerinde. Favicon/uygulama simgeleri `apps/web/public` + `manifest.webmanifest`.
+
+**U2a notu:** Ortak sayfa bileşenleri `apps/web/src/components/apc/` (`PageHeader`, `Segmented`,
+`Inspector`, `PropertyList`, `EmptyState`, `StatusDot`, `FilterChips`, `BulkBar`; stiller
+`theme/components.css`, tasarım sistemi `bundle.css`'ten). `.apc-page` sheet'i doldurur; liste ve
+inspector kendi içinde kayar, toplu işlem çubuğu altta yapışık. Files (`FolderBrowser.tsx`):
+başlıkta yol + klasör adı + sayaç, eylemler (abonelik, "Folder actions" menüsü: Deleted items /
+Attributes / Permissions, yeni klasör, klasör/dosya yükleme), solda tembel yüklenen klasör ağacı
+(`FolderTree.tsx`, `role="tree"`), satıra tıklayınca dosya inspector'ı (Details / Versions /
+Activity; eski sürüm ve etkinlik çekmeceleri panele dönüştü: `VersionsPanel`,
+`DocumentDetailsPanel`, `FileActivityPanel`). Proje başlığı kaldırıldı (ad kenar çubuğu
+kartında); diğer sayfalar `ProjectLayout`'taki `TITLES` başlığını alır, "Archive project" proje
+ayarlarında. Tarih `dd/mm/yyyy HH:MM` (`labels.ts`). Paylaşılan etiketler (klasör seviyeleri,
+hedef türleri, etkinlik, öznitelik türleri, ZIP/PDF seçenekleri) İngilizce; Issues/RFI/yetki
+raporu sayfalarındaki kendi metinleri kendi dilimlerinde. API iletileri U6'ya kadar Türkçe.
+e2e yardımcıları `folderAction(page, öğe)` ve `openFile(page, ad, bölüm?)`.
 
 ### Faz 4 – Forms, Meetings, hub yönetimi, mobil, canlıya alma ⏳
 
@@ -1307,6 +1322,27 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      tıklama sırasında düğme değişip tık kaybolabilirdi. → `useMemo` ile yalnızca veri değişince.
 141. **Mutasyon "başka projenin sürümü" denetimini yakalamadı:** test rastgele kimlik kullandığı
      için istek o satıra hiç ulaşmıyordu. → kişinin gerçekten görebildiği başka projedeki PDF ile test.
+
+### 5.53 Dilim U2a'da eklenenler
+
+271. **Klasör adı hem ağaçta hem listede bağlantıydı; `getByRole('link', { name })` iki eşleşme
+     verdi** → ağaç öğeleri `role="treeitem"` (WAI-ARIA ağacı), testlerdeki bağlantı listeyi bulur.
+272. **Inspector'ın gövdesi sıfır yüksekliğe çöktü** (sayfa sheet'i doldurmuyordu) →
+     `.apc-sheet-scroll` flex sütun, `.apc-page` `flex: 1; min-height: 0`; Files rotasında
+     `ProjectLayout` sarmalayıcısı kaldırıldı. Toplu işlem çubuğu inspector'ın altında kalıyordu →
+     solda yapışık.
+273. **Inspector'daki Escape, açık seçim kutusunu kapatırken paneli de kapattı** (e2e etkinlik
+     süzgecinde yakalandı) → odak bir alandaysa (`input/textarea/select/contenteditable`) ya da
+     diyalog açıksa Escape panele uygulanmaz; birim testi `components/apc/apc.test.tsx`.
+274. **Toplu metin eşleme betiği çevrilmemiş Issues e2e'sindeki "Dışa aktar (n)"yı da değiştirdi** →
+     geri alındı. Ders: çeviri eşlemesi yalnızca dilimin sayfalarına ait spec'lere uygulanır.
+275. **`name: 'Permission target'` "Permission target type"ı da buldu; Playwright katı mod iletisini
+     üretirken çöktü** ("Cannot read properties of undefined (reading 'includes')") → `exact: true`.
+     Çeviride bir etiket diğerinin öneki olursa testte `exact` gerekir.
+276. **Klasör değişince seçimi sıfırlayan `useEffect` eslint'in "setState in effect" kuralına
+     takıldı** → render sırasında önceki klasör kimliğiyle karşılaştırıp sıfırlama (`shownFolderId`).
+277. **Docker bu dilimde de iki kez düştü** → konteynerleri silip `infra:up` + `db:deploy` (volume'lar
+     korunur).
 
 ### 5.52 Dilim U1'de eklenenler
 

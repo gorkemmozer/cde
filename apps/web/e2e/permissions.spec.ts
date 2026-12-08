@@ -40,7 +40,7 @@ test('yönetici Statik klasöründe viewer\'a "Görüntüle + İndir" verir', as
   const drawer = page.getByRole('dialog', { name: 'Permissions: Statik' });
   await expect(drawer.getByText('No one but the admins has permissions')).toBeVisible();
 
-  await drawer.getByRole('combobox', { name: 'Permission target' }).click();
+  await drawer.getByRole('combobox', { name: 'Permission target', exact: true }).click();
   await page.getByRole('option', { name: 'Zeynep Görüntüleyici' }).click();
   await drawer.getByRole('combobox', { name: 'Permission to grant' }).click();
   await page.getByRole('option', { name: 'View + download' }).click();

@@ -59,7 +59,7 @@ test('admin proje açar, klasör oluşturur ve üye ekler', async ({ browser }) 
   await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(
     '"Mimari" adlı bir öğe zaten var',
   );
-  await page.getByRole('dialog').getByRole('button', { name: 'Vazgeç' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
 
   // Üyeler
   await sidebarLink(page, 'People').click();
