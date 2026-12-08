@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { api, login } from './helpers.js';
+import { api, login, sidebarLink } from './helpers.js';
 
 // Proje işlem kaydı (dilim 2.11a, ADR 0025)
 test.describe.configure({ mode: 'serial' });
@@ -47,7 +47,7 @@ test.beforeAll(async ({ browser }) => {
 test('yönetici kaydı görür, kategoriye göre süzer ve CSV indirir', async ({ browser }) => {
   const page = await session(browser, 'admin');
   await page.goto(`/projects/${project.id}`);
-  await page.getByRole('tab', { name: 'İşlem kaydı' }).click();
+  await sidebarLink(page, 'Activity log').click();
   const rows = page.getByTestId('activity-row');
   await expect(
     rows.filter({ hasText: 'Klasör oluşturuldu' }).filter({ hasText: 'Çizimler' }),
@@ -75,8 +75,8 @@ test('yönetici kaydı görür, kategoriye göre süzer ve CSV indirir', async (
 test('proje yöneticisi olmayan sekmeyi görmez', async ({ browser }) => {
   const page = await session(browser, 'editor');
   await page.goto(`/projects/${project.id}`);
-  await expect(page.getByRole('tab', { name: 'Dosyalar' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'İşlem kaydı' })).toHaveCount(0);
+  await expect(sidebarLink(page, 'Files')).toBeVisible();
+  await expect(sidebarLink(page, 'Activity log')).toHaveCount(0);
   await page.goto(`/projects/${project.id}/activity`);
   await expect(page.getByText('İşlem kaydını yalnızca proje yöneticisi görür.')).toBeVisible();
   await page.context().close();

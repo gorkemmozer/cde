@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { api, login } from './helpers.js';
+import { api, login, sidebarLink } from './helpers.js';
 
 // RFI arayüzü (dilim 3.1b, ADR 0030): yetki paneli, oluşturma ve gönderme, inceleme, yanıt,
 // resmi yanıtla kapatma — varsayılan iş akışı baştan sona üç kullanıcıyla
@@ -49,8 +49,8 @@ test.afterAll(async ({ browser }) => {
 test('yönetici RFI yetkisi verir; sekme yalnızca yetkisi olana görünür', async ({ browser }) => {
   const viewer = await session(browser, 'viewer');
   await viewer.goto(`/projects/${project.id}`);
-  await expect(viewer.getByRole('tab', { name: 'Üyeler' })).toBeVisible();
-  await expect(viewer.getByRole('tab', { name: 'RFI' })).toHaveCount(0);
+  await expect(sidebarLink(viewer, 'People')).toBeVisible();
+  await expect(sidebarLink(viewer, 'RFIs')).toHaveCount(0);
 
   const admin = await session(browser, 'admin');
   await admin.goto(`/projects/${project.id}/settings`);
@@ -73,7 +73,7 @@ test('yönetici RFI yetkisi verir; sekme yalnızca yetkisi olana görünür', as
   ).toBeVisible();
 
   await viewer.reload();
-  await expect(viewer.getByRole('tab', { name: 'RFI' })).toBeVisible();
+  await expect(sidebarLink(viewer, 'RFIs')).toBeVisible();
   await viewer.context().close();
   await admin.context().close();
 });
@@ -81,7 +81,7 @@ test('yönetici RFI yetkisi verir; sekme yalnızca yetkisi olana görünür', as
 test('oluşturan RFI açar ve yöneticiye gönderir', async ({ browser }) => {
   const page = await session(browser, 'editor');
   await page.goto(`/projects/${project.id}`);
-  await page.getByRole('tab', { name: 'RFI' }).click();
+  await sidebarLink(page, 'RFIs').click();
   await expect(page.getByText('Henüz RFI yok.')).toBeVisible();
   await page.getByRole('button', { name: 'Yeni RFI' }).click();
   const modal = page.getByRole('dialog', { name: 'Yeni RFI' });

@@ -69,7 +69,7 @@ test('viewer alt klasörleriyle abone olur; editor yükleyince tek bildirim geli
   await editor.context().close();
 
   await viewer.goto(`/projects/${project.id}`);
-  await viewer.getByRole('button', { name: /^Bildirimler/ }).click();
+  await viewer.getByRole('button', { name: /^Notifications/ }).click();
   const note = viewer
     .getByTestId('notification')
     .filter({ hasText: 'Çizimler klasörüne 2 dosya eklendi' })

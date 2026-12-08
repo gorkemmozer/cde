@@ -42,3 +42,10 @@ export async function api<T = unknown>(
   if (!res.ok()) throw new Error(`${method} ${path} → ${res.status()} ${await res.text()}`);
   return (res.status() === 204 ? undefined : await res.json()) as T;
 }
+
+/** Kenar çubuğundaki modül bağlantısı (APC kabuğu, ADR 0031) */
+export function sidebarLink(page: Page, name: string) {
+  return page
+    .getByRole('complementary', { name: 'Sidebar' })
+    .getByRole('link', { name, exact: true });
+}

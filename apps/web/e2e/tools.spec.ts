@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { api, login } from './helpers.js';
+import { api, login, sidebarLink } from './helpers.js';
 
 // Araç yetkileri ve bildirim zili (ADR 0013, dilim 2.2)
 test.describe.configure({ mode: 'serial' });
@@ -37,15 +37,15 @@ test('yeni üyenin araç yetkisi yok; "Ayarlar" sekmesi yöneticiye özel', asyn
     rfis: 'none',
   });
   await page.goto(`/projects/${project.id}`);
-  await expect(page.getByRole('tab', { name: 'Üyeler' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Ayarlar' })).toHaveCount(0);
+  await expect(sidebarLink(page, 'People')).toBeVisible();
+  await expect(sidebarLink(page, 'Project settings')).toHaveCount(0);
   await page.context().close();
 });
 
 test('yönetici "Tüm üyeler"e Issues yetkisi verir, değiştirir ve kaldırır', async ({ browser }) => {
   const page = await session(browser, 'admin');
   await page.goto(`/projects/${project.id}`);
-  await page.getByRole('tab', { name: 'Ayarlar' }).click();
+  await sidebarLink(page, 'Project settings').click();
   const panel = page.getByRole('region', { name: 'Sorunlar (Issues) yetkileri' });
   await expect(panel.getByText('Yönetici dışında kimsenin bu araçta yetkisi yok.')).toBeVisible();
 
@@ -83,14 +83,14 @@ test('yönetici "Tüm üyeler"e Issues yetkisi verir, değiştirir ve kaldırır
 
 test('bildirim zili açılır, e-posta ayarları kaydedilir', async ({ browser }) => {
   const page = await session(browser, 'editor');
-  await page.getByRole('button', { name: /^Bildirimler/ }).click();
-  await page.getByRole('button', { name: 'E-posta ayarları' }).click();
-  const modal = page.getByRole('dialog', { name: 'E-posta ayarları' });
+  await page.getByRole('button', { name: /^Notifications/ }).click();
+  await page.getByRole('button', { name: 'Email settings' }).click();
+  const modal = page.getByRole('dialog', { name: 'Email settings' });
   await modal.getByRole('combobox', { name: 'Klasör abonelikleri' }).click();
   await page.getByRole('option', { name: 'Günlük özet', exact: true }).click();
-  await modal.getByRole('combobox', { name: 'Özet saati' }).click();
+  await modal.getByRole('combobox', { name: 'Digest time' }).click();
   await page.getByRole('option', { name: '18:00', exact: true }).click();
-  await expect(modal.getByRole('combobox', { name: 'Özet saati' })).toHaveValue('18:00');
+  await expect(modal.getByRole('combobox', { name: 'Digest time' })).toHaveValue('18:00');
   await expect
     .poll(() => api(page, 'GET', '/me/notification-settings'))
     .toEqual({ issues: 'immediate', rfis: 'immediate', files: 'daily', digestHour: 18 });

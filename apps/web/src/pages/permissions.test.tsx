@@ -172,11 +172,11 @@ describe('yetki bazlı görünürlük', () => {
     expect(options).toEqual(['Oluştur + Yükle', 'Düzenle', 'Yönet']);
   });
 
-  it('"Yetki raporu" sekmesi yalnızca proje yöneticisine görünür', async () => {
+  it('"Permission report" yalnızca proje yöneticisine görünür', async () => {
     mockApi(atRoot(false, [200, root('manage')]));
     const { unmount } = renderWithProviders(<AppRoutes />, { route: `/projects/${P}` });
-    expect(await screen.findByRole('tab', { name: 'Üyeler' })).toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: 'Yetki raporu' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'People' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Permission report' })).not.toBeInTheDocument();
     unmount();
 
     mockApi({
@@ -194,7 +194,7 @@ describe('yetki bazlı görünürlük', () => {
       ],
     });
     renderWithProviders(<AppRoutes />, { route: `/projects/${P}/permissions` });
-    expect(await screen.findByRole('tab', { name: 'Yetki raporu' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Permission report' })).toBeInTheDocument();
     expect(await screen.findByTestId('report-Statik')).toHaveTextContent('Düzenle');
     expect(screen.getByTestId('report-Proje Dosyaları')).toHaveTextContent('—');
   });

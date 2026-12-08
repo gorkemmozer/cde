@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { login } from './helpers.js';
+import { login, sidebarLink } from './helpers.js';
 
 // Üç kullanıcı ayrı tarayıcı oturumlarında; senaryo sıralı ilerler.
 test.describe.configure({ mode: 'serial' });
@@ -11,7 +11,7 @@ let projectUrl: string;
 async function session(browser: Browser, user: string): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
   await login(page, user);
-  await expect(page.getByTestId('current-user')).not.toHaveText('Kullanıcı bilgisi alınamadı');
+  await expect(page.getByTestId('current-user')).not.toHaveText("Couldn't load your profile");
   return page;
 }
 
@@ -60,7 +60,7 @@ test('admin proje açar, klasör oluşturur ve üye ekler', async ({ browser }) 
   await page.getByRole('dialog').getByRole('button', { name: 'Vazgeç' }).click();
 
   // Üyeler
-  await page.getByRole('tab', { name: 'Üyeler' }).click();
+  await sidebarLink(page, 'People').click();
   await expect(page.getByTestId('member-admin')).toContainText('(siz)');
 
   // Kurum listelerine şirket ve rol (admin proje açabildiği için ekleyebilir)
@@ -117,12 +117,10 @@ test('editor projeyi görür, alt klasör açar ama üye yönetemez', async ({ b
   const page = await session(browser, 'editor');
   await page.getByRole('link', { name: projectName }).click();
   await expect(page.getByRole('heading', { name: projectName })).toBeVisible();
-  await expect(page.getByText('Proje yöneticisi')).toHaveCount(0);
+  await expect(page.getByText('Project admin')).toHaveCount(0);
 
   await page.getByRole('link', { name: /Mimari/ }).click();
-  await expect(
-    page.getByRole('navigation').or(page.locator('.mantine-Breadcrumbs-root')),
-  ).toContainText('Mimari');
+  await expect(page.locator('.mantine-Breadcrumbs-root')).toContainText('Mimari');
   await page.getByRole('button', { name: 'Yeni klasör' }).click();
   await page.getByRole('dialog').getByLabel('Klasör adı').fill('Paftalar');
   await page.getByRole('dialog').getByRole('button', { name: 'Oluştur' }).click();
@@ -132,7 +130,7 @@ test('editor projeyi görür, alt klasör açar ama üye yönetemez', async ({ b
   await page.getByRole('link', { name: 'Proje Dosyaları' }).click();
   await expect(page.getByRole('link', { name: /Mimari/ })).toBeVisible();
 
-  await page.getByRole('tab', { name: 'Üyeler' }).click();
+  await sidebarLink(page, 'People').click();
   await expect(page.getByTestId('member-admin')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Üye ekle' })).toHaveCount(0);
   await page.context().close();
@@ -150,7 +148,7 @@ test('admin projeyi arşivler; proje listeden ve erişimden kalkar', async ({ br
   const page = await session(browser, 'admin');
   await page.goto(projectUrl);
   page.once('dialog', (d) => void d.accept());
-  await page.getByRole('button', { name: 'Projeyi arşivle' }).click();
+  await page.getByRole('button', { name: 'Archive project' }).click();
   await expect(page.getByRole('heading', { name: 'Projeler' })).toBeVisible();
   await expect(page.getByRole('link', { name: projectName })).toHaveCount(0);
   await page.context().close();

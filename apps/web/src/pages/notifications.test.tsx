@@ -68,13 +68,13 @@ describe('bildirim zili', () => {
       'POST /api/notifications/read-all': [204, null],
     });
     renderWithProviders(<AppRoutes />);
-    const bell = await screen.findByRole('button', { name: 'Bildirimler (1 okunmamış)' });
+    const bell = await screen.findByRole('button', { name: 'Notifications (1 unread)' });
     await userEvent.click(bell);
     const items = await screen.findAllByTestId('notification');
     expect(items[0]).toHaveTextContent('Ali Veli – Issue #12 "Sızıntı" size atandı');
     expect(items.map((i) => i.dataset.unread)).toEqual(['true', 'false']);
-    expect(screen.getByText('E-posta ayarları')).toBeInTheDocument();
-    await userEvent.click(screen.getByText('Tümünü okundu say'));
+    expect(screen.getByText('Email settings')).toBeInTheDocument();
+    await userEvent.click(screen.getByText('Mark all as read'));
     await waitFor(() =>
       expect(
         fetch.mock.calls.some(
@@ -88,15 +88,15 @@ describe('bildirim zili', () => {
 describe('araç yetkileri ekranı', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('"Ayarlar" sekmesi yalnızca proje yöneticisine görünür', async () => {
+  it('"Project settings" yalnızca proje yöneticisine görünür', async () => {
     mockApi({
       'GET /api/me': [200, ME],
       [`GET /api/projects/${P}`]: [200, project(false)],
       [`GET /api/folders/${ROOT}`]: [404, { error: 'not_found', message: 'Klasör bulunamadı' }],
     });
     renderWithProviders(<AppRoutes />, { route: `/projects/${P}` });
-    expect(await screen.findByRole('tab', { name: 'Üyeler' })).toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: 'Ayarlar' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'People' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Project settings' })).not.toBeInTheDocument();
   });
 
   it('girdiler listelenir; seviyeler "Erişim yok" ve "Yönetici" içermez', async () => {

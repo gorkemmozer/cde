@@ -6,7 +6,7 @@ test.describe.configure({ mode: 'serial' });
 
 const sample = (n: string) => fileURLToPath(new URL(`../../../samples/${n}`, import.meta.url));
 const PDF = '561-MHT-STR-DW-HMB-XXXXX-XXX-L04-S108.pdf';
-let project: { id: string; rootFolderId: string };
+let project: { id: string; rootFolderId: string; code: string };
 let page: Page;
 
 test.beforeAll(async ({ browser }) => {
@@ -34,12 +34,15 @@ test.afterAll(async () => {
   await page.context().close();
 });
 
-test('başlıktaki kutudan Türkçe büyük harfle arama klasörü bulur', async () => {
+test('"Search or jump to" (Ctrl K) Türkçe büyük harfle arama klasörü bulur', async () => {
   await page.goto(`/projects/${project.id}`);
-  await page.getByLabel('Projede ara').fill('ÇELİK');
-  await page.getByLabel('Projede ara').press('Enter');
+  await expect(page.getByTestId('project-card')).toContainText(project.code);
+  await page.keyboard.press('Control+K');
+  const dialog = page.getByRole('dialog', { name: 'Search or jump to' });
+  await dialog.getByLabel('Search').fill('ÇELİK');
+  await dialog.getByLabel('Search').press('Enter');
   await expect(page).toHaveURL(/\/search\?q=/);
-  await expect(page.getByRole('tab', { name: 'Arama' })).toHaveAttribute('aria-selected', 'true');
+  await expect(dialog).toBeHidden();
   await expect(page.getByTestId('search-results')).toContainText('Çelik Detaylar');
 });
 

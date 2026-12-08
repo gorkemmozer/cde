@@ -30,14 +30,14 @@ describe('AppLayout', () => {
       'GET /api/projects': [200, []],
     });
     renderWithProviders(<AppRoutes />);
-    expect(await screen.findByText('Kullanıcı bilgisi alınamadı')).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load your profile")).toBeInTheDocument();
   });
 
-  it('Çıkış yap düğmesi Keycloak çıkışını başlatır', async () => {
+  it('"Sign out" Keycloak çıkışını başlatır', async () => {
     mocks.auth = signedIn();
     mockApi({ 'GET /api/me': [200, ME], 'GET /api/projects': [200, []] });
     renderWithProviders(<AppRoutes />);
-    await userEvent.click(screen.getByRole('button', { name: 'Çıkış yap' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
     expect(mocks.auth.signoutRedirect).toHaveBeenCalledTimes(1);
   });
 
@@ -45,6 +45,6 @@ describe('AppLayout', () => {
     mocks.auth = signedIn();
     mockApi({ 'GET /api/me': [200, ME] });
     renderWithProviders(<AppRoutes />, { route: '/yok-boyle-bir-sayfa' });
-    expect(screen.getByRole('heading', { name: 'Sayfa bulunamadı' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
   });
 });

@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { api, login } from './helpers.js';
+import { api, login, sidebarLink } from './helpers.js';
 
 // Issues arayüzü (dilim 2.3b): oluşturma, ek, yorum, bildirim, durum, taslak, tip ayarları
 test.describe.configure({ mode: 'serial' });
@@ -56,7 +56,7 @@ test.afterAll(async ({ browser }) => {
 test('editor Issue oluşturur, fotoğraf ekler ve yorum yazar', async ({ browser }) => {
   const page = await session(browser, 'editor');
   await page.goto(`/projects/${project.id}`);
-  await page.getByRole('tab', { name: 'Issues' }).click();
+  await sidebarLink(page, 'Issues').click();
   await expect(page.getByText('Issue yok.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Yeni Issue' }).click();
@@ -100,7 +100,7 @@ test('editor Issue oluşturur, fotoğraf ekler ve yorum yazar', async ({ browser
 
 test("atanan kişi bildirimle Issue'yu açar ve kapatır; e-posta gider", async ({ browser }) => {
   const page = await session(browser, 'viewer');
-  await page.getByRole('button', { name: /Bildirimler \(\d+ okunmamış\)/ }).click();
+  await page.getByRole('button', { name: /Notifications \(\d+ unread\)/ }).click();
   await page
     .getByTestId('notification')
     .filter({ hasText: 'Bodrum kat ısı yalıtımı eksik' })

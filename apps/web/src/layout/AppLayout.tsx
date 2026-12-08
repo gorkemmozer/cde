@@ -1,36 +1,21 @@
-import { AppShell, Button, Group, Skeleton, Text, Title } from '@mantine/core';
-import { useAuth } from 'react-oidc-context';
-import { Outlet } from 'react-router';
-import { useMe } from '../api/hooks.js';
-import { NotificationBell } from '../components/NotificationBell.js';
+import { Outlet, useMatch } from 'react-router';
+import { Sidebar } from './Sidebar.js';
 
+/**
+ * Uygulama kabuğu (Tasarım Sistemi 2, ADR 0031): taş zemin üzerinde kenar çubuğu ve içe çekilmiş
+ * beyaz sayfa ("sheet"); üst bar yok. Görüntüleyicide kenar çubuğu dar, sayfa kenar boşluğu az.
+ */
 export function AppLayout() {
-  const auth = useAuth();
-  const me = useMe();
-
+  const viewer = useMatch('/projects/:projectId/:kind/:versionId');
+  const isViewer = viewer !== null && ['view', 'pdf', 'compare'].includes(viewer.params.kind ?? '');
   return (
-    <AppShell header={{ height: 56 }} padding="md">
-      <AppShell.Header>
-        <Group h="100%" px="md" justify="space-between">
-          <Title order={3}>CDE</Title>
-          <Group>
-            {me.data && <NotificationBell />}
-            {me.isPending ? (
-              <Skeleton h={16} w={120} />
-            ) : (
-              <Text data-testid="current-user">
-                {me.data ? (me.data.name ?? me.data.username) : 'Kullanıcı bilgisi alınamadı'}
-              </Text>
-            )}
-            <Button variant="default" size="xs" onClick={() => void auth.signoutRedirect()}>
-              Çıkış yap
-            </Button>
-          </Group>
-        </Group>
-      </AppShell.Header>
-      <AppShell.Main>
-        <Outlet />
-      </AppShell.Main>
-    </AppShell>
+    <div className="apc-shell">
+      <Sidebar forceCollapsed={isViewer} />
+      <main className="apc-sheet">
+        <div className={`apc-sheet-scroll${isViewer ? ' is-viewer' : ''}`}>
+          <Outlet />
+        </div>
+      </main>
+    </div>
   );
 }

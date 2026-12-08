@@ -38,7 +38,7 @@ test.describe('oturum açma', () => {
     await login(page, 'admin');
     await expect(page.getByTestId('current-user')).toHaveText('Ayşe Yönetici');
 
-    await page.getByRole('button', { name: 'Çıkış yap' }).click();
+    await page.getByRole('button', { name: 'Sign out' }).click();
     await expectKeycloakLogin(page);
 
     // Keycloak SSO oturumu da kapanmış olmalı: uygulamaya dönünce sessiz giriş olmaz.

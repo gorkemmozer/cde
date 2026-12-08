@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { api, login } from './helpers.js';
+import { api, login, sidebarLink } from './helpers.js';
 
 // Klasör yetkileri paneli ve yetki raporu (ADR 0010, dilim 1.7b)
 test.describe.configure({ mode: 'serial' });
@@ -60,14 +60,14 @@ test("viewer yalnızca Statik'i görür; kökün içeriğini görmez", async ({ 
   await expect(page.getByText('Bu klasör boş.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Yeni klasör' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Yetkiler' })).toHaveCount(0);
-  await expect(page.getByRole('tab', { name: 'Yetki raporu' })).toHaveCount(0);
+  await expect(sidebarLink(page, 'Permission report')).toHaveCount(0);
   await page.context().close();
 });
 
 test('yetki raporu etkin seviyeleri gösterir ve CSV indirilir', async ({ browser }) => {
   const page = await session(browser, 'admin');
   await page.goto(`/projects/${project.id}`);
-  await page.getByRole('tab', { name: 'Yetki raporu' }).click();
+  await sidebarLink(page, 'Permission report').click();
   const statik = page.getByTestId('report-Statik');
   await expect(statik).toContainText('İndir');
   await expect(statik).toContainText('Yönet');

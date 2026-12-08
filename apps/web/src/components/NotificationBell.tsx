@@ -32,6 +32,7 @@ import {
 import { formatDateTime } from '../labels.js';
 import { useState } from 'react';
 import { ErrorAlert } from './ErrorAlert.js';
+import { Icon } from './Icon.js';
 
 const str = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '');
 const TOOL_PREFIX: Record<string, string> = { issues: 'Issue', rfis: 'RFI' };
@@ -64,33 +65,39 @@ export function NotificationBell() {
 
   return (
     <>
-      <Popover width={380} position="bottom-end" shadow="md" withinPortal>
+      <Popover width={380} position="right-end" shadow="md" withinPortal>
         <Popover.Target>
-          <Indicator label={unread} size={16} disabled={unread === 0} offset={4}>
+          <Indicator
+            label={unread}
+            size={16}
+            disabled={unread === 0}
+            offset={4}
+            color="var(--accent)"
+          >
             <ActionIcon
               variant="subtle"
               color="gray"
-              size="lg"
-              aria-label={unread ? `Bildirimler (${unread} okunmamış)` : 'Bildirimler'}
+              size={32}
+              aria-label={unread ? `Notifications (${unread} unread)` : 'Notifications'}
             >
-              🔔
+              <Icon name="bell" size={18} />
             </ActionIcon>
           </Indicator>
         </Popover.Target>
         <Popover.Dropdown>
           <Stack gap="xs">
             <Group justify="space-between">
-              <Text fw={600}>Bildirimler</Text>
+              <Text fw={600}>Notifications</Text>
               {unread > 0 && (
                 <Button size="compact-xs" variant="subtle" onClick={() => m.readAll.mutate()}>
-                  Tümünü okundu say
+                  Mark all as read
                 </Button>
               )}
             </Group>
             <ErrorAlert error={list.error ?? m.read.error ?? m.readAll.error} />
             {list.data && list.data.items.length === 0 && (
               <Text c="dimmed" size="sm">
-                Bildirim yok.
+                No notifications.
               </Text>
             )}
             <ScrollArea.Autosize mah={360}>
@@ -102,7 +109,7 @@ export function NotificationBell() {
                     data-unread={n.readAt === null}
                     p={6}
                     style={{ borderRadius: 4 }}
-                    {...(n.readAt === null && { bg: 'var(--mantine-color-blue-0)' })}
+                    {...(n.readAt === null && { bg: 'var(--surface-selected)' })}
                     onClick={() => {
                       if (n.readAt === null) m.read.mutate(n.id);
                       if (n.projectId) void navigate(notificationLink(n));
@@ -120,12 +127,12 @@ export function NotificationBell() {
             </ScrollArea.Autosize>
             <Divider />
             <Button size="compact-xs" variant="subtle" onClick={() => setSettingsOpen(true)}>
-              E-posta ayarları
+              Email settings
             </Button>
           </Stack>
         </Popover.Dropdown>
       </Popover>
-      <Modal opened={settingsOpen} onClose={() => setSettingsOpen(false)} title="E-posta ayarları">
+      <Modal opened={settingsOpen} onClose={() => setSettingsOpen(false)} title="Email settings">
         {settingsOpen && <EmailSettingsForm />}
       </Modal>
     </>
@@ -146,8 +153,8 @@ function EmailSettingsForm() {
     <Stack>
       <ErrorAlert error={query.error ?? set.error} />
       <Text size="sm" c="dimmed">
-        Uygulama içi bildirimler (zil) her zaman gelir. E-postayı anında, günde bir kez özet olarak
-        ya da hiç almamayı seçebilirsiniz. Proje yöneticisi bir projede e-postayı kapatabilir.
+        In-app notifications always arrive. Choose whether to get emails straight away, as one daily
+        digest, or not at all. A project administrator can turn off emails for a project.
       </Text>
       {NOTIFICATION_TOPICS.map((topic) => (
         <Select
@@ -161,7 +168,7 @@ function EmailSettingsForm() {
         />
       ))}
       <Select
-        label="Özet saati"
+        label="Digest time"
         data={HOURS}
         value={s ? String(s.digestHour) : null}
         disabled={!s}
