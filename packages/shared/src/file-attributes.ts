@@ -11,9 +11,9 @@ export const FILE_ATTRIBUTE_KINDS = ['text', 'date', 'list'] as const;
 export const fileAttributeKindSchema = z.enum(FILE_ATTRIBUTE_KINDS);
 export type FileAttributeKind = z.infer<typeof fileAttributeKindSchema>;
 export const FILE_ATTRIBUTE_KIND_LABELS: Record<FileAttributeKind, string> = {
-  text: 'Metin',
-  date: 'Tarih',
-  list: 'Açılır liste',
+  text: 'Text',
+  date: 'Date',
+  list: 'Drop-down list',
 };
 /** Forma sınırları: metin 255 karakter, liste en çok 400 değer */
 export const FILE_ATTRIBUTE_TEXT_MAX = 255;

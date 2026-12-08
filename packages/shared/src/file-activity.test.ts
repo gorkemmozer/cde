@@ -69,7 +69,7 @@ describe('dosya etkinlikleri', () => {
       fileActivityDetail({ ...base, action: 'document.rename', from: 'a.pdf', to: 'b.pdf' }),
     ).toBe('"a.pdf" → "b.pdf"');
     expect(fileActivityDetail({ ...base, action: 'document.move', from: null, to: 'Arşiv' })).toBe(
-      'gizli klasör → "Arşiv"',
+      'hidden folder → "Arşiv"',
     );
     expect(
       fileActivityDetail({
@@ -78,9 +78,7 @@ describe('dosya etkinlikleri', () => {
         attributes: ['Disiplin', 'Not'],
       }),
     ).toBe('Disiplin, Not');
-    expect(fileActivityDetail({ ...base, action: 'version.restore', from: '1' })).toBe(
-      'v1 sürümünden',
-    );
+    expect(fileActivityDetail({ ...base, action: 'version.restore', from: '1' })).toBe('from v1');
     expect(fileActivityDetail(base)).toBe('');
   });
 });

@@ -39,7 +39,7 @@ export function ZipDownloadModal({
   onDownloaded: () => void;
 }) {
   return (
-    <Modal opened={opened} onClose={onClose} title="Dosyaları indir">
+    <Modal opened={opened} onClose={onClose} title="Download files">
       {opened && (
         <ZipForm
           projectId={projectId}
@@ -64,14 +64,14 @@ export function useNameFormat(projectId: string) {
   const [delimiter, setDelimiter] = useState<NameDelimiter>('_');
   const options = [
     {
-      group: 'Sistem',
+      group: 'System',
       items: SYSTEM_NAME_ATTRIBUTES.map((k) => ({
         value: `system:${k}`,
         label: SYSTEM_NAME_ATTRIBUTE_LABELS[k],
       })),
     },
     {
-      group: 'Öznitelikler',
+      group: 'Attributes',
       items: (attributes.data ?? []).map((a) => ({ value: `custom:${a.id}`, label: a.name })),
     },
   ];
@@ -93,7 +93,7 @@ export function NameFormatFields({
   return (
     <>
       <Switch
-        label="Dosya adına öznitelik değerleri ekle"
+        label="Add attribute values to file names"
         checked={f.append}
         onChange={(e) => {
           const on = e.currentTarget.checked;
@@ -103,8 +103,8 @@ export function NameFormatFields({
       {f.append && (
         <>
           <MultiSelect
-            label="Öznitelikler"
-            description={`En çok ${NAME_ATTRIBUTE_LIMIT}; seçim sırası addaki sıradır. Yalnızca doğrudan seçilen dosyalara eklenir.`}
+            label="Attributes"
+            description={`Up to ${NAME_ATTRIBUTE_LIMIT}, in the order you pick them. Added only to files you selected directly.`}
             data={f.options}
             value={f.picked}
             onChange={f.setPicked}
@@ -112,14 +112,14 @@ export function NameFormatFields({
             searchable
           />
           <Select
-            label="Ayraç"
+            label="Separator"
             data={NAME_DELIMITERS.map((d) => ({ value: d, label: NAME_DELIMITER_LABELS[d] }))}
             value={f.delimiter}
             allowDeselect={false}
             onChange={(v) => v && f.setDelimiter(v as NameDelimiter)}
           />
           <Text size="sm" c="dimmed" data-testid="zip-name-format">
-            Biçim: {appendToFileName(sample, f.picked.map(labelOf), f.delimiter)}
+            Format: {appendToFileName(sample, f.picked.map(labelOf), f.delimiter)}
           </Text>
         </>
       )}
@@ -146,20 +146,21 @@ function ZipForm({
     <Stack>
       <Text size="sm" data-testid="zip-summary">
         {[
-          documents.length && `${documents.length} dosya`,
-          folders.length && `${folders.length} klasör (alt klasörleriyle)`,
+          documents.length && `${documents.length} ${documents.length === 1 ? 'file' : 'files'}`,
+          folders.length &&
+            `${folders.length} ${folders.length === 1 ? 'folder' : 'folders'} (with subfolders)`,
         ]
           .filter(Boolean)
-          .join(' ve ')}{' '}
-        ZIP olarak indirilecek. Her dosyanın güncel sürümü alınır.
+          .join(' and ')}{' '}
+        will be downloaded as a ZIP. The current version of each file is included.
       </Text>
       {documents.length > 0 && (
-        <NameFormatFields format={format} sample={documents[0]?.name ?? 'Dosya.pdf'} />
+        <NameFormatFields format={format} sample={documents[0]?.name ?? 'File.pdf'} />
       )}
       <ErrorAlert error={download.error} />
       <Group justify="flex-end">
         <Button variant="default" onClick={onCancel}>
-          Vazgeç
+          Cancel
         </Button>
         <Button
           loading={download.isPending}
@@ -175,7 +176,7 @@ function ZipForm({
             )
           }
         >
-          İndir
+          Download
         </Button>
       </Group>
     </Stack>

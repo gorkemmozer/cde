@@ -59,8 +59,8 @@ export const permissionReportSchema = z.object({
 export type PermissionReport = z.infer<typeof permissionReportSchema>;
 
 export const PRINCIPAL_TYPE_LABELS = {
-  member: 'Kişi',
-  role: 'Rol',
-  company: 'Şirket',
-  all: 'Tüm üyeler',
+  member: 'Person',
+  role: 'Role',
+  company: 'Company',
+  all: 'All members',
 } as const;

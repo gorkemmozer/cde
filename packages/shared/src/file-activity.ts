@@ -53,19 +53,19 @@ export function fileNotificationText(data: unknown): string {
 
 /** Dosyanın etkinlik listesinde gösterilen denetim kaydı eylemleri ve Türkçe adları */
 export const FILE_ACTIVITY_LABELS = {
-  'version.create': 'Sürüm yüklendi',
-  'document.copy': 'Kopyalandı',
-  'version.restore': 'Önceki sürüm güncel yapıldı',
-  'document.rename': 'Yeniden adlandırıldı',
-  'document.move': 'Taşındı',
-  'document.lock': 'Kilitlendi',
-  'document.unlock': 'Kilidi açıldı',
-  'document.delete': 'Silindi',
-  'document.restore': 'Geri yüklendi',
-  'document.attributes': 'Öznitelikler güncellendi',
-  'version.view': 'Görüntülendi',
-  'version.download': 'İndirildi',
-  'version.export': 'Dışa aktarıldı',
+  'version.create': 'Version uploaded',
+  'document.copy': 'Copied',
+  'version.restore': 'Earlier version made current',
+  'document.rename': 'Renamed',
+  'document.move': 'Moved',
+  'document.lock': 'Locked',
+  'document.unlock': 'Unlocked',
+  'document.delete': 'Deleted',
+  'document.restore': 'Restored',
+  'document.attributes': 'Attributes updated',
+  'version.view': 'Viewed',
+  'version.download': 'Downloaded',
+  'version.export': 'Exported',
 } as const;
 export type FileActivityAction = keyof typeof FILE_ACTIVITY_LABELS;
 export const FILE_ACTIVITY_ACTIONS = Object.keys(FILE_ACTIVITY_LABELS) as FileActivityAction[];
@@ -97,7 +97,7 @@ export type FileActivityList = z.infer<typeof fileActivityListSchema>;
 
 /** Etkinliğin ayrıntı metni (liste ve CSV) */
 export function fileActivityDetail(a: FileActivity): string {
-  const quoted = (s: string | null) => (s === null ? 'gizli klasör' : `"${s}"`);
+  const quoted = (s: string | null) => (s === null ? 'hidden folder' : `"${s}"`);
   switch (a.action) {
     case 'document.rename':
       return `${quoted(a.from)} → ${quoted(a.to)}`;
@@ -106,7 +106,7 @@ export function fileActivityDetail(a: FileActivity): string {
     case 'document.attributes':
       return a.attributes.join(', ');
     case 'version.restore':
-      return a.from ? `v${a.from} sürümünden` : '';
+      return a.from ? `from v${a.from}` : '';
     default:
       return '';
   }
@@ -114,10 +114,10 @@ export function fileActivityDetail(a: FileActivity): string {
 
 export type ActivityPeriod = 'week' | 'month' | 'quarter' | 'older';
 export const ACTIVITY_PERIOD_LABELS: Record<ActivityPeriod, string> = {
-  week: 'Son 7 gün',
-  month: 'Son 30 gün',
-  quarter: 'Son 3 ay',
-  older: 'Daha eski',
+  week: 'Last 7 days',
+  month: 'Last 30 days',
+  quarter: 'Last 3 months',
+  older: 'Older',
 };
 const DAY = 86_400_000;
 /** Forma'daki gruplar: son 7 gün, son 30 gün, son 3 ay, daha eski */

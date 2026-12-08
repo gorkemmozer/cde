@@ -25,7 +25,7 @@ export async function principalNames(
     }),
   ]);
   const names = new Map<string, string>([
-    [`all:${ALL_MEMBERS}`, 'Tüm üyeler'],
+    [`all:${ALL_MEMBERS}`, 'All members'],
     ...members.map((m) => [`member:${m.user.id}`, displayName(m.user)] as const),
     ...roles.map((r) => [`role:${r.id}`, r.name] as const),
     ...companies.map((c) => [`company:${c.id}`, c.name] as const),

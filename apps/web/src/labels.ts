@@ -5,10 +5,11 @@ export const FOLDER_LEVEL_OPTIONS = FOLDER_LEVELS.map((value) => ({
   label: FOLDER_LEVEL_LABELS[value],
 }));
 
+/** Tarih gün/ay/yıl: `08/12/2026` (ADR 0031, İngiliz biçimi) */
 export const formatDate = (iso: string) =>
-  new Date(iso).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+  new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
-const sizeFormat = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
+const sizeFormat = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 1 });
 export function formatBytes(bytes: number): string {
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
   let v = bytes;
@@ -20,18 +21,21 @@ export function formatBytes(bytes: number): string {
   return `${sizeFormat.format(v)} ${units[u]}`;
 }
 
+/** Tarih ve saat: `08/12/2026 14:20` */
 export const formatDateTime = (iso: string) =>
-  new Date(iso).toLocaleString('tr-TR', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  new Date(iso)
+    .toLocaleString('en-GB', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+    .replace(',', '');
 
 export const DERIVATIVE_STATUS: Record<DerivativeStatus, { label: string; color: string }> = {
-  pending: { label: 'Dönüştürme bekliyor', color: 'gray' },
-  processing: { label: 'Dönüştürülüyor', color: 'blue' },
-  ready: { label: 'Görüntülemeye hazır', color: 'green' },
-  failed: { label: 'Dönüştürme hatası', color: 'red' },
+  pending: { label: 'Waiting to convert', color: 'gray' },
+  processing: { label: 'Converting', color: 'blue' },
+  ready: { label: 'Ready to view', color: 'green' },
+  failed: { label: 'Conversion failed', color: 'red' },
 };

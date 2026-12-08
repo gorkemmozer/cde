@@ -32,7 +32,7 @@ export interface UploadOptions {
 
 export class UploadCanceledError extends Error {
   constructor() {
-    super('Yükleme iptal edildi');
+    super('Upload cancelled');
     this.name = 'UploadCanceledError';
   }
 }
@@ -159,9 +159,12 @@ export function xhrPutPart(
     xhr.onload = () => {
       const etag = xhr.getResponseHeader('etag');
       if (xhr.status >= 200 && xhr.status < 300 && etag) resolve(etag);
-      else reject(new Error(`Parça yüklenemedi (HTTP ${xhr.status})`));
+      else
+        reject(
+          new Error(`A part of the file couldn't be uploaded (HTTP ${xhr.status}). Try again.`),
+        );
     };
-    xhr.onerror = () => reject(new Error('Ağ hatası'));
+    xhr.onerror = () => reject(new Error('Upload stopped. Check your connection and try again.'));
     xhr.onabort = () => reject(new UploadCanceledError());
     signal.addEventListener('abort', () => xhr.abort());
     xhr.send(body);

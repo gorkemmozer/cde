@@ -28,12 +28,13 @@ import { useState, type FormEvent } from 'react';
 import type { z } from 'zod';
 import { useFolder, useTrash } from '../../api/hooks.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
+import { Icon } from '../../components/Icon.js';
 import { formatDateTime } from '../../labels.js';
 
 export type DocumentMenuAction =
   'details' | 'activities' | 'rename' | 'move' | 'copy' | 'lock' | 'unlock' | 'delete';
 
-/** Dosya satırının "İşlemler" menüsü; yalnızca izin verilen işlemler görünür */
+/** Dosya satırının işlem menüsü; yalnızca izin verilen işlemler görünür */
 export function DocumentMenu({
   doc,
   level,
@@ -49,17 +50,17 @@ export function DocumentMenu({
   const can = (a: DocumentAction) =>
     !!userId && decideDocumentAction(level, state, userId, a) === 'ok';
   const items: [DocumentMenuAction, string, boolean][] = [
-    ['details', 'Ayrıntılar', true],
+    ['details', 'Details', true],
     // Forma: dosya etkinliklerini Düzenle seviyesi görür
-    ['activities', 'Etkinlikler', canFolder(level, 'document.edit')],
-    ['rename', 'Yeniden adlandır', can('rename')],
-    ['move', 'Taşı', can('move')],
-    ['copy', 'Kopyala', canFolder(level, 'document.download')],
-    ['lock', 'Kilitle', !doc.lock && can('lock')],
-    ['unlock', 'Kilidi aç', !!doc.lock && can('unlock')],
-    ['delete', 'Sil', can('delete')],
+    ['activities', 'Activity', canFolder(level, 'document.edit')],
+    ['rename', 'Rename', can('rename')],
+    ['move', 'Move', can('move')],
+    ['copy', 'Copy', canFolder(level, 'document.download')],
+    ['lock', 'Lock', !doc.lock && can('lock')],
+    ['unlock', 'Unlock', !!doc.lock && can('unlock')],
+    ['delete', 'Delete', can('delete')],
   ];
-  return <ActionsMenu label={`${doc.name} işlemleri`} items={items} onAction={onAction} />;
+  return <ActionsMenu label={`Actions for ${doc.name}`} items={items} onAction={onAction} />;
 }
 
 export type FolderMenuAction = 'rename' | 'move' | 'delete';
@@ -73,11 +74,11 @@ export function FolderMenu({
 }) {
   const manage = canFolder(folder.myLevel, 'folder.manage');
   const items: [FolderMenuAction, string, boolean][] = [
-    ['rename', 'Yeniden adlandır', manage],
-    ['move', 'Taşı', manage],
-    ['delete', 'Sil', manage],
+    ['rename', 'Rename', manage],
+    ['move', 'Move', manage],
+    ['delete', 'Delete', manage],
   ];
-  return <ActionsMenu label={`${folder.name} işlemleri`} items={items} onAction={onAction} />;
+  return <ActionsMenu label={`Actions for ${folder.name}`} items={items} onAction={onAction} />;
 }
 
 function ActionsMenu<A extends string>({
@@ -95,7 +96,7 @@ function ActionsMenu<A extends string>({
     <Menu position="bottom-end" withinPortal>
       <Menu.Target>
         <ActionIcon variant="subtle" color="gray" aria-label={label}>
-          ⋯
+          <Icon name="more" size={18} />
         </ActionIcon>
       </Menu.Target>
       <Menu.Dropdown>
@@ -145,7 +146,7 @@ export function NameModal({
       <form onSubmit={submit} noValidate>
         <Stack>
           <TextInput
-            label="Yeni ad"
+            label="New name"
             data-autofocus
             value={name}
             error={invalid}
@@ -154,10 +155,10 @@ export function NameModal({
           <ErrorAlert error={error} />
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>
-              Vazgeç
+              Cancel
             </Button>
             <Button type="submit" loading={pending}>
-              Kaydet
+              Save
             </Button>
           </Group>
         </Stack>
@@ -212,10 +213,10 @@ export function FolderPickerModal({
         <ErrorAlert error={folder.error} />
         {folder.isPending && <Skeleton h={80} />}
         {data && (
-          <Stack gap={4} mih={80} aria-label="Klasörler">
+          <Stack gap={4} mih={80} aria-label="Folders">
             {data.folders.length === 0 && (
               <Text c="dimmed" size="sm">
-                Alt klasör yok.
+                No subfolders.
               </Text>
             )}
             {data.folders.map((f) => (
@@ -224,9 +225,12 @@ export function FolderPickerModal({
                 key={f.id}
                 onClick={() => setCurrent(f.id)}
                 disabled={blocked(f.id) && required === 'folder.create'}
-                aria-label={`${f.name} klasörüne gir`}
+                aria-label={`Open ${f.name}`}
               >
-                <Text c={blocked(f.id) ? 'dimmed' : 'blue'}>📁 {f.name}</Text>
+                <Group gap={8} c={blocked(f.id) ? 'dimmed' : 'var(--link)'}>
+                  <Icon name="folder" size={16} />
+                  <Text inherit>{f.name}</Text>
+                </Group>
               </UnstyledButton>
             ))}
           </Stack>
@@ -234,11 +238,11 @@ export function FolderPickerModal({
         <ErrorAlert error={error} />
         <Group justify="space-between">
           <Text size="sm" c="dimmed">
-            Hedef: {data?.folder.name ?? '…'}
+            Destination: {data?.folder.name ?? '…'}
           </Text>
           <Group>
             <Button variant="default" onClick={onClose}>
-              Vazgeç
+              Cancel
             </Button>
             <Button disabled={!allowed} loading={pending} onClick={() => onPick(current)}>
               {actionLabel}
@@ -280,25 +284,25 @@ export function TrashDrawer({
       onClose={onClose}
       position="right"
       size="lg"
-      title="Silinenler"
+      title="Deleted items"
     >
       <Stack>
         <ErrorAlert error={trash.error ?? error} />
         {trash.isPending && <Skeleton h={80} />}
-        {empty && <Text c="dimmed">Bu klasörde silinmiş öğe yok.</Text>}
+        {empty && <Text c="dimmed">Nothing has been deleted from this folder.</Text>}
         {trash.data && !empty && (
           <Table>
             <Table.Thead>
               <Table.Tr>
-                <Table.Th>Ad</Table.Th>
-                <Table.Th>Silen</Table.Th>
+                <Table.Th>Name</Table.Th>
+                <Table.Th>Deleted by</Table.Th>
                 <Table.Th />
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
               {trash.data.folders.map((f) => (
                 <Table.Tr key={f.id} data-testid={`trash-${f.name}`}>
-                  <Table.Td>📁 {f.name}</Table.Td>
+                  <Table.Td>{f.name}</Table.Td>
                   <Table.Td>
                     <Text size="sm">{by(f)}</Text>
                   </Table.Td>
@@ -308,10 +312,10 @@ export function TrashDrawer({
                         size="compact-xs"
                         variant="light"
                         loading={pending}
-                        aria-label={`${f.name} geri yükle`}
+                        aria-label={`Restore ${f.name}`}
                         onClick={() => onRestoreFolder(f.id)}
                       >
-                        Geri yükle
+                        Restore
                       </Button>
                     )}
                   </Table.Td>
@@ -323,7 +327,7 @@ export function TrashDrawer({
                   !!userId && decideDocumentAction(level, state, userId, 'restore') === 'ok';
                 return (
                   <Table.Tr key={d.id} data-testid={`trash-${d.name}`}>
-                    <Table.Td>📄 {d.name}</Table.Td>
+                    <Table.Td>{d.name}</Table.Td>
                     <Table.Td>
                       <Text size="sm">{by(d)}</Text>
                     </Table.Td>
@@ -333,10 +337,10 @@ export function TrashDrawer({
                           size="compact-xs"
                           variant="light"
                           loading={pending}
-                          aria-label={`${d.name} geri yükle`}
+                          aria-label={`Restore ${d.name}`}
                           onClick={() => onRestoreDocument(d.id)}
                         >
-                          Geri yükle
+                          Restore
                         </Button>
                       )}
                     </Table.Td>

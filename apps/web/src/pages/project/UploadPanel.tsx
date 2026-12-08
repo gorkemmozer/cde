@@ -3,11 +3,11 @@ import { formatBytes } from '../../labels.js';
 import type { UploadItem } from '../../upload/useUploads.js';
 
 const STATUS_TEXT: Record<UploadItem['status'], string> = {
-  queued: 'Sırada',
-  uploading: 'Yükleniyor',
-  done: 'Yüklendi',
-  error: 'Hata',
-  canceled: 'İptal edildi',
+  queued: 'Queued',
+  uploading: 'Uploading',
+  done: 'Uploaded',
+  error: 'Failed',
+  canceled: 'Cancelled',
 };
 
 export function UploadPanel({
@@ -24,18 +24,18 @@ export function UploadPanel({
   const finished = items.some((i) => !active(i));
   const done = items.filter((i) => i.status === 'done').length;
   return (
-    <Paper withBorder p="sm" aria-label="Yüklemeler">
+    <Paper withBorder p="sm" aria-label="Uploads">
       <Stack gap="xs">
         <Group justify="space-between">
           <Text fw={600} size="sm">
-            Yüklemeler{' '}
+            Uploads{' '}
             <Text span c="dimmed" size="xs">
               {done} / {items.length}
             </Text>
           </Text>
           {finished && (
             <Button size="compact-xs" variant="subtle" onClick={onClear}>
-              Bitenleri temizle
+              Clear finished
             </Button>
           )}
         </Group>
@@ -49,20 +49,20 @@ export function UploadPanel({
                   {i.newVersion && (
                     <Text span c="dimmed" size="xs">
                       {' '}
-                      · yeni sürüm
+                      · new version
                     </Text>
                   )}
                 </Text>
                 <Group gap="xs" wrap="nowrap">
                   <Text size="xs" c={i.status === 'error' ? 'red' : 'dimmed'}>
                     {i.status === 'uploading'
-                      ? `${formatBytes(i.uploaded)} / ${formatBytes(i.size)} · %${pct}`
+                      ? `${formatBytes(i.uploaded)} / ${formatBytes(i.size)} · ${pct}%`
                       : (i.error ?? STATUS_TEXT[i.status])}
                   </Text>
                   {active(i) && (
                     <CloseButton
                       size="sm"
-                      aria-label={`${i.name} yüklemesini iptal et`}
+                      aria-label={`Cancel upload of ${i.name}`}
                       onClick={() => onCancel(i.key)}
                     />
                   )}

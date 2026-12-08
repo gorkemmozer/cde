@@ -9,27 +9,29 @@ import {
   type Project,
 } from '@cde/shared';
 import {
-  Anchor,
   Badge,
-  Box,
-  Breadcrumbs,
   Button,
   Checkbox,
   Group,
+  Menu,
   Modal,
   Overlay,
   Skeleton,
   Stack,
-  Table,
   Text,
   TextInput,
-  UnstyledButton,
 } from '@mantine/core';
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router';
 import { ApiError } from '../../api/client.js';
 import { useCreateFolder, useFileOperations, useFolder, useMe } from '../../api/hooks.js';
+import { BulkBar } from '../../components/apc/BulkBar.js';
+import { EmptyState } from '../../components/apc/EmptyState.js';
+import { Inspector } from '../../components/apc/Inspector.js';
+import { PageHeader } from '../../components/apc/PageHeader.js';
+import { Segmented } from '../../components/apc/Segmented.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
+import { Icon } from '../../components/Icon.js';
 import { DERIVATIVE_STATUS, formatBytes, formatDate, formatDateTime } from '../../labels.js';
 import { droppedEntries, fromEntries, fromInputFiles } from '../../upload/folder-files.js';
 import { useUploads } from '../../upload/useUploads.js';
@@ -42,29 +44,40 @@ import {
 } from './FileActions.js';
 import { UploadPanel } from './UploadPanel.js';
 import { FolderPermissionsDrawer } from './FolderPermissionsDrawer.js';
-import { VersionsDrawer } from './VersionsDrawer.js';
+import { VersionsPanel } from './VersionsPanel.js';
 import {
   AttributeValue,
   BulkAttributesModal,
-  DocumentDetailsDrawer,
+  DocumentDetailsPanel,
   FolderAttributesModal,
 } from './FileAttributes.js';
-import { FileActivityDrawer, SubscriptionButton } from './FileActivity.js';
+import { FileActivityPanel, SubscriptionButton } from './FileActivity.js';
+import { FolderTree } from './FolderTree.js';
 import { ZipDownloadModal } from './ZipDownload.js';
 import { PdfExportModal } from './PdfExport.js';
 
+type InspectorTab = 'details' | 'versions' | 'activity';
+
+/** Dosya simgesi karosundaki uzantı (en çok 4 harf) */
+const extOf = (name: string) => {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? name.slice(dot + 1, dot + 5).toLocaleUpperCase('en') : 'FILE';
+};
+
+/**
+ * Dosyalar (Tasarım Sistemi 2, dilim U2a): sayfa başlığı (yol, klasör adı, eylemler), klasör
+ * ağacı, liste (seçim + altta toplu işlem çubuğu) ve seçili dosya için yüzen inspector (ayrıntılar,
+ * sürümler, etkinlik). Dosyalar listeye sürüklenip bırakılarak da yüklenir.
+ */
 export function FolderBrowser() {
   const project = useOutletContext<Project>();
   const { folderId = project.rootFolderId } = useParams();
   const folder = useFolder(folderId);
   const uploads = useUploads(folderId);
   const [creating, setCreating] = useState(false);
-  const [historyOf, setHistoryOf] = useState<string | null>(null);
   const [permissionsOf, setPermissionsOf] = useState<string | null>(null);
   const [trashOpen, setTrashOpen] = useState(false);
-  // Öznitelikler (2.10a): ayrıntılar paneli, klasör ayarı, seçim + toplu düzenleme
-  const [detailsOf, setDetailsOf] = useState<string | null>(null);
-  const [activitiesOf, setActivitiesOf] = useState<{ id: string; name: string } | null>(null);
+  const [inspected, setInspected] = useState<{ id: string; tab: InspectorTab } | null>(null);
   const [attributesOpen, setAttributesOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [selectedFolderIds, setSelectedFolderIds] = useState<string[]>([]);
@@ -89,6 +102,14 @@ export function FolderBrowser() {
   useEffect(() => {
     folderInput.current?.setAttribute('webkitdirectory', '');
   });
+  // Başka klasöre geçince seçim ve inspector kapanır (render sırasında, React önerisi)
+  const [shownFolderId, setShownFolderId] = useState(folderId);
+  if (shownFolderId !== folderId) {
+    setShownFolderId(folderId);
+    setSelected([]);
+    setSelectedFolderIds([]);
+    setInspected(null);
+  }
   const link = (id: string) => `/projects/${project.id}/folders/${id}`;
   const level = folder.data?.folder.myLevel;
   const canUpload = canFolder(level, 'document.upload');
@@ -119,368 +140,392 @@ export function FolderBrowser() {
       }
     : {};
 
-  const empty =
-    folder.data && folder.data.folders.length === 0 && folder.data.documents.length === 0;
-  const attributes = folder.data?.attributes ?? [];
-  const docs = folder.data?.documents ?? [];
+  const data = folder.data;
+  const empty = data && data.folders.length === 0 && data.documents.length === 0;
+  const attributes = data?.attributes ?? [];
+  const docs = data?.documents ?? [];
   const selectedDocs = docs.filter((d) => selected.includes(d.id));
   const allSelected = docs.length > 0 && selectedDocs.length === docs.length;
   // İndirme: dosyalar bu klasörün seviyesiyle, alt klasörler kendi seviyesiyle (ADR 0022)
   const downloadDocs = canFolder(level, 'document.download') ? selectedDocs : [];
-  const downloadFolders = (folder.data?.folders ?? []).filter(
+  const downloadFolders = (data?.folders ?? []).filter(
     (f) => selectedFolderIds.includes(f.id) && canFolder(f.myLevel, 'document.download'),
   );
   const downloadCount = downloadDocs.length + downloadFolders.length;
   // PDF dışa aktarma (2.10d): yalnızca seçili PDF'ler (klasörler değil)
   const exportDocs = downloadDocs.filter((d) => isBrowserViewable(d.name));
   // Toplu öznitelik düzenleme yalnızca kullanıcının düzenleyebildiği dosyaları alır (ADR 0011)
-  const editableSelected = selectedDocs.filter(
-    (d) =>
-      !!userId &&
-      decideDocumentAction(
-        level,
-        { createdById: d.createdById, lockedById: d.lock?.by.id ?? null },
-        userId,
-        'editAttributes',
-      ) === 'ok',
-  );
+  const can = (d: DocumentItem, action: Parameters<typeof decideDocumentAction>[3]) =>
+    !!userId &&
+    decideDocumentAction(
+      level,
+      { createdById: d.createdById, lockedById: d.lock?.by.id ?? null },
+      userId,
+      action,
+    ) === 'ok';
+  const editableSelected = selectedDocs.filter((d) => can(d, 'editAttributes'));
+  const selectionCount = selectedDocs.length + selectedFolderIds.length;
+  const clearSelection = () => {
+    setSelected([]);
+    setSelectedFolderIds([]);
+  };
+  const inspectedDoc = docs.find((d) => d.id === inspected?.id) ?? null;
+  const canSeeActivity = canFolder(level, 'document.edit');
+  const path = data?.path ?? [];
+  const moreActions: { label: string; onClick: () => void; show: boolean }[] = [
+    {
+      label: 'Deleted items',
+      onClick: () => setTrashOpen(true),
+      show: !!level && level !== 'none',
+    },
+    {
+      label: 'Attributes',
+      onClick: () => setAttributesOpen(true),
+      show: canFolder(level, 'document.edit'),
+    },
+    {
+      label: 'Permissions',
+      onClick: () => setPermissionsOf(folderId),
+      show: canFolder(level, 'folder.manage'),
+    },
+  ].filter((a) => a.show);
 
   return (
-    <Stack>
-      <Group justify="space-between">
-        <Breadcrumbs>
-          {folder.data?.path.map((p, i, all) =>
-            i === all.length - 1 ? (
-              <Text key={p.id} fw={600}>
-                {p.name}
-              </Text>
-            ) : (
-              <Anchor key={p.id} component={Link} to={link(p.id)}>
-                {p.name}
-              </Anchor>
-            ),
-          )}
-        </Breadcrumbs>
-        <Group gap="xs">
-          {folder.data && canFolder(level, 'document.read') && (
-            <SubscriptionButton folderId={folderId} folderName={folder.data.folder.name} />
-          )}
-          {level && level !== 'none' && (
-            <Button size="xs" variant="subtle" onClick={() => setTrashOpen(true)}>
-              Silinenler
-            </Button>
-          )}
-          {downloadCount > 0 && (
-            <Button size="xs" variant="light" onClick={() => setZipOpen(true)}>
-              İndir ({downloadCount})
-            </Button>
-          )}
-          {exportDocs.length > 0 && (
-            <Button size="xs" variant="light" onClick={() => setExportOpen(true)}>
-              Dışa aktar ({exportDocs.length})
-            </Button>
-          )}
-          {editableSelected.length > 0 && attributes.length > 0 && (
-            <Button size="xs" variant="light" onClick={() => setBulkOpen(true)}>
-              Öznitelikleri düzenle ({editableSelected.length})
-            </Button>
-          )}
-          {canFolder(level, 'document.edit') && (
-            <Button size="xs" variant="default" onClick={() => setAttributesOpen(true)}>
-              Öznitelikler
-            </Button>
-          )}
-          {canFolder(level, 'folder.manage') && (
-            <Button size="xs" variant="default" onClick={() => setPermissionsOf(folderId)}>
-              Yetkiler
-            </Button>
-          )}
-          {canFolder(level, 'folder.create') && (
-            <Button size="xs" variant="default" onClick={() => setCreating(true)}>
-              Yeni klasör
-            </Button>
-          )}
-          {canUpload && (
+    <div className="apc-page">
+      <PageHeader
+        breadcrumb={path.slice(0, -1).map((p) => ({ label: p.name, to: link(p.id) }))}
+        title={data?.folder.name ?? (folder.isPending ? '…' : 'Files')}
+        meta={
+          data &&
+          `${data.folders.length} ${data.folders.length === 1 ? 'folder' : 'folders'} · ${
+            data.documents.length
+          } ${data.documents.length === 1 ? 'file' : 'files'}`
+        }
+        actions={
+          data && (
             <>
-              <Button size="xs" onClick={() => fileInput.current?.click()}>
-                Dosya yükle
-              </Button>
-              <input
-                ref={fileInput}
-                type="file"
-                multiple
-                hidden
-                data-testid="file-input"
-                onChange={(e) => {
-                  const files = [...(e.currentTarget.files ?? [])];
-                  e.currentTarget.value = ''; // aynı dosya tekrar seçilebilsin
-                  uploads.add(files);
-                }}
-              />
-              <Button size="xs" variant="default" onClick={() => folderInput.current?.click()}>
-                Klasör yükle
-              </Button>
-              <input
-                ref={folderInput}
-                type="file"
-                multiple
-                hidden
-                data-testid="folder-input"
-                onChange={(e) => {
-                  const files = [...(e.currentTarget.files ?? [])];
-                  e.currentTarget.value = '';
-                  void uploads.addFolder(fromInputFiles(files));
-                }}
-              />
+              {canFolder(level, 'document.read') && (
+                <SubscriptionButton folderId={folderId} folderName={data.folder.name} />
+              )}
+              {moreActions.length > 0 && (
+                <Menu position="bottom-end" withinPortal>
+                  <Menu.Target>
+                    <Button variant="default" aria-label="Folder actions" px={8}>
+                      <Icon name="more" size={18} />
+                    </Button>
+                  </Menu.Target>
+                  <Menu.Dropdown>
+                    {moreActions.map((a) => (
+                      <Menu.Item key={a.label} onClick={a.onClick}>
+                        {a.label}
+                      </Menu.Item>
+                    ))}
+                  </Menu.Dropdown>
+                </Menu>
+              )}
+              {canFolder(level, 'folder.create') && (
+                <Button
+                  variant="default"
+                  leftSection={<Icon name="plus" size={16} />}
+                  onClick={() => setCreating(true)}
+                >
+                  New folder
+                </Button>
+              )}
+              {canUpload && (
+                <>
+                  <Button variant="default" onClick={() => folderInput.current?.click()}>
+                    Upload folder
+                  </Button>
+                  <Button
+                    leftSection={<Icon name="upload" size={16} />}
+                    onClick={() => fileInput.current?.click()}
+                  >
+                    Upload files
+                  </Button>
+                  <input
+                    ref={fileInput}
+                    type="file"
+                    multiple
+                    hidden
+                    data-testid="file-input"
+                    onChange={(e) => {
+                      const files = [...(e.currentTarget.files ?? [])];
+                      e.currentTarget.value = ''; // aynı dosya tekrar seçilebilsin
+                      uploads.add(files);
+                    }}
+                  />
+                  <input
+                    ref={folderInput}
+                    type="file"
+                    multiple
+                    hidden
+                    data-testid="folder-input"
+                    onChange={(e) => {
+                      const files = [...(e.currentTarget.files ?? [])];
+                      e.currentTarget.value = '';
+                      void uploads.addFolder(fromInputFiles(files));
+                    }}
+                  />
+                </>
+              )}
             </>
-          )}
-        </Group>
-      </Group>
-
-      <UploadPanel
-        items={uploads.items}
-        onCancel={uploads.cancel}
-        onClear={uploads.clearFinished}
+          )
+        }
       />
-      {noAccess ? (
-        <Text c="dimmed">
-          Bu projede size henüz klasör yetkisi verilmedi. Proje yöneticinize başvurun.
-        </Text>
-      ) : (
-        <ErrorAlert error={folder.error} />
-      )}
-      <ErrorAlert error={opError} />
-      {uploads.folderError && <ErrorAlert error={new Error(uploads.folderError)} />}
-      {level === 'none' && (
-        <Text c="dimmed" size="sm">
-          Bu klasörün içeriğini görme yetkiniz yok; yalnızca erişebildiğiniz alt klasörler
-          listelenir.
-        </Text>
-      )}
-      {folder.isPending && <Skeleton h={120} />}
 
-      <Box pos="relative" mih={120} {...dropHandlers}>
-        {dragging && (
-          <Overlay
-            color="var(--mantine-color-blue-1)"
-            backgroundOpacity={0.85}
-            blur={1}
-            radius="md"
-            center
-          >
-            <Text fw={600} c="blue">
-              Yüklemek için dosyaları bırakın
-            </Text>
-          </Overlay>
-        )}
-        {empty && level !== 'none' && (
-          <Text c="dimmed">
-            Bu klasör boş.{canUpload && ' Dosyaları buraya sürükleyip bırakabilirsiniz.'}
+      <div className="apc-page-notices">
+        <UploadPanel
+          items={uploads.items}
+          onCancel={uploads.cancel}
+          onClear={uploads.clearFinished}
+        />
+        {noAccess ? null : <ErrorAlert error={folder.error} />}
+        <ErrorAlert error={opError} />
+        {uploads.folderError && <ErrorAlert error={new Error(uploads.folderError)} />}
+        {level === 'none' && (
+          <Text c="dimmed" size="sm">
+            You can't see the contents of this folder; only the subfolders you have access to are
+            listed.
           </Text>
         )}
-        {folder.data && !empty && (
-          <Table highlightOnHover>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th w={32}>
-                  {docs.length > 0 && (
-                    <Checkbox
-                      aria-label="Tüm dosyaları seç"
-                      checked={allSelected}
-                      indeterminate={selectedDocs.length > 0 && !allSelected}
-                      onChange={(e) =>
-                        setSelected(e.currentTarget.checked ? docs.map((d) => d.id) : [])
-                      }
-                    />
-                  )}
-                </Table.Th>
-                <Table.Th>Ad</Table.Th>
-                <Table.Th>Sürüm</Table.Th>
-                {attributes.map((a) => (
-                  <Table.Th key={a.id}>{a.name}</Table.Th>
-                ))}
-                <Table.Th>Boyut</Table.Th>
-                <Table.Th>Son değişiklik</Table.Th>
-                <Table.Th>Durum</Table.Th>
-                <Table.Th w={40} />
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {folder.data.folders.map((f) => (
-                <Table.Tr key={f.id} data-testid={`folder-${f.name}`}>
-                  <Table.Td>
-                    <Checkbox
-                      aria-label={`${f.name} klasörünü seç`}
-                      checked={selectedFolderIds.includes(f.id)}
-                      onChange={(e) => {
-                        const on = e.currentTarget.checked;
-                        setSelectedFolderIds((s) =>
-                          on ? [...s, f.id] : s.filter((x) => x !== f.id),
-                        );
-                      }}
-                    />
-                  </Table.Td>
-                  <Table.Td>
-                    <Anchor component={Link} to={link(f.id)}>
-                      📁 {f.name}
-                    </Anchor>
-                  </Table.Td>
-                  <Table.Td />
-                  {attributes.map((a) => (
-                    <Table.Td key={a.id} />
-                  ))}
-                  <Table.Td />
-                  <Table.Td>{formatDate(f.createdAt)}</Table.Td>
-                  <Table.Td />
-                  <Table.Td>
-                    <FolderMenu
-                      folder={f}
-                      onAction={(a) => {
-                        if (a === 'delete') {
-                          if (window.confirm(`"${f.name}" klasörü ve içindekiler silinsin mi?`))
-                            run(ops.deleteFolder.mutateAsync(f.id));
-                        } else
-                          setDialog({
-                            kind: a === 'rename' ? 'renameFolder' : 'moveFolder',
-                            folder: f,
-                          });
-                      }}
-                    />
-                  </Table.Td>
-                </Table.Tr>
-              ))}
-              {folder.data.documents.map((d) => {
-                const v = d.latestVersion;
-                return (
-                  <Table.Tr key={d.id} data-testid={`doc-${d.name}`}>
-                    <Table.Td>
+      </div>
+
+      <div className="apc-page-body">
+        <aside className="apc-sheet-tree">
+          <FolderTree
+            rootId={project.rootFolderId}
+            activeId={folderId}
+            openIds={path.map((p) => p.id)}
+            link={link}
+          />
+        </aside>
+        <div className="apc-page-main" style={{ position: 'relative' }} {...dropHandlers}>
+          {dragging && (
+            <Overlay color="var(--primary-subtle)" backgroundOpacity={0.9} blur={1} center>
+              <Text fw={600} c="var(--primary)">
+                Drop files to upload
+              </Text>
+            </Overlay>
+          )}
+          {folder.isPending && <Skeleton h={120} m="lg" />}
+          {noAccess && (
+            <EmptyState title="No folder access yet" icon="lock">
+              You haven't been given access to any folder in this project. Ask a project admin.
+            </EmptyState>
+          )}
+          {empty && level !== 'none' && (
+            <EmptyState title="This folder is empty" icon="folder">
+              {canUpload ? 'Drag files here or use Upload files.' : 'Nothing has been added yet.'}
+            </EmptyState>
+          )}
+          {data && !empty && (
+            <table className="apc-list" aria-label="Folder contents">
+              <thead>
+                <tr>
+                  <th className="apc-list-check">
+                    {docs.length > 0 && (
                       <Checkbox
-                        aria-label={`${d.name} seç`}
-                        checked={selected.includes(d.id)}
-                        onChange={(e) => {
-                          const on = e.currentTarget.checked;
-                          setSelected((s) => (on ? [...s, d.id] : s.filter((x) => x !== d.id)));
-                        }}
+                        size="xs"
+                        aria-label="Select all files"
+                        checked={allSelected}
+                        indeterminate={selectedDocs.length > 0 && !allSelected}
+                        onChange={(e) =>
+                          setSelected(e.currentTarget.checked ? docs.map((d) => d.id) : [])
+                        }
                       />
-                    </Table.Td>
-                    <Table.Td>
-                      <UnstyledButton
-                        onClick={() => setHistoryOf(d.id)}
-                        aria-label={`${d.name} sürüm geçmişi`}
-                      >
-                        <Text c="blue">📄 {d.name}</Text>
-                      </UnstyledButton>
-                      {d.lock && (
-                        <Text
-                          span
-                          ml={6}
-                          size="sm"
-                          title={`Kilitleyen: ${d.lock.by.name}`}
-                          aria-label={`Kilitli: ${d.lock.by.name}`}
+                    )}
+                  </th>
+                  <th>Name</th>
+                  <th>Version</th>
+                  {attributes.map((a) => (
+                    <th key={a.id}>{a.name}</th>
+                  ))}
+                  <th>Size</th>
+                  <th>Updated</th>
+                  <th>View</th>
+                  <th aria-label="Actions" />
+                </tr>
+              </thead>
+              <tbody>
+                {data.folders.map((f) => (
+                  <FolderRow
+                    key={f.id}
+                    folder={f}
+                    to={link(f.id)}
+                    checked={selectedFolderIds.includes(f.id)}
+                    onCheck={(on) =>
+                      setSelectedFolderIds((s) => (on ? [...s, f.id] : s.filter((x) => x !== f.id)))
+                    }
+                    attributeCount={attributes.length}
+                    onAction={(a) => {
+                      if (a === 'delete') {
+                        if (window.confirm(`Delete "${f.name}" and everything in it?`))
+                          run(ops.deleteFolder.mutateAsync(f.id));
+                      } else
+                        setDialog({
+                          kind: a === 'rename' ? 'renameFolder' : 'moveFolder',
+                          folder: f,
+                        });
+                    }}
+                  />
+                ))}
+                {docs.map((d) => {
+                  const v = d.latestVersion;
+                  const active = inspected?.id === d.id;
+                  return (
+                    <tr
+                      key={d.id}
+                      data-testid={`doc-${d.name}`}
+                      className={
+                        active ? 'is-active' : selected.includes(d.id) ? 'is-selected' : undefined
+                      }
+                    >
+                      <td>
+                        <Checkbox
+                          size="xs"
+                          aria-label={`Select ${d.name}`}
+                          checked={selected.includes(d.id)}
+                          onChange={(e) => {
+                            const on = e.currentTarget.checked;
+                            setSelected((s) => (on ? [...s, d.id] : s.filter((x) => x !== d.id)));
+                          }}
+                        />
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="apc-cell-link"
+                          aria-label={`Open ${d.name}`}
+                          onClick={() => setInspected({ id: d.id, tab: 'details' })}
                         >
-                          🔒
-                        </Text>
-                      )}
-                    </Table.Td>
-                    <Table.Td>
-                      <Badge variant="light" size="sm" tt="none">
-                        v{v.number}
-                      </Badge>
-                    </Table.Td>
-                    {attributes.map((a) => (
-                      <Table.Td key={a.id} data-testid={`attr-${d.name}-${a.name}`}>
-                        <AttributeValue attribute={a} value={d.attributes[a.id]} />
-                      </Table.Td>
-                    ))}
-                    <Table.Td>{formatBytes(v.sizeBytes)}</Table.Td>
-                    <Table.Td>
-                      <Text size="sm">{formatDateTime(v.createdAt)}</Text>
-                      <Text size="xs" c="dimmed">
-                        {v.uploadedBy.name}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      {/* PDF'ler dönüştürülmeden doğrudan pdf.js ile açılır (view-url yalnızca PDF) */}
-                      {isBrowserViewable(d.name) && (
-                        <Button
-                          size="compact-xs"
-                          variant="light"
-                          component={Link}
-                          to={`/projects/${project.id}/pdf/${v.id}`}
-                          aria-label={`${d.name} görüntüle`}
-                        >
-                          Görüntüle
-                        </Button>
-                      )}
-                      {v.derivatives.map((x) =>
-                        x.kind === 'fragments' && x.status === 'ready' ? (
-                          <Button
-                            key={x.kind}
-                            size="compact-xs"
-                            variant="light"
-                            component={Link}
-                            to={`/projects/${project.id}/view/${v.id}`}
-                            aria-label={`${d.name} görüntüle`}
+                          <span className="apc-cell-file-icon" aria-hidden>
+                            {extOf(d.name)}
+                          </span>
+                          <span className="apc-cell-file-text">
+                            <span className="apc-cell-file-name">{d.name}</span>
+                            <span className="apc-cell-file-meta">
+                              {d.lock ? `Locked by ${d.lock.by.name}` : v.uploadedBy.name}
+                            </span>
+                          </span>
+                        </button>
+                        {d.lock && (
+                          <span
+                            title={`Locked by ${d.lock.by.name}`}
+                            aria-label={`Locked: ${d.lock.by.name}`}
+                            role="img"
                           >
-                            Görüntüle
-                          </Button>
-                        ) : (
-                          <Badge
-                            key={x.kind}
-                            size="sm"
-                            variant="dot"
-                            color={DERIVATIVE_STATUS[x.status].color}
-                          >
-                            {DERIVATIVE_STATUS[x.status].label}
-                          </Badge>
-                        ),
-                      )}
-                    </Table.Td>
-                    <Table.Td>
-                      <DocumentMenu
-                        doc={d}
-                        level={level}
-                        userId={userId}
-                        onAction={(a) => {
-                          if (a === 'details') setDetailsOf(d.id);
-                          else if (a === 'activities') setActivitiesOf({ id: d.id, name: d.name });
-                          else if (a === 'lock' || a === 'unlock')
-                            run(ops.lockDocument.mutateAsync({ id: d.id, locked: a === 'lock' }));
-                          else if (a === 'delete') {
-                            if (
-                              window.confirm(
-                                `"${d.name}" silinsin mi? Silinenlerden geri yüklenebilir.`,
-                              )
-                            )
-                              run(ops.deleteDocument.mutateAsync(d.id));
-                          } else
-                            setDialog({
-                              kind:
-                                a === 'rename' ? 'renameDoc' : a === 'move' ? 'moveDoc' : 'copyDoc',
-                              doc: d,
-                            });
-                        }}
-                      />
-                    </Table.Td>
-                  </Table.Tr>
-                );
-              })}
-            </Table.Tbody>
-          </Table>
+                            <Icon name="lock" size={14} />
+                          </span>
+                        )}
+                      </td>
+                      <td>
+                        <Badge variant="light" size="sm" className="apc-mono">
+                          v{v.number}
+                        </Badge>
+                      </td>
+                      {attributes.map((a) => (
+                        <td key={a.id} data-testid={`attr-${d.name}-${a.name}`}>
+                          <AttributeValue attribute={a} value={d.attributes[a.id]} />
+                        </td>
+                      ))}
+                      <td className="is-mono">{formatBytes(v.sizeBytes)}</td>
+                      <td>
+                        <Text size="sm">{formatDateTime(v.createdAt)}</Text>
+                      </td>
+                      <td>
+                        <ViewCell doc={d} projectId={project.id} />
+                      </td>
+                      <td>
+                        <div className="apc-row-actions">
+                          <DocumentMenu
+                            doc={d}
+                            level={level}
+                            userId={userId}
+                            onAction={(a) => {
+                              if (a === 'details') setInspected({ id: d.id, tab: 'details' });
+                              else if (a === 'activities')
+                                setInspected({ id: d.id, tab: 'activity' });
+                              else if (a === 'lock' || a === 'unlock')
+                                run(
+                                  ops.lockDocument.mutateAsync({ id: d.id, locked: a === 'lock' }),
+                                );
+                              else if (a === 'delete') {
+                                if (
+                                  window.confirm(
+                                    `Delete "${d.name}"? You can restore it from Deleted items.`,
+                                  )
+                                )
+                                  run(ops.deleteDocument.mutateAsync(d.id));
+                              } else
+                                setDialog({
+                                  kind:
+                                    a === 'rename'
+                                      ? 'renameDoc'
+                                      : a === 'move'
+                                        ? 'moveDoc'
+                                        : 'copyDoc',
+                                  doc: d,
+                                });
+                            }}
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+          <BulkBar count={selectionCount} noun="item">
+            {downloadCount > 0 && (
+              <Button size="xs" variant="subtle" c="var(--sheet)" onClick={() => setZipOpen(true)}>
+                Download ({downloadCount})
+              </Button>
+            )}
+            {exportDocs.length > 0 && (
+              <Button
+                size="xs"
+                variant="subtle"
+                c="var(--sheet)"
+                onClick={() => setExportOpen(true)}
+              >
+                Export PDF ({exportDocs.length})
+              </Button>
+            )}
+            {editableSelected.length > 0 && attributes.length > 0 && (
+              <Button size="xs" variant="subtle" c="var(--sheet)" onClick={() => setBulkOpen(true)}>
+                Edit attributes ({editableSelected.length})
+              </Button>
+            )}
+            <Button size="xs" variant="subtle" c="var(--sheet)" onClick={clearSelection}>
+              Clear
+            </Button>
+          </BulkBar>
+        </div>
+        {inspected && inspectedDoc && (
+          <FileInspector
+            key={inspectedDoc.id}
+            doc={inspectedDoc}
+            projectId={project.id}
+            projectName={project.name}
+            tab={inspected.tab}
+            onTab={(tab) => setInspected({ id: inspectedDoc.id, tab })}
+            canDownload={canFolder(level, 'document.download')}
+            canMakeCurrent={can(inspectedDoc, 'makeCurrent')}
+            canSeeActivity={canSeeActivity}
+            onClose={() => setInspected(null)}
+          />
         )}
-      </Box>
+      </div>
 
       <CreateFolderModal parentId={folderId} opened={creating} onClose={() => setCreating(false)} />
-      <DocumentDetailsDrawer documentId={detailsOf} onClose={() => setDetailsOf(null)} />
       <PdfExportModal
         projectId={project.id}
         documents={exportDocs}
         opened={exportOpen}
         onClose={() => setExportOpen(false)}
-        onExported={() => {
-          setSelected([]);
-          setSelectedFolderIds([]);
-        }}
+        onExported={clearSelection}
       />
       <ZipDownloadModal
         projectId={project.id}
@@ -488,21 +533,13 @@ export function FolderBrowser() {
         folders={downloadFolders}
         opened={zipOpen}
         onClose={() => setZipOpen(false)}
-        onDownloaded={() => {
-          setSelected([]);
-          setSelectedFolderIds([]);
-        }}
+        onDownloaded={clearSelection}
       />
-      <FileActivityDrawer
-        document={activitiesOf}
-        projectName={project.name}
-        onClose={() => setActivitiesOf(null)}
-      />
-      {folder.data && (
+      {data && (
         <FolderAttributesModal
           projectId={project.id}
           folderId={folderId}
-          folderName={folder.data.folder.name}
+          folderName={data.folder.name}
           opened={attributesOpen}
           onClose={() => setAttributesOpen(false)}
         />
@@ -524,24 +561,6 @@ export function FolderBrowser() {
         folderId={permissionsOf}
         onClose={() => setPermissionsOf(null)}
       />
-      <VersionsDrawer
-        documentId={historyOf}
-        canDownload={canFolder(level, 'document.download')}
-        canMakeCurrent={(() => {
-          const d = folder.data?.documents.find((x) => x.id === historyOf);
-          return (
-            !!d &&
-            !!userId &&
-            decideDocumentAction(
-              level,
-              { createdById: d.createdById, lockedById: d.lock?.by.id ?? null },
-              userId,
-              'makeCurrent',
-            ) === 'ok'
-          );
-        })()}
-        onClose={() => setHistoryOf(null)}
-      />
       <TrashDrawer
         folderId={trashOpen ? folderId : null}
         level={level}
@@ -561,7 +580,172 @@ export function FolderBrowser() {
           onClose={closeDialog}
         />
       )}
-    </Stack>
+    </div>
+  );
+}
+
+function FolderRow({
+  folder: f,
+  to,
+  checked,
+  onCheck,
+  attributeCount,
+  onAction,
+}: {
+  folder: Folder;
+  to: string;
+  checked: boolean;
+  onCheck: (on: boolean) => void;
+  attributeCount: number;
+  onAction: (a: 'rename' | 'move' | 'delete') => void;
+}) {
+  return (
+    <tr data-testid={`folder-${f.name}`} className={checked ? 'is-selected' : undefined}>
+      <td>
+        <Checkbox
+          size="xs"
+          aria-label={`Select folder ${f.name}`}
+          checked={checked}
+          onChange={(e) => onCheck(e.currentTarget.checked)}
+        />
+      </td>
+      <td>
+        <Link to={to} className="apc-cell-link">
+          <span className="apc-cell-file-icon" aria-hidden>
+            <Icon name="folder" size={18} />
+          </span>
+          <span className="apc-cell-file-text">
+            <span className="apc-cell-file-name">{f.name}</span>
+            <span className="apc-cell-file-meta">Folder · {formatDate(f.createdAt)}</span>
+          </span>
+        </Link>
+      </td>
+      <td />
+      {Array.from({ length: attributeCount }, (_, i) => (
+        <td key={i} />
+      ))}
+      <td />
+      <td />
+      <td />
+      <td>
+        <div className="apc-row-actions">
+          <FolderMenu folder={f} onAction={onAction} />
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+/** PDF'ler doğrudan pdf.js ile, modeller hazır türevle açılır; dönüştürme sürerken durum */
+function ViewCell({ doc: d, projectId }: { doc: DocumentItem; projectId: string }) {
+  const v = d.latestVersion;
+  if (isBrowserViewable(d.name))
+    return (
+      <Button
+        size="compact-xs"
+        variant="light"
+        component={Link}
+        to={`/projects/${projectId}/pdf/${v.id}`}
+        aria-label={`View ${d.name}`}
+      >
+        View
+      </Button>
+    );
+  return (
+    <>
+      {v.derivatives.map((x) =>
+        x.kind === 'fragments' && x.status === 'ready' ? (
+          <Button
+            key={x.kind}
+            size="compact-xs"
+            variant="light"
+            component={Link}
+            to={`/projects/${projectId}/view/${v.id}`}
+            aria-label={`View ${d.name}`}
+          >
+            View
+          </Button>
+        ) : (
+          <Badge key={x.kind} size="sm" variant="dot" color={DERIVATIVE_STATUS[x.status].color}>
+            {DERIVATIVE_STATUS[x.status].label}
+          </Badge>
+        ),
+      )}
+    </>
+  );
+}
+
+/** Seçili dosyanın yüzen inspector'ı: ayrıntılar, sürümler, etkinlik */
+function FileInspector({
+  doc: d,
+  projectId,
+  projectName,
+  tab,
+  onTab,
+  canDownload,
+  canMakeCurrent,
+  canSeeActivity,
+  onClose,
+}: {
+  doc: DocumentItem;
+  projectId: string;
+  projectName: string;
+  tab: InspectorTab;
+  onTab: (t: InspectorTab) => void;
+  canDownload: boolean;
+  canMakeCurrent: boolean;
+  canSeeActivity: boolean;
+  onClose: () => void;
+}) {
+  const v = d.latestVersion;
+  const tabs: { value: InspectorTab; label: string; count?: number }[] = [
+    { value: 'details', label: 'Details' },
+    { value: 'versions', label: 'Versions', count: v.number },
+    ...(canSeeActivity ? [{ value: 'activity' as const, label: 'Activity' }] : []),
+  ];
+  const current = tabs.some((t) => t.value === tab) ? tab : 'details';
+  const viewTo = isBrowserViewable(d.name)
+    ? `/projects/${projectId}/pdf/${v.id}`
+    : v.derivatives.some((x) => x.kind === 'fragments' && x.status === 'ready')
+      ? `/projects/${projectId}/view/${v.id}`
+      : null;
+  return (
+    <Inspector
+      label={`File: ${d.name}`}
+      eyebrow={`v${v.number} · ${formatBytes(v.sizeBytes)}`}
+      title={d.name}
+      onClose={onClose}
+      tabs={
+        <Segmented
+          label="File sections"
+          size="sm"
+          options={tabs}
+          value={current}
+          onChange={onTab}
+        />
+      }
+      footer={
+        viewTo && (
+          <Button component={Link} to={viewTo} leftSection={<Icon name="eye" size={16} />}>
+            Open
+          </Button>
+        )
+      }
+    >
+      <Stack gap="sm" pt={4}>
+        {current === 'details' && <DocumentDetailsPanel documentId={d.id} />}
+        {current === 'versions' && (
+          <VersionsPanel
+            documentId={d.id}
+            canDownload={canDownload}
+            canMakeCurrent={canMakeCurrent}
+          />
+        )}
+        {current === 'activity' && (
+          <FileActivityPanel document={{ id: d.id, name: d.name }} projectName={projectName} />
+        )}
+      </Stack>
+    </Inspector>
   );
 }
 
@@ -588,7 +772,7 @@ function OperationDialog({
     case 'renameDoc':
       return (
         <NameModal
-          title="Dosyayı yeniden adlandır"
+          title="Rename file"
           initial={dialog.doc.name}
           schema={fileNameSchema}
           pending={ops.renameDocument.isPending}
@@ -600,7 +784,7 @@ function OperationDialog({
     case 'renameFolder':
       return (
         <NameModal
-          title="Klasörü yeniden adlandır"
+          title="Rename folder"
           initial={dialog.folder.name}
           schema={folderNameSchema}
           pending={ops.renameFolder.isPending}
@@ -612,11 +796,11 @@ function OperationDialog({
     case 'moveDoc':
     case 'copyDoc': {
       const m = dialog.kind === 'moveDoc' ? ops.moveDocument : ops.copyDocument;
-      const verb = dialog.kind === 'moveDoc' ? 'taşı' : 'kopyala';
+      const verb = dialog.kind === 'moveDoc' ? 'Move' : 'Copy';
       return (
         <FolderPickerModal
-          title={`"${dialog.doc.name}" dosyasını ${verb}`}
-          actionLabel={`Buraya ${verb}`}
+          title={`${verb} "${dialog.doc.name}"`}
+          actionLabel={`${verb} here`}
           rootFolderId={rootFolderId}
           startFolderId={folderId}
           required="document.upload"
@@ -631,8 +815,8 @@ function OperationDialog({
     case 'moveFolder':
       return (
         <FolderPickerModal
-          title={`"${dialog.folder.name}" klasörünü taşı`}
-          actionLabel="Buraya taşı"
+          title={`Move "${dialog.folder.name}"`}
+          actionLabel="Move here"
           rootFolderId={rootFolderId}
           startFolderId={folderId}
           required="folder.create"
@@ -676,11 +860,11 @@ function CreateFolderModal({
   };
 
   return (
-    <Modal opened={opened} onClose={close} title="Yeni klasör">
+    <Modal opened={opened} onClose={close} title="New folder">
       <form onSubmit={submit} noValidate>
         <Stack>
           <TextInput
-            label="Klasör adı"
+            label="Folder name"
             data-autofocus
             value={name}
             error={error}
@@ -689,10 +873,10 @@ function CreateFolderModal({
           <ErrorAlert error={create.error} />
           <Group justify="flex-end">
             <Button variant="default" onClick={close}>
-              Vazgeç
+              Cancel
             </Button>
             <Button type="submit" loading={create.isPending}>
-              Oluştur
+              Create
             </Button>
           </Group>
         </Stack>

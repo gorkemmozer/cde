@@ -24,16 +24,16 @@ describe('dosya etkinliği CSV', () => {
       ],
     });
     expect(csv.startsWith('\uFEFF')).toBe(true);
-    expect(csv).toContain(`"Dosya";"'=cmd.pdf"`);
-    expect(csv).toContain(`"Kullanıcı";"'@Ali"`);
-    expect(csv).toContain('"Etkinlik";"Görüntülendi"');
-    expect(csv).toContain('"Dönem";"2026-12-01 – …"');
-    expect(csv).toContain(`"Yeniden adlandırıldı";"'+Ali";"";"""-a.pdf"" → ""b.pdf"""`);
+    expect(csv).toContain(`"File";"'=cmd.pdf"`);
+    expect(csv).toContain(`"User";"'@Ali"`);
+    expect(csv).toContain('"Activity";"Viewed"');
+    expect(csv).toContain('"Period";"2026-12-01 – …"');
+    expect(csv).toContain(`"Renamed";"'+Ali";"";"""-a.pdf"" → ""b.pdf"""`);
   });
 
   it('dosya adı: proje, tarih ve saat; dosya sisteminde geçersiz karakterler değişir', () => {
     expect(activityFileName('A/B: P', new Date(2026, 0, 13, 11, 56, 6))).toBe(
-      'A_B_ P_dosya etkinliği_20260113_11.56.06.csv',
+      'A_B_ P_file activity_20260113_11.56.06.csv',
     );
   });
 });

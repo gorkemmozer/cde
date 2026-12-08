@@ -29,7 +29,7 @@ const TYPE_LABELS: Record<FileTypeFilter, string> = {
   rvt: 'Revit',
   skp: 'SketchUp',
   office: 'Office',
-  image: 'Görsel',
+  image: 'Image',
 };
 const TYPE_OPTIONS = (Object.keys(FILE_TYPE_FILTERS) as FileTypeFilter[]).map((value) => ({
   value,
@@ -62,8 +62,8 @@ export function SearchPage() {
     <Stack>
       <Group align="flex-end" gap="xs" wrap="wrap">
         <TextInput
-          label="Ad"
-          placeholder="Dosya veya klasör adı"
+          label="Name"
+          placeholder="File or folder name"
           defaultValue={query.q}
           key={query.q}
           onKeyDown={(e) => {
@@ -72,8 +72,8 @@ export function SearchPage() {
           w={260}
         />
         <Select
-          label="Tür"
-          placeholder="Tümü"
+          label="Type"
+          placeholder="All"
           data={TYPE_OPTIONS}
           value={query.type || null}
           onChange={(v) => setParam('type', v)}
@@ -81,8 +81,8 @@ export function SearchPage() {
           w={150}
         />
         <Select
-          label="Yükleyen"
-          placeholder="Herkes"
+          label="Uploaded by"
+          placeholder="Anyone"
           data={(members.data ?? []).map((m) => ({ value: m.userId, label: m.name ?? m.username }))}
           value={query.uploadedBy || null}
           onChange={(v) => setParam('uploadedBy', v)}
@@ -90,14 +90,14 @@ export function SearchPage() {
           w={180}
         />
         <TextInput
-          label="Başlangıç"
+          label="From"
           type="date"
           value={query.from}
           onChange={(e) => setParam('from', e.currentTarget.value || null)}
           w={150}
         />
         <TextInput
-          label="Bitiş"
+          label="To"
           type="date"
           value={query.to}
           onChange={(e) => setParam('to', e.currentTarget.value || null)}
@@ -105,31 +105,30 @@ export function SearchPage() {
         />
         {active && (
           <Button variant="subtle" size="sm" onClick={() => setParams({}, { replace: true })}>
-            Temizle
+            Clear
           </Button>
         )}
       </Group>
 
       <ErrorAlert error={search.error} />
-      {!active && (
-        <Text c="dimmed">Aramak için bir ad yazıp Enter'a basın veya bir filtre seçin.</Text>
-      )}
+      {!active && <Text c="dimmed">Type a name and press Enter, or choose a filter.</Text>}
       {active && search.isPending && <Skeleton h={120} />}
       {search.data && (
         <>
           <Text size="sm" c="dimmed" data-testid="search-summary">
-            {search.data.folders.length} klasör, {search.data.documents.length} dosya
-            {search.data.truncated && ' (ilk sonuçlar gösteriliyor; aramayı daraltın)'}
+            {search.data.folders.length} {search.data.folders.length === 1 ? 'folder' : 'folders'},{' '}
+            {search.data.documents.length} {search.data.documents.length === 1 ? 'file' : 'files'}
+            {search.data.truncated && ' (showing the first results; narrow your search)'}
           </Text>
           {search.data.folders.length + search.data.documents.length > 0 && (
             <Table highlightOnHover data-testid="search-results">
               <Table.Thead>
                 <Table.Tr>
-                  <Table.Th>Ad</Table.Th>
-                  <Table.Th>Konum</Table.Th>
-                  <Table.Th>Sürüm</Table.Th>
-                  <Table.Th>Boyut</Table.Th>
-                  <Table.Th>Son değişiklik</Table.Th>
+                  <Table.Th>Name</Table.Th>
+                  <Table.Th>Location</Table.Th>
+                  <Table.Th>Version</Table.Th>
+                  <Table.Th>Size</Table.Th>
+                  <Table.Th>Updated</Table.Th>
                   <Table.Th />
                 </Table.Tr>
               </Table.Thead>
@@ -138,7 +137,7 @@ export function SearchPage() {
                   <Table.Tr key={folder.id}>
                     <Table.Td>
                       <Anchor component={Link} to={folderLink(folder.id)}>
-                        📁 {folder.name}
+                        {folder.name}
                       </Anchor>
                     </Table.Td>
                     <Table.Td>
@@ -160,7 +159,7 @@ export function SearchPage() {
                       : null;
                   return (
                     <Table.Tr key={d.id} data-testid={`result-${d.name}`}>
-                      <Table.Td>📄 {d.name}</Table.Td>
+                      <Table.Td>{d.name}</Table.Td>
                       <Table.Td>
                         <PathCrumbs path={path} link={folderLink} />
                       </Table.Td>
@@ -183,9 +182,9 @@ export function SearchPage() {
                             variant="light"
                             component={Link}
                             to={viewTo}
-                            aria-label={`${d.name} görüntüle`}
+                            aria-label={`View ${d.name}`}
                           >
-                            Görüntüle
+                            View
                           </Button>
                         )}
                       </Table.Td>

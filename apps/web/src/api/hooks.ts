@@ -175,12 +175,13 @@ export function useCreateProject() {
   });
 }
 
-export function useFolder(folderId: string) {
+/** Klasör içeriği; `null` sorguyu kapatır (ör. kapalı ağaç düğümü) */
+export function useFolder(folderId: string | null) {
   const { getToken, enabled } = useToken();
   return useQuery({
-    queryKey: queryKeys.folder(folderId),
+    queryKey: queryKeys.folder(folderId ?? ''),
     queryFn: () => apiFetch(`/folders/${folderId}`, getToken, (d) => folderContentsSchema.parse(d)),
-    enabled,
+    enabled: enabled && folderId !== null,
     // Dönüştürme sürerken durum rozetleri güncel kalsın
     refetchInterval: (q) =>
       q.state.data?.documents.some((d) =>

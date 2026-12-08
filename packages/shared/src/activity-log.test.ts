@@ -46,7 +46,7 @@ describe('işlem kaydı', () => {
     expect(activityDetails('document.rename', { from: 'a', to: 'b' })).toBe('"a" → "b"');
     expect(activityDetails('version.restore', { from: 1, number: 3 })).toBe('v1 → v3');
     expect(activityDetails('folder.permission.set', { level: 'download' })).toBe(
-      'Seviye: Görüntüle + İndir',
+      'Seviye: View + download',
     );
     expect(activityDetails('download.zip', { files: 12 })).toBe('12 dosya');
     expect(activityDetails('document.unlock', { reason: 'member_removed' })).toBe(

@@ -48,12 +48,12 @@ export function FolderPermissionsDrawer({
       onClose={onClose}
       position="right"
       size="xl"
-      title={panel.data ? `Yetkiler: ${panel.data.folder.name}` : 'Yetkiler'}
+      title={panel.data ? `Permissions: ${panel.data.folder.name}` : 'Permissions'}
     >
       <Stack>
         <Text size="sm" c="dimmed">
-          Yetki bu klasöre ve tüm alt klasörlerine uygulanır; alt klasörde yalnızca yükseltilebilir.
-          Proje yöneticileri her klasörde &quot;Yönet&quot; yetkisine sahiptir.
+          A permission applies to this folder and all its subfolders; in a subfolder it can only be
+          raised. Project admins have &quot;Manage&quot; on every folder.
         </Text>
         <ErrorAlert error={error} />
         {folderId && (
@@ -69,15 +69,15 @@ export function FolderPermissionsDrawer({
         )}
         {panel.isPending && <Skeleton h={120} />}
         {panel.data && panel.data.rows.length === 0 && (
-          <Text c="dimmed">Bu klasörde yönetici dışında kimsenin yetkisi yok.</Text>
+          <Text c="dimmed">No one but the admins has permissions on this folder.</Text>
         )}
         {panel.data && panel.data.rows.length > 0 && (
           <Table>
             <Table.Thead>
               <Table.Tr>
-                <Table.Th>Hedef</Table.Th>
-                <Table.Th>Yetki</Table.Th>
-                <Table.Th>Kaynak</Table.Th>
+                <Table.Th>Who</Table.Th>
+                <Table.Th>Permission</Table.Th>
+                <Table.Th>Source</Table.Th>
                 <Table.Th />
               </Table.Tr>
             </Table.Thead>
@@ -129,7 +129,7 @@ function PermissionRow({
       </Table.Td>
       <Table.Td>
         <Select
-          aria-label={`${row.name} yetkisi`}
+          aria-label={`${row.name} permission`}
           data={levelOptions(row.inheritedLevel)}
           value={row.level}
           allowDeselect={false}
@@ -139,10 +139,10 @@ function PermissionRow({
       </Table.Td>
       <Table.Td>
         <Text size="sm">
-          {row.ownLevel && 'Bu klasör'}
+          {row.ownLevel && 'This folder'}
           {row.ownLevel && row.inheritedFrom && ' · '}
           {row.inheritedFrom &&
-            `Devralındı: ${row.inheritedFrom.name} (${FOLDER_LEVEL_LABELS[row.inheritedLevel ?? 'none']})`}
+            `Inherited: ${row.inheritedFrom.name} (${FOLDER_LEVEL_LABELS[row.inheritedLevel ?? 'none']})`}
         </Text>
       </Table.Td>
       <Table.Td>
@@ -151,10 +151,10 @@ function PermissionRow({
             size="xs"
             variant="subtle"
             color="red"
-            aria-label={`${row.name} yetkisini kaldır`}
+            aria-label={`Remove permission for ${row.name}`}
             onClick={onRemove}
           >
-            Kaldır
+            Remove
           </Button>
         )}
       </Table.Td>
@@ -201,8 +201,8 @@ function AddPermission({
   return (
     <Group align="flex-end">
       <Select
-        label="Hedef türü"
-        aria-label="Yetki hedef türü"
+        label="Type"
+        aria-label="Permission target type"
         data={TYPE_OPTIONS}
         value={type}
         allowDeselect={false}
@@ -216,19 +216,19 @@ function AddPermission({
       {type !== 'all' && (
         <Select
           label={PRINCIPAL_TYPE_LABELS[type]}
-          aria-label="Yetki hedefi"
+          aria-label="Permission target"
           data={targets}
           value={target}
           onChange={setTarget}
           searchable
-          placeholder="Seçin"
-          nothingFoundMessage="Bulunamadı"
+          placeholder="Choose"
+          nothingFoundMessage="Nothing found"
           w={220}
         />
       )}
       <Select
-        label="Yetki"
-        aria-label="Verilecek yetki"
+        label="Permission"
+        aria-label="Permission to grant"
         data={options}
         value={options.some((o) => o.value === level) ? level : (options[0]?.value ?? null)}
         allowDeselect={false}
@@ -246,7 +246,7 @@ function AddPermission({
               .catch(() => undefined); // hata panelde gösterilir
         }}
       >
-        Yetki ver
+        Grant
       </Button>
     </Group>
   );

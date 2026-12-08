@@ -23,10 +23,10 @@ export const pdfExportOptionsSchema = z.object({
 export type PdfExportOptions = z.infer<typeof pdfExportOptionsSchema>;
 
 export const PDF_EXPORT_OPTION_LABELS: Record<keyof PdfExportOptions, string> = {
-  publishedMarkups: 'Yayımlanmış işaretlemeler',
-  unpublishedMarkups: 'Yayımlanmamış işaretlemelerim',
-  publishedIssues: 'Yayımlanmış Issue pinleri',
-  unpublishedIssues: 'Taslak Issue pinleri',
+  publishedMarkups: 'Published markups',
+  unpublishedMarkups: 'My unpublished markups',
+  publishedIssues: 'Published issue pins',
+  unpublishedIssues: 'Draft issue pins',
 };
 
 export const createPdfExportSchema = z.object({

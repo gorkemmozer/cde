@@ -16,7 +16,6 @@ import {
 import {
   Badge,
   Button,
-  Drawer,
   Group,
   Modal,
   MultiSelect,
@@ -48,7 +47,11 @@ export function SubscriptionButton({
   const { query } = useFolderSubscription(folderId);
   const [open, setOpen] = useState(false);
   const s = query.data;
-  const label = s?.own ? 'Abone olundu' : s?.inheritedFrom ? 'Abone (üst klasör)' : 'Abone ol';
+  const label = s?.own
+    ? 'Subscribed'
+    : s?.inheritedFrom
+      ? 'Subscribed (parent folder)'
+      : 'Subscribe';
   return (
     <>
       <Button
@@ -59,7 +62,7 @@ export function SubscriptionButton({
       >
         {label}
       </Button>
-      <Modal opened={open} onClose={() => setOpen(false)} title={`Abonelik: ${folderName}`}>
+      <Modal opened={open} onClose={() => setOpen(false)} title={`Subscription: ${folderName}`}>
         {/* Form açılışta kurulur; kayıt sonrası veri yenilenince yeniden kurulmaz (onSuccess kaybolur) */}
         {open && s && <SubscriptionForm folderId={folderId} onDone={() => setOpen(false)} />}
       </Modal>
@@ -75,19 +78,19 @@ function SubscriptionForm({ folderId, onDone }: { folderId: string; onDone: () =
   return (
     <Stack>
       <Text size="sm">
-        Bu klasöre dosya yüklendiğinde (yeni sürüm dahil) ya da kopyalandığında bildirim ve e-posta
-        alırsınız.
+        You get a notification and an email when files are uploaded to this folder (new versions
+        included) or copied into it.
       </Text>
       {s.inheritedFrom && (
         <Text size="sm" c="dimmed">
-          "{s.inheritedFrom.name}" klasörüne alt klasörleriyle abonesiniz; bu klasörden de bildirim
-          alıyorsunuz.
+          You are subscribed to "{s.inheritedFrom.name}" with its subfolders, so you already get
+          notifications from this folder.
         </Text>
       )}
-      <Radio.Group value={scope} onChange={setScope} label="Kapsam">
+      <Radio.Group value={scope} onChange={setScope} label="Scope">
         <Stack gap={6} mt={6}>
-          <Radio value="this" label="Yalnızca bu klasör" />
-          <Radio value="all" label="Bu klasör ve tüm alt klasörleri" />
+          <Radio value="this" label="This folder only" />
+          <Radio value="all" label="This folder and all its subfolders" />
         </Stack>
       </Radio.Group>
       <ErrorAlert error={subscribe.error ?? unsubscribe.error} />
@@ -99,14 +102,14 @@ function SubscriptionForm({ folderId, onDone }: { folderId: string; onDone: () =
             loading={unsubscribe.isPending}
             onClick={() => unsubscribe.mutate(undefined, { onSuccess: onDone })}
           >
-            Aboneliği bırak
+            Unsubscribe
           </Button>
         ) : (
           <span />
         )}
         <Group>
           <Button variant="default" onClick={onDone}>
-            Vazgeç
+            Cancel
           </Button>
           <Button
             loading={subscribe.isPending}
@@ -114,7 +117,7 @@ function SubscriptionForm({ folderId, onDone }: { folderId: string; onDone: () =
               subscribe.mutate({ includeSubfolders: scope === 'all' }, { onSuccess: onDone })
             }
           >
-            {s.own ? 'Kaydet' : 'Abone ol'}
+            {s.own ? 'Save' : 'Subscribe'}
           </Button>
         </Group>
       </Group>
@@ -131,11 +134,11 @@ const ACTION_OPTIONS = FILE_ACTIVITY_ACTIONS.map((value) => ({
 const PERIODS: ActivityPeriod[] = ['week', 'month', 'quarter', 'older'];
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** Forma'daki ad: "<proje>_dosya etkinliği_20260113_11.56.06.csv" */
+/** Ad: "<proje>_file activity_20260113_11.56.06.csv" */
 export function activityFileName(projectName: string, now = new Date()) {
   const date = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
   const time = `${pad(now.getHours())}.${pad(now.getMinutes())}.${pad(now.getSeconds())}`;
-  return `${projectName.replace(/[\\/:*?"<>|]/g, '_')}_dosya etkinliği_${date}_${time}.csv`;
+  return `${projectName.replace(/[\\/:*?"<>|]/g, '_')}_file activity_${date}_${time}.csv`;
 }
 
 export function activityCsv(input: {
@@ -148,15 +151,15 @@ export function activityCsv(input: {
   to: string;
 }) {
   const n = neutralizeFormula;
-  const all = (xs: string[]) => (xs.length ? xs.map(n).join(', ') : 'Tümü');
+  const all = (xs: string[]) => (xs.length ? xs.map(n).join(', ') : 'All');
   return csvTable([
-    ['Proje', n(input.projectName)],
-    ['Dosya', n(input.fileName)],
-    ['Kullanıcı', all(input.actors)],
-    ['Etkinlik', all(input.actions.map((a) => FILE_ACTIVITY_LABELS[a]))],
-    ['Dönem', input.from || input.to ? `${input.from || '…'} – ${input.to || '…'}` : 'Tümü'],
+    ['Project', n(input.projectName)],
+    ['File', n(input.fileName)],
+    ['User', all(input.actors)],
+    ['Activity', all(input.actions.map((a) => FILE_ACTIVITY_LABELS[a]))],
+    ['Period', input.from || input.to ? `${input.from || '…'} – ${input.to || '…'}` : 'All'],
     [],
-    ['Tarih', 'Etkinlik', 'Kullanıcı', 'Sürüm', 'Ayrıntı'],
+    ['Date', 'Activity', 'User', 'Version', 'Details'],
     ...input.items.map((a) => [
       formatDateTime(a.at),
       FILE_ACTIVITY_LABELS[a.action],
@@ -167,29 +170,8 @@ export function activityCsv(input: {
   ]);
 }
 
-export function FileActivityDrawer({
-  document,
-  projectName,
-  onClose,
-}: {
-  document: { id: string; name: string } | null;
-  projectName: string;
-  onClose: () => void;
-}) {
-  return (
-    <Drawer
-      opened={!!document}
-      onClose={onClose}
-      position="right"
-      size="lg"
-      title={document ? `Etkinlikler: ${document.name}` : 'Etkinlikler'}
-    >
-      {document && <ActivityBody key={document.id} document={document} projectName={projectName} />}
-    </Drawer>
-  );
-}
-
-function ActivityBody({
+/** Dosya etkinlikleri (inspector bölümü): süzgeç, dönemlere göre liste, CSV */
+export function FileActivityPanel({
   document,
   projectName,
 }: {
@@ -219,9 +201,9 @@ function ActivityBody({
   return (
     <Stack>
       <ErrorAlert error={list.error} />
-      <Group grow align="flex-end">
+      <Stack gap="xs">
         <MultiSelect
-          label="Kişi"
+          label="Person"
           data={actorOptions}
           value={actors}
           onChange={setActors}
@@ -229,17 +211,17 @@ function ActivityBody({
           searchable
         />
         <MultiSelect
-          label="Etkinlik"
+          label="Activity"
           data={ACTION_OPTIONS}
           value={actions}
           onChange={(v) => setActions(v as FileActivityAction[])}
           clearable
           searchable
         />
-      </Group>
+      </Stack>
       <Group grow align="flex-end">
         <TextInput
-          label="Başlangıç"
+          label="From"
           type="date"
           value={from}
           onChange={(e) => {
@@ -248,7 +230,7 @@ function ActivityBody({
           }}
         />
         <TextInput
-          label="Bitiş"
+          label="To"
           type="date"
           value={to}
           onChange={(e) => {
@@ -259,8 +241,8 @@ function ActivityBody({
       </Group>
       <Group justify="space-between">
         <Text size="sm" c="dimmed" data-testid="activity-count">
-          {shown.length} etkinlik
-          {list.data?.truncated && ' (yalnızca en yeni kayıtlar)'}
+          {shown.length} {shown.length === 1 ? 'event' : 'events'}
+          {list.data?.truncated && ' (most recent only)'}
         </Text>
         <Group gap="xs">
           {filtered && (
@@ -274,7 +256,7 @@ function ActivityBody({
                 setTo('');
               }}
             >
-              Süzgeci temizle
+              Clear filters
             </Button>
           )}
           <Button
@@ -301,14 +283,14 @@ function ActivityBody({
               )
             }
           >
-            Dışa aktar (CSV)
+            Export CSV
           </Button>
         </Group>
       </Group>
       {list.isPending && <Skeleton h={160} />}
       {list.data && shown.length === 0 && (
         <Text size="sm" c="dimmed">
-          Etkinlik yok.
+          No activity.
         </Text>
       )}
       {PERIODS.map((p) => {

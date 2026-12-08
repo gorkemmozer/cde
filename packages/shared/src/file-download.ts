@@ -13,18 +13,18 @@ export const NAME_DELIMITERS = ['_', '-', '.'] as const;
 export const nameDelimiterSchema = z.enum(NAME_DELIMITERS);
 export type NameDelimiter = z.infer<typeof nameDelimiterSchema>;
 export const NAME_DELIMITER_LABELS: Record<NameDelimiter, string> = {
-  _: 'Alt çizgi (_)',
-  '-': 'Tire (-)',
-  '.': 'Nokta (.)',
+  _: 'Underscore (_)',
+  '-': 'Hyphen (-)',
+  '.': 'Full stop (.)',
 };
 
 export const SYSTEM_NAME_ATTRIBUTES = ['version', 'updatedAt', 'updatedBy', 'size'] as const;
 export type SystemNameAttribute = (typeof SYSTEM_NAME_ATTRIBUTES)[number];
 export const SYSTEM_NAME_ATTRIBUTE_LABELS: Record<SystemNameAttribute, string> = {
-  version: 'Sürüm',
-  updatedAt: 'Son değişiklik',
-  updatedBy: 'Sürümü ekleyen',
-  size: 'Boyut',
+  version: 'Version',
+  updatedAt: 'Updated',
+  updatedBy: 'Uploaded by',
+  size: 'Size',
 };
 
 export const nameAttributeSchema = z.discriminatedUnion('kind', [

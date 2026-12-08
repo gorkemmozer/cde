@@ -116,12 +116,12 @@ export function folderLevels(
 }
 
 export const FOLDER_LEVEL_LABELS: Record<FolderLevel, string> = {
-  none: 'Erişim yok',
-  view: 'Yalnızca görüntüle',
-  download: 'Görüntüle + İndir',
-  upload: 'Oluştur + Yükle',
-  edit: 'Düzenle',
-  manage: 'Yönet',
+  none: 'No access',
+  view: 'View only',
+  download: 'View + download',
+  upload: 'Create + upload',
+  edit: 'Edit',
+  manage: 'Manage',
 };
 
 /** Sistem düzeyi yetkiler Keycloak realm rollerinden gelir. */

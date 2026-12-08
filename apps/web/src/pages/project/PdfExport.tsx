@@ -28,7 +28,7 @@ export function PdfExportModal({
   onExported: () => void;
 }) {
   return (
-    <Modal opened={opened} onClose={onClose} title="PDF olarak dışa aktar">
+    <Modal opened={opened} onClose={onClose} title="Export as PDF">
       {opened && (
         <ExportForm
           projectId={projectId}
@@ -67,10 +67,11 @@ function ExportForm({
         {documents.length === 1
           ? `"${documents[0]?.name}" PDF olarak iner.`
           : `${documents.length} PDF tek ZIP olarak iner.`}{' '}
-        Seçilen işaretlemeler ve Issue pinleri sayfalara işlenir; her dosyanın güncel sürümü alınır.
+        The chosen markups and issue pins are drawn onto the pages. The current version of each file
+        is used.
       </Text>
       <Checkbox
-        label="Tümünü seç"
+        label="Select all"
         checked={all}
         indeterminate={some && !all}
         onChange={(e) => {
@@ -94,13 +95,13 @@ function ExportForm({
       <NameFormatFields format={format} sample={documents[0]?.name ?? 'Dosya.pdf'} />
       {tooMany && (
         <Text size="sm" c="red">
-          Tek seferde en çok {PDF_EXPORT_LIMITS.files} dosya dışa aktarılabilir.
+          You can export up to {PDF_EXPORT_LIMITS.files} files at a time.
         </Text>
       )}
       <ErrorAlert error={exporter.error} />
       <Group justify="flex-end">
         <Button variant="default" onClick={onCancel}>
-          Vazgeç
+          Cancel
         </Button>
         <Button
           loading={exporter.isPending}
@@ -117,7 +118,7 @@ function ExportForm({
             )
           }
         >
-          Dışa aktar
+          Export
         </Button>
       </Group>
     </Stack>

@@ -84,29 +84,30 @@ describe('yetki bazlı görünürlük', () => {
   it('"Görüntüle + İndir" klasör ve dosya ekleyemez; "Oluştur + Yükle" ekler', async () => {
     mockApi(atRoot(false, [200, root('download')]));
     const { unmount } = renderWithProviders(<AppRoutes />, { route: `/projects/${P}` });
-    expect(await screen.findByText('Bu klasör boş.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Yeni klasör' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Dosya yükle' })).not.toBeInTheDocument();
+    expect(await screen.findByText('This folder is empty')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New folder' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Upload files' })).not.toBeInTheDocument();
     unmount();
 
     mockApi(atRoot(false, [200, root('upload')]));
     renderWithProviders(<AppRoutes />, { route: `/projects/${P}` });
-    expect(await screen.findByRole('button', { name: 'Yeni klasör' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Dosya yükle' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'New folder' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Upload files' })).toBeInTheDocument();
   });
 
   it('yetkisi olmayan üye kökte bilgilendirilir; yolda kalan klasörde içerik yok uyarısı', async () => {
     mockApi(atRoot(false, [404, { error: 'not_found', message: 'Klasör bulunamadı' }]));
     const { unmount } = renderWithProviders(<AppRoutes />, { route: `/projects/${P}` });
-    expect(await screen.findByText(/size henüz klasör yetkisi verilmedi/)).toBeInTheDocument();
+    expect(await screen.findByText(/haven't been given access to any folder/)).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     unmount();
 
     mockApi(atRoot(false, [200, root('none', [folder(SUB, 'Statik', 'view')])]));
     renderWithProviders(<AppRoutes />, { route: `/projects/${P}` });
-    expect(await screen.findByText(/içeriğini görme yetkiniz yok/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Statik/ })).toBeInTheDocument();
-    expect(screen.queryByText('Bu klasör boş.')).not.toBeInTheDocument();
+    expect(await screen.findByText(/can't see the contents of this folder/)).toBeInTheDocument();
+    const list = screen.getByRole('table', { name: 'Folder contents' });
+    expect(within(list).getByRole('link', { name: /Statik/ })).toBeInTheDocument();
+    expect(screen.queryByText('This folder is empty')).not.toBeInTheDocument();
   });
 
   it('yönetici olmayan üye ekleyemez ve üyeleri değiştiremez; şirket ve roller görünür', async () => {
@@ -126,11 +127,12 @@ describe('yetki bazlı görünürlük', () => {
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
   });
 
-  it('"Yetkiler" yalnızca "Yönet" seviyesinde; panel devralınanı gösterir, düşük seviye seçilemez', async () => {
+  it('"Permissions" yalnızca "Manage" seviyesinde; panel devralınanı gösterir, düşük seviye seçilemez', async () => {
     mockApi(atRoot(false, [200, root('edit')]));
     const { unmount } = renderWithProviders(<AppRoutes />, { route: `/projects/${P}` });
-    expect(await screen.findByRole('button', { name: 'Yeni klasör' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Yetkiler' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'New folder' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Folder actions' }));
+    expect(screen.queryByRole('menuitem', { name: 'Permissions' })).not.toBeInTheDocument();
     unmount();
 
     mockApi({
@@ -157,19 +159,22 @@ describe('yetki bazlı görünürlük', () => {
       'GET /api/roles': [200, []],
     });
     renderWithProviders(<AppRoutes />, { route: `/projects/${P}` });
-    await userEvent.click(await screen.findByRole('button', { name: 'Yetkiler' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Folder actions' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Permissions' }));
     const row = await screen.findByTestId('permission-Yapı Çelik A.Ş.');
-    expect(row).toHaveTextContent('Devralındı: Statik (Oluştur + Yükle)');
+    expect(row).toHaveTextContent('Inherited: Statik (Create + upload)');
     // Kendi girdisi yok: kaldırılamaz
-    expect(screen.queryByRole('button', { name: 'Yapı Çelik A.Ş. yetkisini kaldır' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Remove permission for Yapı Çelik A.Ş.' }),
+    ).toBeNull();
     // Mantine tüm Select'lerin seçeneklerini DOM'da tutar: bu kutunun listesine bakılır
-    const select = screen.getByRole('combobox', { name: 'Yapı Çelik A.Ş. yetkisi' });
+    const select = screen.getByRole('combobox', { name: 'Yapı Çelik A.Ş. permission' });
     await userEvent.click(select);
     const listbox = document.getElementById(select.getAttribute('aria-controls') ?? '');
     const options = within(listbox as HTMLElement)
       .getAllByRole('option', { hidden: true })
       .map((o) => o.textContent);
-    expect(options).toEqual(['Oluştur + Yükle', 'Düzenle', 'Yönet']);
+    expect(options).toEqual(['Create + upload', 'Edit', 'Manage']);
   });
 
   it('"Permission report" yalnızca proje yöneticisine görünür', async () => {
@@ -238,7 +243,7 @@ describe('yetki bazlı görünürlük', () => {
     renderWithProviders(<AppRoutes />, { route: `/projects/${P}` });
     // Açılan menünün kendi listesi (kapanan menü geçiş sırasında DOM'da kalır)
     const items = async (name: string) => {
-      const button = await screen.findByRole('button', { name: `${name} işlemleri` });
+      const button = await screen.findByRole('button', { name: `Actions for ${name}` });
       await userEvent.click(button);
       const dropdown = await waitFor(() => {
         const el = document.getElementById(button.getAttribute('aria-controls') ?? '');
@@ -251,10 +256,11 @@ describe('yetki bazlı görünürlük', () => {
       await userEvent.keyboard('{Escape}');
       return list;
     };
-    expect(await items('benim.pdf')).toEqual(['Ayrıntılar', 'Yeniden adlandır', 'Kopyala', 'Sil']);
-    expect(await items('onun.pdf')).toEqual(['Ayrıntılar', 'Kopyala']);
-    expect(screen.getByLabelText('Kilitli: Veli')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Silinenler' })).toBeInTheDocument();
+    expect(await items('benim.pdf')).toEqual(['Details', 'Rename', 'Copy', 'Delete']);
+    expect(await items('onun.pdf')).toEqual(['Details', 'Copy']);
+    expect(screen.getByLabelText('Locked: Veli')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Folder actions' }));
+    expect(await screen.findByRole('menuitem', { name: 'Deleted items' })).toBeInTheDocument();
   });
 
   it('API hatası Türkçe mesajla gösterilir', async () => {

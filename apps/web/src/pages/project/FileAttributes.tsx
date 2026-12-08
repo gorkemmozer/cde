@@ -13,11 +13,9 @@ import {
   Badge,
   Button,
   Checkbox,
-  Drawer,
   Group,
   Modal,
   Select,
-  SimpleGrid,
   Skeleton,
   Stack,
   Switch,
@@ -25,7 +23,6 @@ import {
   Text,
   Textarea,
   TextInput,
-  Title,
 } from '@mantine/core';
 import { useState } from 'react';
 import {
@@ -36,6 +33,7 @@ import {
   useFolderAttributes,
 } from '../../api/hooks.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
+import { PropertyList } from '../../components/apc/PropertyList.js';
 import { formatBytes, formatDateTime } from '../../labels.js';
 
 /** Özniteliğin türüne göre giriş; boş değer null */
@@ -86,7 +84,7 @@ export function AttributeInput({
   );
 }
 
-/** Listede değer: tarih Türkçe biçimde; zorunlu ve boşsa "Eksik" */
+/** Listede değer: tarih gün/ay/yıl; zorunlu ve boşsa "Missing" */
 export function AttributeValue({
   attribute: a,
   value,
@@ -97,14 +95,14 @@ export function AttributeValue({
   if (!value)
     return a.required ? (
       <Text size="sm" c="red" fw={600}>
-        Eksik
+        Missing
       </Text>
     ) : (
       <Text size="sm" c="dimmed">
         —
       </Text>
     );
-  return <Text size="sm">{a.kind === 'date' ? value.split('-').reverse().join('.') : value}</Text>;
+  return <Text size="sm">{a.kind === 'date' ? value.split('-').reverse().join('/') : value}</Text>;
 }
 
 // --- Proje ayarları: tanımlar ---
@@ -125,17 +123,17 @@ export function FileAttributeSettings({ projectId }: { projectId: string }) {
   const m = useFileAttributeMutations(projectId);
   const [editing, setEditing] = useState<FileAttribute | 'new' | null>(null);
   return (
-    <Stack aria-label="Dosya öznitelikleri">
+    <Stack aria-label="File attributes">
       <ErrorAlert error={list.error ?? m.remove.error} />
       {list.isPending && <Skeleton h={60} />}
       {(list.data ?? []).length > 0 && (
         <Table>
           <Table.Thead>
             <Table.Tr>
-              <Table.Th>Ad</Table.Th>
-              <Table.Th>Tür</Table.Th>
-              <Table.Th>Değerler</Table.Th>
-              <Table.Th>Açıklama</Table.Th>
+              <Table.Th>Name</Table.Th>
+              <Table.Th>Type</Table.Th>
+              <Table.Th>Values</Table.Th>
+              <Table.Th>Description</Table.Th>
               <Table.Th />
             </Table.Tr>
           </Table.Thead>
@@ -149,13 +147,13 @@ export function FileAttributeSettings({ projectId }: { projectId: string }) {
                 <Table.Td>
                   <Group gap={4} wrap="nowrap">
                     <Button size="compact-xs" variant="subtle" onClick={() => setEditing(a)}>
-                      Düzenle
+                      Edit
                     </Button>
                     <ActionIcon
                       size="xs"
                       variant="subtle"
                       color="red"
-                      aria-label={`${a.name} özniteliğini sil`}
+                      aria-label={`Delete attribute ${a.name}`}
                       onClick={() => m.remove.mutate(a.id)}
                     >
                       ×
@@ -169,13 +167,13 @@ export function FileAttributeSettings({ projectId }: { projectId: string }) {
       )}
       <Group>
         <Button variant="default" onClick={() => setEditing('new')}>
-          Öznitelik oluştur
+          Create attribute
         </Button>
       </Group>
       <Modal
         opened={editing !== null}
         onClose={() => setEditing(null)}
-        title={editing === 'new' ? 'Yeni öznitelik' : `Öznitelik: ${editing?.name ?? ''}`}
+        title={editing === 'new' ? 'New attribute' : `Attribute: ${editing?.name ?? ''}`}
       >
         {editing && (
           <AttributeForm
@@ -208,7 +206,7 @@ function AttributeForm({
   return (
     <Stack>
       <TextInput
-        label="Ad"
+        label="Name"
         data-autofocus
         value={name}
         onChange={(e) => {
@@ -217,19 +215,19 @@ function AttributeForm({
         }}
       />
       <Select
-        label="Tür"
-        aria-label="Öznitelik türü"
+        label="Type"
+        aria-label="Attribute type"
         data={KIND_OPTIONS}
         value={kind}
         allowDeselect={false}
         disabled={!!attribute}
-        description={attribute ? 'Tür oluşturulduktan sonra değiştirilemez' : undefined}
+        description={attribute ? "The type can't be changed after it is created" : undefined}
         onChange={(k) => k && setKind(k as FileAttributeKind)}
       />
       {kind === 'list' && (
         <Textarea
-          label="Değerler"
-          description="Her satıra bir değer"
+          label="Values"
+          description="One value per line"
           autosize
           minRows={3}
           value={options}
@@ -240,7 +238,7 @@ function AttributeForm({
         />
       )}
       <TextInput
-        label="Açıklama"
+        label="Description"
         value={description}
         onChange={(e) => {
           const v = e.currentTarget.value;
@@ -250,7 +248,7 @@ function AttributeForm({
       <ErrorAlert error={save.error} />
       <Group justify="flex-end">
         <Button variant="default" onClick={onDone}>
-          Vazgeç
+          Cancel
         </Button>
         <Button
           loading={save.isPending}
@@ -265,7 +263,7 @@ function AttributeForm({
             else m.create.mutate({ ...body, kind }, { onSuccess: onDone });
           }}
         >
-          Kaydet
+          Save
         </Button>
       </Group>
     </Stack>
@@ -294,7 +292,7 @@ export function FolderAttributesModal({
   const all = useFileAttributes(projectId);
   const f = useFolderAttributes(opened ? folderId : null);
   return (
-    <Modal opened={opened} onClose={onClose} title={`Öznitelikler: ${folderName}`} size="lg">
+    <Modal opened={opened} onClose={onClose} title={`Attributes: ${folderName}`} size="lg">
       {(f.query.isPending || all.isPending) && <Skeleton h={120} />}
       <ErrorAlert error={f.query.error ?? all.error} />
       {f.query.data && all.data && (
@@ -336,8 +334,8 @@ function FolderAttributesForm({
       <Switch
         label={
           settings.inheritedFrom
-            ? `Üst klasörden devral (${settings.inheritedFrom.name})`
-            : 'Üst klasörden devral'
+            ? `Inherit from parent folder (${settings.inheritedFrom.name})`
+            : 'Inherit from parent folder'
         }
         checked={inherit}
         disabled={!settings.canManage && settings.own}
@@ -348,16 +346,16 @@ function FolderAttributesForm({
       />
       {attributes.length === 0 && (
         <Text size="sm" c="dimmed">
-          Projede öznitelik yok; proje yöneticisi Ayarlar'dan oluşturur.
+          The project has no attributes yet. A project admin creates them in Project settings.
         </Text>
       )}
       {!inherit && (
         <Table>
           <Table.Thead>
             <Table.Tr>
-              <Table.Th>Öznitelik</Table.Th>
-              <Table.Th>Klasörde</Table.Th>
-              <Table.Th>Zorunlu</Table.Th>
+              <Table.Th>Attribute</Table.Th>
+              <Table.Th>In folder</Table.Th>
+              <Table.Th>Required</Table.Th>
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -371,7 +369,7 @@ function FolderAttributesForm({
                 </Table.Td>
                 <Table.Td>
                   <Checkbox
-                    aria-label={`${a.name} klasörde`}
+                    aria-label={`${a.name} in folder`}
                     checked={has(a.id)}
                     // Var olanı çıkarmak Yönet ister (Forma)
                     disabled={has(a.id) && was(a.id) && !settings.canManage}
@@ -387,7 +385,7 @@ function FolderAttributesForm({
                 </Table.Td>
                 <Table.Td>
                   <Checkbox
-                    aria-label={`${a.name} zorunlu`}
+                    aria-label={`${a.name} required`}
                     checked={items.find((i) => i.attributeId === a.id)?.required ?? false}
                     disabled={!has(a.id) || !settings.canManage}
                     onChange={(e) => {
@@ -404,19 +402,19 @@ function FolderAttributesForm({
         </Table>
       )}
       <Text size="xs" c="dimmed">
-        Kendi ayarı olmayan alt klasörler bu ayarı devralır. Zorunluluğu değiştirmek ve klasörden
-        öznitelik çıkarmak Yönet yetkisi ister.
+        Subfolders without their own setting inherit this one. Changing what is required and
+        removing an attribute from the folder needs the Manage permission.
       </Text>
       <ErrorAlert error={error} />
       <Group justify="flex-end">
         <Button variant="default" onClick={onCancel}>
-          Vazgeç
+          Cancel
         </Button>
         <Button
           loading={saving}
           onClick={() => onSave(inherit ? { inherit: true } : { inherit: false, items })}
         >
-          Kaydet
+          Save
         </Button>
       </Group>
     </Stack>
@@ -454,12 +452,12 @@ export function BulkAttributesModal({
     })
     .filter((r) => Object.keys(r.values).length > 0);
   return (
-    <Modal opened={opened} onClose={onClose} title="Öznitelikleri düzenle" size="xl">
+    <Modal opened={opened} onClose={onClose} title="Edit attributes" size="xl">
       <Stack>
         <Table data-testid="bulk-attributes">
           <Table.Thead>
             <Table.Tr>
-              <Table.Th>Dosya</Table.Th>
+              <Table.Th>File</Table.Th>
               {attributes.map((a) => (
                 <Table.Th key={a.id}>
                   {a.name}
@@ -496,18 +494,18 @@ export function BulkAttributesModal({
         <ErrorAlert error={m.setMany.error} />
         <Group justify="space-between">
           <Text size="sm" c="dimmed">
-            {changed.length} dosyada değişiklik
+            {changed.length} {changed.length === 1 ? 'file' : 'files'} changed
           </Text>
           <Group>
             <Button variant="default" onClick={onClose}>
-              Vazgeç
+              Cancel
             </Button>
             <Button
               disabled={changed.length === 0}
               loading={m.setMany.isPending}
               onClick={() => m.setMany.mutate({ folderId, rows: changed }, { onSuccess: onClose })}
             >
-              Kaydet
+              Save
             </Button>
           </Group>
         </Group>
@@ -518,27 +516,16 @@ export function BulkAttributesModal({
 
 // --- Ayrıntılar paneli (Forma: View File Details) ---
 
-export function DocumentDetailsDrawer({
-  documentId,
-  onClose,
-}: {
-  documentId: string | null;
-  onClose: () => void;
-}) {
+/** Dosya ayrıntıları (inspector bölümü): genel bilgiler, işaretleme ve Issue sayıları, öznitelikler */
+export function DocumentDetailsPanel({ documentId }: { documentId: string }) {
   const details = useDocumentDetails(documentId);
   const d = details.data;
   return (
-    <Drawer
-      opened={documentId !== null}
-      onClose={onClose}
-      position="right"
-      size="md"
-      title={d ? d.document.name : 'Ayrıntılar'}
-    >
+    <>
       <ErrorAlert error={details.error} />
       {details.isPending && <Skeleton h={200} />}
       {d && <DetailsBody key={JSON.stringify(d.attributes)} details={d} />}
-    </Drawer>
+    </>
   );
 }
 
@@ -556,27 +543,31 @@ function DetailsBody({
   const issues = Object.entries(d.issues);
   return (
     <Stack data-testid="document-details">
-      <Title order={6}>Genel bilgiler</Title>
-      <SimpleGrid cols={2} spacing="xs">
-        <Field label="Sürüm">v{v.number}</Field>
-        <Field label="Boyut">{formatBytes(v.sizeBytes)}</Field>
-        <Field label="Sürümü ekleyen">{v.uploadedBy.name}</Field>
-        <Field label="Son değişiklik">{formatDateTime(v.createdAt)}</Field>
-        <Field label="Konum">{d.path.map((p) => p.name).join(' / ')}</Field>
-        {d.document.lock && (
-          <Field label="Kilit">
-            {d.document.lock.by.name} · {formatDateTime(d.document.lock.at)}
-          </Field>
-        )}
-      </SimpleGrid>
-      <Title order={6}>İşaretlemeler</Title>
+      <PropertyList
+        items={[
+          { label: 'Version', value: `v${v.number}`, mono: true },
+          { label: 'Size', value: formatBytes(v.sizeBytes), mono: true },
+          { label: 'Uploaded by', value: v.uploadedBy.name },
+          { label: 'Updated', value: formatDateTime(v.createdAt) },
+          { label: 'Location', value: d.path.map((p) => p.name).join(' / ') },
+          ...(d.document.lock
+            ? [
+                {
+                  label: 'Locked by',
+                  value: `${d.document.lock.by.name} · ${formatDateTime(d.document.lock.at)}`,
+                },
+              ]
+            : []),
+        ]}
+      />
+      <h3 className="apc-section-title">Markups</h3>
       <Text size="sm" data-testid="details-markups">
-        Yayımlanmış: {d.markups.published} · Taslaklarım: {d.markups.unpublished}
+        Published: {d.markups.published} · My drafts: {d.markups.unpublished}
       </Text>
-      <Title order={6}>Issues</Title>
+      <h3 className="apc-section-title">Issues</h3>
       {issues.length === 0 ? (
         <Text size="sm" c="dimmed">
-          Bu dosyaya yerleştirilmiş Issue yok.
+          No issues are placed on this file.
         </Text>
       ) : (
         <Group gap={6} data-testid="details-issues">
@@ -587,10 +578,10 @@ function DetailsBody({
           ))}
         </Group>
       )}
-      <Title order={6}>Öznitelikler</Title>
+      <h3 className="apc-section-title">Attributes</h3>
       {d.attributes.length === 0 ? (
         <Text size="sm" c="dimmed">
-          Bu klasörde öznitelik yok.
+          This folder has no attributes.
         </Text>
       ) : (
         <Stack gap="xs">
@@ -617,25 +608,12 @@ function DetailsBody({
                   })
                 }
               >
-                Öznitelikleri kaydet
+                Save attributes
               </Button>
             </Group>
           )}
         </Stack>
       )}
     </Stack>
-  );
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <Text size="xs" c="dimmed">
-        {label}
-      </Text>
-      <Text size="sm" component="div">
-        {children}
-      </Text>
-    </div>
   );
 }

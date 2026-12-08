@@ -1,15 +1,31 @@
 import { canProject } from '@cde/shared';
-import { ProjectAvatar } from './ProjectInfo.js';
-import { Anchor, Badge, Button, Group, Skeleton, Stack, Text, Title } from '@mantine/core';
-import { Link, Outlet, useNavigate, useParams } from 'react-router';
+import { Anchor, Button, Group, Skeleton, Stack, Title } from '@mantine/core';
+import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import { useArchiveProject, useProject } from '../../api/hooks.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
 
+/** Proje sayfalarının başlıkları (Files kendi sayfa başlığını çizer; proje adı kenar çubuğunda) */
+const TITLES: [RegExp, string][] = [
+  [/\/members$/, 'People'],
+  [/\/search$/, 'Search'],
+  [/\/permissions$/, 'Permission report'],
+  [/\/activity$/, 'Activity log'],
+  [/\/settings$/, 'Project settings'],
+  [/\/issues(\/[^/]+)?$/, 'Issues'],
+  [/\/rfis(\/[^/]+)?$/, 'RFIs'],
+];
+
+/**
+ * Proje kabuğu: proje verisini alt sayfalara verir. Üst bar ve proje sekmeleri yok (ADR 0031);
+ * proje kenar çubuğundaki kartta, modüller kenar çubuğunda.
+ */
 export function ProjectLayout() {
   const { projectId = '' } = useParams();
   const project = useProject(projectId);
+  const location = useLocation();
   const navigate = useNavigate();
   const archive = useArchiveProject();
+  const title = TITLES.find(([re]) => re.test(location.pathname))?.[1] ?? null;
 
   if (project.error) {
     return (
@@ -21,39 +37,30 @@ export function ProjectLayout() {
       </Stack>
     );
   }
-
+  if (!project.data) return <Skeleton h={32} w={300} />;
+  const p = project.data;
   return (
     <Stack>
-      {project.data ? (
-        <Group gap="sm" wrap="nowrap">
-          <ProjectAvatar project={project.data} />
-          <Title order={1}>{project.data.name}</Title>
-          <Text c="dimmed" className="apc-mono">
-            {project.data.code}
-          </Text>
-          {project.data.isAdmin && <Badge variant="light">Project admin</Badge>}
-          {canProject(project.data, 'project.manage') && (
+      {title && (
+        <Group justify="space-between">
+          <Title order={1}>{title}</Title>
+          {title === 'Project settings' && canProject(p, 'project.manage') && (
             <Button
-              ml="auto"
               size="xs"
               variant="subtle"
               color="red"
               loading={archive.isPending}
               onClick={() => {
-                if (
-                  window.confirm(`Archive "${project.data.name}"? It will leave the project list.`)
-                )
-                  archive.mutate(project.data.id, { onSuccess: () => void navigate('/') });
+                if (window.confirm(`Archive "${p.name}"? It will leave the project list.`))
+                  archive.mutate(p.id, { onSuccess: () => void navigate('/') });
               }}
             >
               Archive project
             </Button>
           )}
         </Group>
-      ) : (
-        <Skeleton h={32} w={300} />
       )}
-      {project.data && <Outlet context={project.data} />}
+      <Outlet context={p} />
     </Stack>
   );
 }

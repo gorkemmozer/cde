@@ -68,7 +68,7 @@ export function useUploads(folderId: string) {
               ? { status: 'canceled' }
               : {
                   status: 'error',
-                  error: err instanceof Error ? err.message : 'Yükleme başarısız',
+                  error: err instanceof Error ? err.message : 'Upload failed',
                 },
           ),
         )
@@ -124,11 +124,11 @@ export function useUploads(folderId: string) {
         );
         if (plan.invalid.length) {
           setFolderError(
-            `Geçersiz adlı ${plan.invalid.length} öğe atlandı: ${plan.invalid.slice(0, 3).join(', ')}`,
+            `Skipped ${plan.invalid.length} ${plan.invalid.length === 1 ? 'item' : 'items'} with invalid names: ${plan.invalid.slice(0, 3).join(', ')}`,
           );
         }
       } catch (err) {
-        setFolderError(err instanceof Error ? err.message : 'Klasörler oluşturulamadı');
+        setFolderError(err instanceof Error ? err.message : "Couldn't create the folders");
       }
     },
     [createTree, enqueue, folderId, qc],
