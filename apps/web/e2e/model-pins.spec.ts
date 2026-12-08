@@ -103,16 +103,16 @@ test('modelde noktaya tıklanarak Issue açılır; pin o noktada, görünüm kay
   await page.getByRole('button', { name: 'Issue ekle' }).click();
   await page.mouse.click(at.x, at.y);
 
-  const dialog = page.getByRole('dialog', { name: 'Yeni Issue' });
-  await expect(dialog).toContainText('Modelde seçilen noktaya');
-  await dialog.getByLabel('Başlık').fill('Kolon bağlantısı eksik');
-  await page.getByRole('combobox', { name: 'Issue tipi' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create issue' });
+  await expect(dialog).toContainText('chosen point in the model');
+  await dialog.getByLabel('Title').fill('Kolon bağlantısı eksik');
+  await page.getByRole('combobox', { name: 'Issue type' }).click();
   await page.getByRole('option', { name: 'Tasarım hatası', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Oluştur' }).click();
+  await dialog.getByRole('button', { name: 'Create' }).click();
 
   const drawer = page.getByRole('dialog', { name: '#1 Kolon bağlantısı eksik' });
   await expect(drawer.getByTestId('issue-placement')).toContainText(
-    `Yerleşim: ${NAME} · v1 · model`,
+    `Placement: ${NAME} · v1 · model`,
   );
   await page.keyboard.press('Escape');
 
@@ -124,7 +124,7 @@ test('modelde noktaya tıklanarak Issue açılır; pin o noktada, görünüm kay
   expect(Math.abs(pb.x + pb.width / 2 - at.x)).toBeLessThan(3);
   expect(Math.abs(pb.y + pb.height - at.y)).toBeLessThan(3);
 
-  // Kamera değişince pin ekranda yer değiştirir; "Pine git" kayıtlı görünüme döner
+  // Kamera değişince pin ekranda yer değiştirir; "Go to pin" kayıtlı görünüme döner
   await page.evaluate(async (c) => {
     const v = (window as unknown as { __cdeViewer: Hook }).__cdeViewer;
     await v.setCamera({
@@ -135,7 +135,7 @@ test('modelde noktaya tıklanarak Issue açılır; pin o noktada, görünüm kay
   expect(dist((await camera(page)).position, saved.position)).toBeGreaterThan(1);
   await page.getByRole('button', { name: 'Issues (1)' }).click();
   await page.getByTestId('file-issue-1').click();
-  await drawer.getByRole('button', { name: 'Pine git' }).click();
+  await drawer.getByRole('button', { name: 'Go to pin' }).click();
   await expect
     .poll(async () => dist((await camera(page)).position, saved.position))
     .toBeLessThan(0.01);
@@ -147,11 +147,11 @@ test('modelde noktaya tıklanarak Issue açılır; pin o noktada, görünüm kay
   await page.context().close();
 });
 
-test("Issues sekmesinden 'Modelde göster' kayıtlı görünümle açar", async ({ browser }) => {
+test("Issues sekmesinden 'Show in model' kayıtlı görünümle açar", async ({ browser }) => {
   const page = await session(browser, 'editor');
   await page.goto(`/projects/${project.id}/issues`);
   await page.getByTestId('issue-1').click();
-  await page.getByRole('link', { name: 'Modelde göster' }).click();
+  await page.getByRole('link', { name: 'Show in model' }).click();
   await expect(page.getByTestId('viewer-status')).toHaveText('Model yüklendi', { timeout: 90_000 });
   await expect(page.getByRole('dialog', { name: '#1 Kolon bağlantısı eksik' })).toBeVisible();
   await expect(page.getByRole('button', { name: PIN })).toBeVisible();
@@ -161,7 +161,7 @@ test("Issues sekmesinden 'Modelde göster' kayıtlı görünümle açar", async 
   await page.context().close();
 });
 
-test('yeni sürümde pin soluk görünür; "Bu sürüme taşı" ile güncel sürüme alınır', async ({
+test('yeni sürümde pin soluk görünür; "Move to this version" ile güncel sürüme alınır', async ({
   browser,
 }) => {
   const page = await session(browser, 'editor');
@@ -179,7 +179,7 @@ test('yeni sürümde pin soluk görünür; "Bu sürüme taşı" ile güncel sür
   await expect(page.getByTestId('file-issue-1')).toContainText('v1 sürümünde konuldu');
   await page.getByTestId('file-issue-1').click();
   const drawer = page.getByRole('dialog', { name: '#1 Kolon bağlantısı eksik' });
-  await drawer.getByRole('button', { name: 'Bu sürüme taşı' }).click();
+  await drawer.getByRole('button', { name: 'Move to this version' }).click();
   await expect(drawer.getByTestId('issue-placement')).toContainText('v2');
   await expect(pin).toHaveCSS('opacity', '1');
   await page.context().close();

@@ -215,7 +215,7 @@ describe('konumlar', () => {
     });
     const r = await call('admin', 'POST', `/projects/${project.id}/issues`, { title: 'Z', typeId });
     expect(r.body.error).toBe('required_fields');
-    expect(r.body.message).toContain('Konum');
+    expect(r.body.message).toContain('Location');
     await call('admin', 'PATCH', `/issue-types/${typeId}`, {
       fields: { required: [], hidden: [], custom: [] },
     });

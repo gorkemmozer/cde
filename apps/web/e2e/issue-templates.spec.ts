@@ -53,14 +53,14 @@ test('yönetici şablon oluşturur ve bir üyenin görebildiği tipleri sınırl
 
   await page.getByRole('button', { name: 'Şablon oluştur' }).click();
   const modal = page.getByRole('dialog', { name: 'Yeni şablon' });
-  await modal.getByLabel('Şablon adı').fill('Islak hacim');
-  await modal.getByLabel('Başlık').fill('Su yalıtımı eksik');
+  await modal.getByLabel('Template name').fill('Islak hacim');
+  await modal.getByLabel('Title').fill('Su yalıtımı eksik');
   // Şablonda durum ve tarih yok
-  await expect(modal.getByRole('combobox', { name: 'Issue durumu' })).toHaveCount(0);
-  await expect(modal.getByLabel('Termin')).toHaveCount(0);
-  await pick(page, 'Issue tipi', 'Eksik iş');
-  await pick(page, 'Öncelik', 'Yüksek');
-  await modal.getByRole('button', { name: 'Kaydet' }).click();
+  await expect(modal.getByRole('combobox', { name: 'Issue status' })).toHaveCount(0);
+  await expect(modal.getByLabel('Due date')).toHaveCount(0);
+  await pick(page, 'Issue type', 'Eksik iş');
+  await pick(page, 'Priority', 'High');
+  await modal.getByRole('button', { name: 'Save' }).click();
   await expect(modal).toBeHidden();
   await expect(page.getByTestId('issue-template-Islak hacim')).toContainText('Eksik iş');
 
@@ -82,37 +82,41 @@ test('şablondan Issue açılır; oluşturan nedenle siler, yönetici geri yükl
 }) => {
   const page = await session(browser, 'editor');
   await page.goto(`/projects/${project.id}/issues`);
-  await page.getByRole('button', { name: 'Yeni Issue' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Yeni Issue' });
-  await pick(page, 'Şablon', 'Islak hacim');
-  await expect(dialog.getByLabel('Başlık')).toHaveValue('Su yalıtımı eksik');
-  await expect(dialog.getByRole('combobox', { name: 'Öncelik' })).toHaveValue('Yüksek');
-  await dialog.getByRole('button', { name: 'Oluştur' }).click();
+  await page.getByRole('button', { name: 'Create issue' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create issue' });
+  await pick(page, 'Template', 'Islak hacim');
+  await expect(dialog.getByLabel('Title')).toHaveValue('Su yalıtımı eksik');
+  await expect(dialog.getByRole('combobox', { name: 'Priority' })).toHaveValue('High');
+  await dialog.getByRole('button', { name: 'Create' }).click();
 
-  const drawer = page.getByRole('dialog', { name: '#1 Su yalıtımı eksik' });
+  const drawer = page.getByRole('region', { name: 'Issue #1' });
   await expect(drawer.getByTestId('issue-fields')).toContainText('Kalite › Eksik iş');
-  await drawer.getByRole('button', { name: 'Sil', exact: true }).click();
-  const confirm = page.getByRole('dialog', { name: 'Issue silinsin mi?' });
-  await confirm.getByLabel('Silme nedeni (isteğe bağlı)').fill('Mükerrer kayıt');
-  await confirm.getByRole('button', { name: 'Sil', exact: true }).click();
+  await drawer.getByRole('button', { name: 'Delete', exact: true }).click();
+  const confirm = page.getByRole('dialog', { name: 'Delete this issue?' });
+  await confirm.getByLabel('Reason (optional)').fill('Mükerrer kayıt');
+  await confirm.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(drawer.getByTestId('issue-deleted')).toBeVisible();
-  await expect(drawer.getByTestId('issue-activity')).toContainText('sildi: Mükerrer kayıt');
+  await drawer.getByRole('radio', { name: /Activity/ }).click();
+  await expect(drawer.getByTestId('issue-activity')).toContainText(
+    'deleted the issue: Mükerrer kayıt',
+  );
   // Oluşturan geri yükleyemez
-  await expect(drawer.getByRole('button', { name: 'Geri yükle' })).toHaveCount(0);
-  await page.keyboard.press('Escape');
+  await expect(drawer.getByRole('button', { name: 'Restore' })).toHaveCount(0);
+  await drawer.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByTestId('issue-1')).toHaveCount(0);
-  await page.getByLabel('Silinenler').check();
+  await page.getByRole('radio', { name: 'Deleted' }).click();
   await expect(page.getByTestId('issue-1')).toBeVisible();
   await page.context().close();
 
   const admin = await session(browser, 'admin');
   await admin.goto(`/projects/${project.id}/issues`);
-  await admin.getByLabel('Silinenler').check();
+  await admin.getByRole('radio', { name: 'Deleted' }).click();
   await admin.getByTestId('issue-1').click();
-  const d = admin.getByRole('dialog', { name: '#1 Su yalıtımı eksik' });
-  await d.getByRole('button', { name: 'Geri yükle' }).click();
+  const d = admin.getByRole('region', { name: 'Issue #1' });
+  await d.getByRole('button', { name: 'Restore' }).click();
   await expect(d.getByTestId('issue-deleted')).toHaveCount(0);
-  await expect(d.getByTestId('issue-activity')).toContainText('geri yükledi');
+  await d.getByRole('radio', { name: /Activity/ }).click();
+  await expect(d.getByTestId('issue-activity')).toContainText('restored the issue');
   await admin.context().close();
 });
 
@@ -134,8 +138,8 @@ test('tipi görünmeyen Issue listede yok; yeni Issue yalnızca görünen tipler
   await page.goto(`/projects/${project.id}/issues`);
   await expect(page.getByTestId('issue-1')).toBeVisible();
   await expect(page.getByText('Tasarım çakışması')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Yeni Issue' }).click();
-  await page.getByRole('combobox', { name: 'Issue tipi' }).click();
+  await page.getByRole('button', { name: 'Create issue' }).click();
+  await page.getByRole('combobox', { name: 'Issue type' }).click();
   await expect(page.getByRole('option', { name: 'Eksik iş' })).toBeVisible();
   await expect(page.getByRole('option', { name: 'Tasarım hatası' })).toHaveCount(0);
   await page.context().close();

@@ -57,6 +57,7 @@ kalır.
 | U2a   | Ortak sayfa bileşenleri ve Files (PageHeader, DataList, FolderTree, Inspector, BulkBar)                                                                              |
 | U2b   | Issues sayfası (FilterChips dahil)                                                                                                                                   |
 | U2c   | RFI sayfası                                                                                                                                                          |
+| U2d   | Proje yönetim sayfaları: People, proje ayarları (Issue/RFI ayarları, araç yetkileri, konumlar), yetki raporu, işlem kaydı                                            |
 | U3    | Görüntüleyici (ViewerDock, IssueMarker)                                                                                                                              |
 | U4    | Keycloak giriş teması (SignInPage; geliştirme ve üretim realm'i birlikte)                                                                                            |
 | U5    | CommandPalette (Ctrl K: dosya, Issue, RFI, kişi)                                                                                                                     |
@@ -65,7 +66,10 @@ kalır.
 API hata iletileri (`HttpError`) arayüzde gösterildiği için arayüz metnidir. `notFound`/`forbidden`
 gibi yardımcılar tüm modüllerde ortak olduğundan sayfa sayfa değil, ayrı bir dilimde (**U6 – API
 iletileri**: API, paylaşılan şema doğrulama iletileri ve entegrasyon testleri) topluca çevrilir;
-o zamana kadar sayfalar İngilizce, API iletileri Türkçe görünebilir (2026-12-08, U2a). E-posta bildirimleri ve raporlar (PDF/XLSX) da arayüz dilini izler;
+o zamana kadar sayfalar İngilizce, API iletileri Türkçe görünebilir (2026-12-08, U2a).
+Paylaşılan etiketler (ör. Issue durumları, alan adları) modülün diliminde çevrilir; onları kullanan
+henüz çevrilmemiş sayfalarda (proje ayarları U2d'ye kadar, görüntüleyiciler U3'e kadar) geçici
+olarak karışık metin görünür (2026-12-08, U2b). E-posta bildirimleri ve raporlar (PDF/XLSX) da arayüz dilini izler;
 çevirileri kendi dilimlerinde yapılır.
 
 ## Sonuçlar

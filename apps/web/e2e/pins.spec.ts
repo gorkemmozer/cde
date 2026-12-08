@@ -62,16 +62,16 @@ test('paftada noktaya tıklanarak Issue açılır; pin o noktada görünür', as
   const at = { x: box.x + box.width / 2 - 40, y: box.y + box.height / 2 + 30 };
   await page.mouse.click(at.x, at.y);
 
-  const dialog = page.getByRole('dialog', { name: 'Yeni Issue' });
-  await expect(dialog).toContainText('sayfa 1');
-  await dialog.getByLabel('Başlık').fill('Kapı ölçüsü tutmuyor');
-  await page.getByRole('combobox', { name: 'Issue tipi' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create issue' });
+  await expect(dialog).toContainText('page 1');
+  await dialog.getByLabel('Title').fill('Kapı ölçüsü tutmuyor');
+  await page.getByRole('combobox', { name: 'Issue type' }).click();
   await page.getByRole('option', { name: 'Tasarım hatası', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Oluştur' }).click();
+  await dialog.getByRole('button', { name: 'Create' }).click();
 
   const drawer = page.getByRole('dialog', { name: '#1 Kapı ölçüsü tutmuyor' });
   await expect(drawer.getByTestId('issue-placement')).toContainText(
-    `Yerleşim: ${NAME} · v1 · sayfa 1`,
+    `Placement: ${NAME} · v1 · page 1`,
   );
   await page.keyboard.press('Escape');
 
@@ -96,18 +96,18 @@ test('paftada noktaya tıklanarak Issue açılır; pin o noktada görünür', as
   await page.context().close();
 });
 
-test("Issues sekmesinden 'Paftada göster' görüntüleyiciyi açar", async ({ browser }) => {
+test("Issues sekmesinden 'Show on sheet' görüntüleyiciyi açar", async ({ browser }) => {
   const page = await session(browser, 'editor');
   await page.goto(`/projects/${project.id}/issues`);
   await page.getByTestId('issue-1').click();
-  await page.getByRole('link', { name: 'Paftada göster' }).click();
+  await page.getByRole('link', { name: 'Show on sheet' }).click();
   await expect(page.getByTestId('pdf-page')).toContainText('Sayfa 1 / 3');
   await expect(page.getByRole('dialog', { name: '#1 Kapı ölçüsü tutmuyor' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Issue #1: Kapı ölçüsü tutmuyor' })).toBeVisible();
   await page.context().close();
 });
 
-test('yeni sürümde pin soluk görünür; "Bu sürüme taşı" ile güncel sürüme alınır', async ({
+test('yeni sürümde pin soluk görünür; "Move to this version" ile güncel sürüme alınır', async ({
   browser,
 }) => {
   const page = await session(browser, 'editor');
@@ -123,7 +123,7 @@ test('yeni sürümde pin soluk görünür; "Bu sürüme taşı" ile güncel sür
   await expect(page.getByTestId('file-issue-1')).toContainText('v1 sürümünde konuldu');
   await page.getByTestId('file-issue-1').click();
   const drawer = page.getByRole('dialog', { name: '#1 Kapı ölçüsü tutmuyor' });
-  await drawer.getByRole('button', { name: 'Bu sürüme taşı' }).click();
+  await drawer.getByRole('button', { name: 'Move to this version' }).click();
   await expect(drawer.getByTestId('issue-placement')).toContainText('v2');
   await expect(pin).toHaveCSS('opacity', '1');
   await page.context().close();

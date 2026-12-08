@@ -265,7 +265,7 @@ describe('özel alanlar ve zorunlu alanlar', () => {
     const missing = await create('can', { title: 'Eksik', typeId });
     expect(missing.status).toBe(400);
     expect(missing.body.error).toBe('required_fields');
-    expect(missing.body.message).toContain('Termin, Blok');
+    expect(missing.body.message).toContain('Due date, Blok');
 
     const draft = await create('can', { title: 'Eksik', typeId, draft: true });
     expect(draft.status).toBe(201);

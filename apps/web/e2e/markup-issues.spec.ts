@@ -84,15 +84,15 @@ test('bulut çizilir ve ondan Issue açılır; işaretleme bağlanır ve yayıml
   await expect(panel).toContainText('Yalnızca siz görüyorsunuz');
   await panel.getByRole('button', { name: 'Issue oluştur' }).click();
 
-  const dialog = page.getByRole('dialog', { name: 'Yeni Issue' });
-  await expect(dialog).toContainText("Seçili işaretleme Issue'ya bağlanır");
-  await dialog.getByLabel('Başlık').fill(ISSUE);
-  await page.getByRole('combobox', { name: 'Issue tipi' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create issue' });
+  await expect(dialog).toContainText('The selected markup is linked to the issue');
+  await dialog.getByLabel('Title').fill(ISSUE);
+  await page.getByRole('combobox', { name: 'Issue type' }).click();
   await page.getByRole('option', { name: 'Tasarım hatası', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Oluştur' }).click();
+  await dialog.getByRole('button', { name: 'Create' }).click();
 
   const drawer = page.getByRole('dialog', { name: `#1 ${ISSUE}` });
-  await expect(drawer.getByTestId('issue-markup')).toContainText('Bağlı işaretleme: Bulut · s.1');
+  await expect(drawer.getByTestId('issue-markup')).toContainText('Linked markup: Bulut · s.1');
   await page.keyboard.press('Escape');
   // Pin bulutun üst kenarının ortasında (markupAnchor)
   const pin = page.getByTestId('pdf-canvas').getByRole('button', { name: `Issue #1: ${ISSUE}` });
@@ -137,9 +137,9 @@ test('listede süzülür ve gizlenir; Issue çekmecesinden işaretlemeye gidilir
 
   await page.goto(`/projects/${project.id}/issues`);
   await page.getByTestId('issue-1').click();
-  await page.getByRole('link', { name: 'Paftada göster' }).click();
+  await page.getByRole('link', { name: 'Show on sheet' }).click();
   const drawer = page.getByRole('dialog', { name: `#1 ${ISSUE}` });
-  await drawer.getByTestId('issue-markup').getByRole('button', { name: 'Göster' }).click();
+  await drawer.getByTestId('issue-markup').getByRole('button', { name: 'Show' }).click();
   await expect(page.getByTestId('markup-panel')).toContainText('Bulut');
   await expect(page.getByTestId('markup-selection')).toBeAttached();
   await page.context().close();

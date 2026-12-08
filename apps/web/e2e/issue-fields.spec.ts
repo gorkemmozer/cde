@@ -46,17 +46,17 @@ test('yönetici özel alan ekler, tipte zorunlu/gizli alanları ve durumları ay
   await page.goto(`/projects/${project.id}/settings`);
 
   await page.getByLabel('Yeni alan adı').fill('Blok');
-  await pick(page, 'Yeni alan türü', 'Liste');
+  await pick(page, 'Yeni alan türü', 'Drop-down list');
   await page.getByLabel('Seçenekler').fill('A Blok\nB Blok');
   await page.getByRole('button', { name: 'Alan ekle' }).click();
   await expect(page.getByTestId('custom-field-Blok')).toContainText('A Blok, B Blok');
 
   await page.getByRole('button', { name: 'Eksik iş alanları' }).click();
   const modal = page.getByRole('dialog', { name: 'Alanlar: Eksik iş' });
-  await modal.getByLabel('Termin zorunlu').check();
-  await modal.getByLabel('Öncelik gizli').check();
+  await modal.getByLabel('Due date zorunlu').check();
+  await modal.getByLabel('Priority gizli').check();
   // Gizli alan zorunlu yapılamaz
-  await expect(modal.getByLabel('Öncelik zorunlu')).toBeDisabled();
+  await expect(modal.getByLabel('Priority zorunlu')).toBeDisabled();
   await expect(modal.getByLabel('Blok zorunlu')).toBeDisabled();
   await modal.getByLabel('Blok bu tipte').check();
   await modal.getByLabel('Blok zorunlu').check();
@@ -64,9 +64,9 @@ test('yönetici özel alan ekler, tipte zorunlu/gizli alanları ve durumları ay
   await expect(modal).toBeHidden();
 
   // Durum: "Devam ediyor" etkinleşir; Açık kapatılamaz
-  await expect(page.getByLabel('Açık durumu etkin')).toBeDisabled();
-  await page.getByLabel('Devam ediyor durumu etkin').click({ force: true });
-  await expect(page.getByLabel('Devam ediyor durumu etkin')).toBeChecked();
+  await expect(page.getByLabel('Open durumu etkin')).toBeDisabled();
+  await page.getByLabel('In progress durumu etkin').click({ force: true });
+  await expect(page.getByLabel('In progress durumu etkin')).toBeChecked();
 
   // Kök neden pasife alınır
   const tasarim = page.getByTestId('root-cause-category-Tasarım');
@@ -75,7 +75,7 @@ test('yönetici özel alan ekler, tipte zorunlu/gizli alanları ve durumları ay
 
   // Sayfa yenilenince ayarlar kalıcı
   await page.reload();
-  await expect(page.getByLabel('Devam ediyor durumu etkin')).toBeChecked();
+  await expect(page.getByLabel('In progress durumu etkin')).toBeChecked();
   await expect(
     page.getByTestId('root-cause-category-Tasarım').getByLabel('Eksik detay kök nedeni etkin'),
   ).not.toBeChecked();
@@ -85,45 +85,46 @@ test('yönetici özel alan ekler, tipte zorunlu/gizli alanları ve durumları ay
 test('form tipin alanlarını izler; zorunlu alan eksikse yayımlanmaz', async ({ browser }) => {
   const page = await session(browser, 'editor');
   await page.goto(`/projects/${project.id}/issues`);
-  await page.getByRole('button', { name: 'Yeni Issue' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Yeni Issue' });
-  await dialog.getByLabel('Başlık').fill('Aks 3 sıva eksik');
-  await expect(dialog.getByRole('combobox', { name: 'Öncelik' })).toBeVisible();
-  await pick(page, 'Issue tipi', 'Eksik iş');
+  await page.getByRole('button', { name: 'Create issue' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create issue' });
+  await dialog.getByLabel('Title').fill('Aks 3 sıva eksik');
+  await expect(dialog.getByRole('combobox', { name: 'Priority' })).toBeVisible();
+  await pick(page, 'Issue type', 'Eksik iş');
   // Gizli alan kaybolur, tipteki özel alan görünür
-  await expect(dialog.getByRole('combobox', { name: 'Öncelik' })).toHaveCount(0);
+  await expect(dialog.getByRole('combobox', { name: 'Priority' })).toHaveCount(0);
   await expect(dialog.getByRole('combobox', { name: 'Blok' })).toBeVisible();
 
-  await dialog.getByRole('button', { name: 'Oluştur' }).click();
-  await expect(dialog).toContainText('Zorunlu alanlar eksik: Termin, Blok');
+  await dialog.getByRole('button', { name: 'Create' }).click();
+  await expect(dialog).toContainText('Required fields are missing: Due date, Blok');
 
   // Pasif kök neden listede yok
-  await dialog.getByRole('combobox', { name: 'Kök neden' }).click();
+  await dialog.getByRole('combobox', { name: 'Root cause' }).click();
   await expect(page.getByRole('option', { name: 'Eksik detay' })).toHaveCount(0);
   await page.getByRole('option', { name: 'İşçilik hatası', exact: true }).click();
-  await dialog.getByLabel('Termin').fill('2027-01-15');
+  await dialog.getByLabel('Due date').fill('2027-01-15');
   await pick(page, 'Blok', 'B Blok');
-  await dialog.getByRole('button', { name: 'Oluştur' }).click();
+  await dialog.getByRole('button', { name: 'Create' }).click();
 
-  const drawer = page.getByRole('dialog', { name: '#1 Aks 3 sıva eksik' });
+  const drawer = page.getByRole('region', { name: 'Issue #1' });
   const fields = drawer.getByTestId('issue-fields');
   await expect(fields).toContainText('B Blok');
   await expect(fields).toContainText('Kalite › İşçilik hatası');
-  await expect(fields).not.toContainText('Öncelik');
+  await expect(fields).not.toContainText('Priority');
 
   // Etkinleştirilen durum seçilebilir
-  // Liste süzgecinde de "Durum" var: çekmeceyle sınırlanır
-  await drawer.getByRole('combobox', { name: 'Durum' }).click();
-  await page.getByRole('option', { name: 'Devam ediyor', exact: true }).click();
-  await expect(fields).toContainText('Devam ediyor');
+  // Liste süzgecinde de "Status" var: inspector'la sınırlanır
+  await drawer.getByRole('combobox', { name: 'Status' }).click();
+  await page.getByRole('option', { name: 'In progress', exact: true }).click();
+  await expect(fields).toContainText('In progress');
 
   // Düzenlemede özel alan değişir, etkinlikte adıyla görünür
-  await drawer.getByRole('button', { name: 'Düzenle' }).click();
+  await drawer.getByRole('button', { name: 'Edit' }).click();
   await pick(page, 'Blok', 'A Blok');
-  await drawer.getByRole('button', { name: 'Kaydet' }).click();
+  await drawer.getByRole('button', { name: 'Save' }).click();
   await expect(fields).toContainText('A Blok');
+  await drawer.getByRole('radio', { name: /Activity/ }).click();
   await expect(drawer.getByTestId('issue-activity')).toContainText(
-    '"Blok" alanını değiştirdi: B Blok → A Blok',
+    'changed "Blok": B Blok → A Blok',
   );
   await page.context().close();
 });

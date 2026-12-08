@@ -57,43 +57,47 @@ test('editor Issue oluşturur, fotoğraf ekler ve yorum yazar', async ({ browser
   const page = await session(browser, 'editor');
   await page.goto(`/projects/${project.id}`);
   await sidebarLink(page, 'Issues').click();
-  await expect(page.getByText('Issue yok.')).toBeVisible();
+  await expect(page.getByTestId('empty-state')).toContainText('No issues yet');
 
-  await page.getByRole('button', { name: 'Yeni Issue' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Yeni Issue' });
-  await dialog.getByLabel('Başlık').fill('Bodrum kat ısı yalıtımı eksik');
-  await pick(page, 'Issue tipi', 'Eksik iş');
-  await pick(page, 'Atanan', 'Zeynep Görüntüleyici');
-  await pick(page, 'Öncelik', 'Yüksek');
-  await dialog.getByLabel('Termin').fill('2020-01-15');
-  await dialog.getByLabel('Açıklama').fill('Kuzey cephe, aks B-C arası.');
-  await dialog.getByRole('button', { name: 'Oluştur' }).click();
+  await page.getByRole('button', { name: 'Create issue' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create issue' });
+  await dialog.getByLabel('Title').fill('Bodrum kat ısı yalıtımı eksik');
+  await pick(page, 'Issue type', 'Eksik iş');
+  await pick(page, 'Assigned to', 'Zeynep Görüntüleyici');
+  await pick(page, 'Priority', 'High');
+  await dialog.getByLabel('Due date').fill('2020-01-15');
+  await dialog.getByLabel('Description').fill('Kuzey cephe, aks B-C arası.');
+  await dialog.getByRole('button', { name: 'Create' }).click();
 
-  const drawer = page.getByRole('dialog', { name: '#1 Bodrum kat ısı yalıtımı eksik' });
+  const drawer = page.getByRole('region', { name: 'Issue #1' });
   await expect(drawer.getByTestId('issue-fields')).toContainText('Kalite › Eksik iş');
   await expect(drawer.getByTestId('issue-fields')).toContainText('Zeynep Görüntüleyici');
 
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser'),
-    drawer.getByRole('button', { name: 'Ek / fotoğraf ekle' }).click(),
+    drawer.getByRole('button', { name: 'Add files or photos' }).click(),
   ]);
   await chooser.setFiles({ name: 'cephe.png', mimeType: 'image/png', buffer: PNG });
   await expect(drawer.getByTestId('attachment-cephe.png')).toBeVisible();
   await expect(drawer.getByRole('img', { name: 'cephe.png' })).toBeVisible();
 
-  await drawer.getByLabel('Yorum').fill('Yarın sabah kontrol edilecek.');
-  await drawer.getByRole('button', { name: 'Yorum ekle' }).click();
+  await drawer.getByRole('radio', { name: /Activity/ }).click();
+  await drawer.getByLabel('Comment').fill('Yarın sabah kontrol edilecek.');
+  await drawer.getByRole('button', { name: 'Add comment' }).click();
   await expect(drawer.getByTestId('issue-activity')).toContainText('Yarın sabah kontrol edilecek.');
-  await expect(drawer.getByTestId('issue-activity')).toContainText('ek ekledi: cephe.png');
+  await expect(drawer.getByTestId('issue-activity')).toContainText(
+    'added an attachment: cephe.png',
+  );
 
-  await page.keyboard.press('Escape');
+  await drawer.getByRole('button', { name: 'Close' }).click();
+  await expect(drawer).toHaveCount(0);
   const row = page.getByTestId('issue-1');
-  await expect(row).toContainText('Yüksek');
-  await page.getByText('Termini geçmiş', { exact: true }).click();
+  await expect(row).toContainText('High');
+  await page.getByRole('button', { name: 'Overdue', exact: true }).click();
   await expect(row).toBeVisible();
-  await page.getByLabel('Issue ara').fill('isi yalitimi');
+  await page.getByLabel('Search issues').fill('isi yalitimi');
   await expect(row).toBeVisible();
-  await page.getByLabel('Issue ara').fill('çatı');
+  await page.getByLabel('Search issues').fill('çatı');
   await expect(row).toHaveCount(0);
   await page.context().close();
 });
@@ -106,12 +110,13 @@ test("atanan kişi bildirimle Issue'yu açar ve kapatır; e-posta gider", async 
     .filter({ hasText: 'Bodrum kat ısı yalıtımı eksik' })
     .first()
     .click();
-  const drawer = page.getByRole('dialog', { name: '#1 Bodrum kat ısı yalıtımı eksik' });
+  const drawer = page.getByRole('region', { name: 'Issue #1' });
   await expect(drawer).toBeVisible();
-  await drawer.getByRole('combobox', { name: 'Durum', exact: true }).click();
-  await page.getByRole('option', { name: 'Kapalı', exact: true }).click();
+  await drawer.getByRole('combobox', { name: 'Status', exact: true }).click();
+  await page.getByRole('option', { name: 'Closed', exact: true }).click();
+  await drawer.getByRole('radio', { name: /Activity/ }).click();
   await expect(drawer.getByTestId('issue-activity')).toContainText(
-    'durumu değiştirdi: Açık → Kapalı',
+    'changed the status: Open → Closed',
   );
   await page.context().close();
 
@@ -136,21 +141,21 @@ test("atanan kişi bildirimle Issue'yu açar ve kapatır; e-posta gider", async 
 test('taslak kaydedilir, yönet+ görür, oluşturan yayımlar', async ({ browser }) => {
   const page = await session(browser, 'viewer');
   await page.goto(`/projects/${project.id}/issues`);
-  await page.getByRole('button', { name: 'Yeni Issue' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Yeni Issue' });
-  await dialog.getByLabel('Başlık').fill('Taslak gözlem');
-  await pick(page, 'Issue tipi', 'Gözlem');
-  await dialog.getByRole('button', { name: 'Taslak kaydet' }).click();
-  const drawer = page.getByRole('dialog', { name: '#2 Taslak gözlem' });
-  await expect(drawer.getByTestId('issue-fields')).toContainText('Taslak');
+  await page.getByRole('button', { name: 'Create issue' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create issue' });
+  await dialog.getByLabel('Title').fill('Taslak gözlem');
+  await pick(page, 'Issue type', 'Gözlem');
+  await dialog.getByRole('button', { name: 'Save as draft' }).click();
+  const drawer = page.getByRole('region', { name: 'Issue #2' });
+  await expect(drawer.getByTestId('issue-fields')).toContainText('Draft');
 
   const editor = await session(browser, 'editor');
   await editor.goto(`/projects/${project.id}/issues`);
   await expect(editor.getByTestId('issue-2')).toBeVisible(); // yönet+ taslağı görür
   await editor.context().close();
 
-  await drawer.getByRole('button', { name: 'Yayımla' }).click();
-  await expect(drawer.getByTestId('issue-fields')).toContainText('Açık');
+  await drawer.getByRole('button', { name: 'Publish' }).click();
+  await expect(drawer.getByTestId('issue-fields')).toContainText('Open');
   await page.context().close();
 });
 
@@ -165,11 +170,11 @@ test('yönetici yeni kategori ve tip ekler; pasif tip formda çıkmaz', async ({
   await expect(mekanik.getByLabel('Sızdırmazlık tipi etkin')).toBeChecked();
 
   await page.goto(`/projects/${project.id}/issues`);
-  await page.getByRole('button', { name: 'Yeni Issue' }).click();
-  await page.getByRole('combobox', { name: 'Issue tipi' }).click();
+  await page.getByRole('button', { name: 'Create issue' }).click();
+  await page.getByRole('combobox', { name: 'Issue type' }).click();
   await expect(page.getByRole('option', { name: 'Sızdırmazlık' })).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Vazgeç' }).click();
+  await page.getByRole('button', { name: 'Cancel' }).click();
 
   await page.goto(`/projects/${project.id}/settings`);
   await page
@@ -180,8 +185,8 @@ test('yönetici yeni kategori ve tip ekler; pasif tip formda çıkmaz', async ({
     page.getByTestId('issue-category-Mekanik').getByLabel('Sızdırmazlık tipi etkin'),
   ).not.toBeChecked();
   await page.goto(`/projects/${project.id}/issues`);
-  await page.getByRole('button', { name: 'Yeni Issue' }).click();
-  await page.getByRole('combobox', { name: 'Issue tipi' }).click();
+  await page.getByRole('button', { name: 'Create issue' }).click();
+  await page.getByRole('combobox', { name: 'Issue type' }).click();
   await expect(page.getByRole('option', { name: 'Sızdırmazlık' })).toHaveCount(0);
   await page.context().close();
 });

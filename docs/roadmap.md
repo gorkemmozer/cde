@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                                                                                                                                                                                                          |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Son güncelleme     | 2026-12-08                                                                                                                                                                                                                                               |
-| Faz                | **Faz 3** (RFI; Faz 2'de 2.1/2.8 bekliyor)                                                                                                                                                                                                               |
-| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–c, 2.12a–b, 3.1a–c, 3.1e, U1, U2a (2.1 bekliyor)                                                                                                                 |
-| **Sıradaki dilim** | **U2b** Issues sayfası, **U2c** RFI sayfası (PageHeader, FilterChips, Inspector; metinler İngilizce), sonra U3–U6; **3.1f** RFI pini, **3.2** Reviews (3.1d canlıya alırken). Açıklar: DWG kararı (ADR 0026) → 2.8, Revit BCF denemesi, 3B karşılaştırma |
-| `main`             | CI yeşil; birim 292, entegrasyon 279, e2e 97 (+ prod yığınına karşı)                                                                                                                                                                                     |
+|                    |                                                                                                                                                                                                                                                                   |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Son güncelleme     | 2026-12-08                                                                                                                                                                                                                                                        |
+| Faz                | **Faz 3** (RFI; Faz 2'de 2.1/2.8 bekliyor)                                                                                                                                                                                                                        |
+| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–c, 2.12a–b, 3.1a–c, 3.1e, U1, U2a–b (2.1 bekliyor)                                                                                                                        |
+| **Sıradaki dilim** | **U2c** RFI sayfası (PageHeader, FilterChips, Inspector; metinler İngilizce), **U2d** proje yönetim sayfaları, sonra U3–U6; **3.1f** RFI pini, **3.2** Reviews (3.1d canlıya alırken). Açıklar: DWG kararı (ADR 0026) → 2.8, Revit BCF denemesi, 3B karşılaştırma |
+| `main`             | CI yeşil; birim 298, entegrasyon 279, e2e 97 (+ prod yığınına karşı)                                                                                                                                                                                              |
 
 ### Şu an çalışan özellikler
 
@@ -737,8 +737,9 @@ rapor üreticisinde de ayarla atlanır), diğerleri öldü.
 | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
 | U1    | ADR; token'lar (CSS değişkenleri, açık/koyu), IBM Plex (yerel), Mantine teması; Sidebar + sheet kabuğu (proje kartı, Ctrl K, daraltma), kabuk metinleri İngilizce; favicon ve manifest | ✅    |
 | U2a   | Ortak sayfa bileşenleri (`components/apc`) ve Files: sayfa başlığı, klasör ağacı, liste, toplu işlem çubuğu, dosya inspector'ı; Files metinleri İngilizce                              | ✅    |
-| U2b   | Issues sayfası (FilterChips, DataList, Inspector) ve metinleri                                                                                                                         | ⏳    |
+| U2b   | Issues sayfası (FilterChips, DataList, Inspector) ve metinleri                                                                                                                         | ✅    |
 | U2c   | RFI sayfası ve metinleri                                                                                                                                                               | ⏳    |
+| U2d   | Proje yönetim sayfaları: People, proje ayarları (Issue/RFI ayarları, araç yetkileri, konumlar), yetki raporu, işlem kaydı                                                              | ⏳    |
 | U3    | Görüntüleyici (ViewerDock, IssueMarker)                                                                                                                                                | ⏳    |
 | U4    | Keycloak giriş teması (SignInPage; geliştirme ve üretim realm'i birlikte)                                                                                                              | ⏳    |
 | U5    | CommandPalette (Ctrl K: dosya, Issue, RFI, kişi)                                                                                                                                       | ⏳    |
@@ -774,6 +775,21 @@ ayarlarında. Tarih `dd/mm/yyyy HH:MM` (`labels.ts`). Paylaşılan etiketler (kl
 hedef türleri, etkinlik, öznitelik türleri, ZIP/PDF seçenekleri) İngilizce; Issues/RFI/yetki
 raporu sayfalarındaki kendi metinleri kendi dilimlerinde. API iletileri U6'ya kadar Türkçe.
 e2e yardımcıları `folderAction(page, öğe)` ve `openFile(page, ad, bölüm?)`.
+
+**U2b notu:** Issues (`pages/project/issues/IssuesPage.tsx`) kendi `PageHeader`'ını çizer
+(`ProjectLayout` `TITLES`'ta yok): görünümler `Segmented` (All issues / Deleted), arama, süzgeç
+çipleri `FilterChips` (hızlı süzgeçler aç/kapa çip; paneldeki süzgeçler değeriyle, kaldırılabilir;
+"Filter" paneli açar; kayıtlı süzgeçler). Çip mantığı saf fonksiyonlarda (`issueChips`,
+`toggleQuick`, `removeChip`, `clearFilters`; birim testli), adlar `useFilterNames`. Liste
+`apc-list` (durum `StatusDot`, renk `status-*` token'ı `issueStatusColor`), sıralama başlığı
+`aria-sort` ile `th`'de. Seçilen Issue `IssueInspector` (Details / Activity); görüntüleyiciler
+U3'e kadar aynı içeriği `IssueDrawer` çekmecesinde gösterir. Paylaşılan Issue etiketleri (durum,
+öncelik, alan adları, özel alan türleri, zorunlu alan iletisi), form, etkinlik satırları, ekler
+(`RecordAttachments`, RFI ile ortak) ve Issue raporları (XLSX/PDF başlıkları; ortak
+`reports/common.ts`'te tarih `dd/mm/yyyy`, sayfa "Page x of y") İngilizce. Issue/RFI ayarları ve
+araç yetkileri proje ayarlarında kaldığı için U2d'ye bırakıldı; orada etiketler geçici olarak
+karışık ("Due date zorunlu"). e2e: Issues sayfasındaki panel `getByRole('region', { name: 'Issue #n' })`,
+görüntüleyicide çekmece `dialog`.
 
 ### Faz 4 – Forms, Meetings, hub yönetimi, mobil, canlıya alma ⏳
 
@@ -1322,6 +1338,19 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      tıklama sırasında düğme değişip tık kaybolabilirdi. → `useMemo` ile yalnızca veri değişince.
 141. **Mutasyon "başka projenin sürümü" denetimini yakalamadı:** test rastgele kimlik kullandığı
      için istek o satıra hiç ulaşmıyordu. → kişinin gerçekten görebildiği başka projedeki PDF ile test.
+
+### 5.54 Dilim U2b'de eklenenler
+
+281. **Toplu metin eşleme betiği çok satırlı blokta boş satır yüzünden eşleşmedi** (spec'i boş
+     satırları atlayarak okuyup bloğu öyle yazmıştım) → satır numarasıyla blok değiştirme; ders:
+     eşleşmeyen her değiştirme "MISS" olarak yazdırılır, sessiz geçilmez.
+282. **Paylaşılan etiketler çevrilince Issue alanlarını içeren API iletileri (zorunlu alanlar,
+     konum) İngilizce adlarla döndü; iki entegrasyon testi kırıldı** → testler güncellendi
+     (ders 277 yine: `packages/shared` metni değişen dilimde `pnpm test:int`).
+283. **Gün tarihi (`YYYY-MM-DD`) `new Date()` ile biçimlenince UTC'nin batısında bir gün kayar** →
+     takvim günleri `formatDay` ile metin olarak çevrilir (`labels.ts`); `formatDate` yalnızca zaman
+     damgası için.
+284. **Docker yine düştü** → `infra-up.sh`.
 
 ### 5.53 Dilim U2a'da eklenenler
 

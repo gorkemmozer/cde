@@ -84,15 +84,15 @@ test('modele yerleşik Issue BCF 2.1 olarak dışa aktarılır', async ({ browse
   });
 
   await page.goto(`/projects/${b.id}/issues`);
-  await page.getByLabel('#1 seç').check();
-  await page.getByRole('button', { name: 'Dışa aktar (1)' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Dışa aktar' });
+  await page.getByLabel('Select #1').check();
+  await page.getByRole('button', { name: 'Export (1)' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Export issues' });
   await dialog.getByText('BCF', { exact: true }).click();
   await expect(dialog.getByText('BCF 2.1 (Revit, Forma)')).toBeVisible();
-  await dialog.getByLabel('Rapor başlığı').fill('Koordinasyon');
+  await dialog.getByLabel('Report title').fill('Koordinasyon');
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    dialog.getByRole('button', { name: 'Raporu indir' }).click(),
+    dialog.getByRole('button', { name: 'Download report' }).click(),
   ]);
   expect(download.suggestedFilename()).toBe('Koordinasyon.bcf');
   // İndirme bağlam kapanınca silinir: testler arası geçici dizinde tutulur
@@ -134,8 +134,10 @@ test('görüntüleyicide içe aktarılır: elemana yerleşir; tekrar alınca gü
   await pin.click();
   const drawer = page.getByRole('dialog', { name: '#1 Kiriş bağlantı plakası' });
   await expect(drawer.getByTestId('issue-placement')).toContainText(`${NAME} · v1 · model`);
-  await expect(drawer.getByTestId('issue-fields')).toContainText('Yüksek');
-  await expect(drawer.getByTestId('issue-activity')).toContainText('BCF dosyasından içe aktardı');
+  await expect(drawer.getByTestId('issue-fields')).toContainText('High');
+  await expect(drawer.getByTestId('issue-activity')).toContainText(
+    'imported the issue from a BCF file',
+  );
   await page.keyboard.press('Escape');
 
   const second = await importOnce();

@@ -293,7 +293,7 @@ test('özel ve zorunlu alanlar: tipe eklenir, gönderimde istenir; liste Excel o
   await admin.goto(`/projects/${project.id}/settings`);
   const fields = admin.getByRole('region', { name: 'RFI özel alanları' });
   await fields.getByLabel('Yeni RFI alanı adı').fill('Paket');
-  await pick(admin, fields, 'Yeni RFI alanı türü', 'Liste');
+  await pick(admin, fields, 'Yeni RFI alanı türü', 'Drop-down list');
   await fields.getByLabel('RFI alanı seçenekleri').fill('A Paketi\nB Paketi');
   await fields.getByRole('button', { name: 'RFI alanı ekle' }).click();
   await expect(fields.getByTestId('rfi-field-Paket')).toContainText('A Paketi, B Paketi');

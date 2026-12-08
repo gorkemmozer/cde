@@ -67,34 +67,34 @@ test('yönetici konum ağacını kurar, içe aktarır ve sıralar', async ({ bro
 test('Issue konuma bağlanır, yol gösterilir ve üst konumla süzülür', async ({ browser }) => {
   const page = await session(browser, 'admin');
   await page.goto(`/projects/${project.id}/issues`);
-  await page.getByRole('button', { name: 'Yeni Issue' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Yeni Issue' });
-  await dialog.getByLabel('Başlık').fill('Daire 3 banyo sızıntısı');
-  await page.getByRole('combobox', { name: 'Issue tipi' }).click();
+  await page.getByRole('button', { name: 'Create issue' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create issue' });
+  await dialog.getByLabel('Title').fill('Daire 3 banyo sızıntısı');
+  await page.getByRole('combobox', { name: 'Issue type' }).click();
   await page.getByRole('option', { name: 'Eksik iş', exact: true }).click();
-  await dialog.getByRole('combobox', { name: 'Konum' }).fill('Daire');
+  await dialog.getByRole('combobox', { name: 'Location' }).fill('Daire');
   await page.getByRole('option', { name: 'A Blok > 1. Kat > Daire 3', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Oluştur' }).click();
+  await dialog.getByRole('button', { name: 'Create' }).click();
 
-  const drawer = page.getByRole('dialog', { name: '#1 Daire 3 banyo sızıntısı' });
+  const drawer = page.getByRole('region', { name: 'Issue #1' });
   await expect(drawer.getByTestId('issue-fields')).toContainText('A Blok > 1. Kat > Daire 3');
-  await page.keyboard.press('Escape');
+  await drawer.getByRole('button', { name: 'Close' }).click();
 
-  await page.getByRole('button', { name: 'Süzgeçler', exact: true }).click();
-  const filters = page.getByRole('dialog', { name: 'Süzgeçler' });
-  await filters.getByRole('combobox', { name: 'Konum' }).click();
+  await page.getByRole('button', { name: 'Filter', exact: true }).click();
+  const filters = page.getByRole('dialog', { name: 'Filters' });
+  await filters.getByRole('combobox', { name: 'Location' }).click();
   await page.getByRole('option', { name: 'B Blok', exact: true }).click();
-  await filters.getByRole('heading', { name: 'Süzgeçler' }).click(); // açılır listeyi kapat
-  await filters.getByRole('button', { name: 'Uygula' }).click();
+  await filters.getByRole('heading', { name: 'Filters' }).click(); // açılır listeyi kapat
+  await filters.getByRole('button', { name: 'Done' }).click();
   await expect(filters).toBeHidden();
   await expect(page.getByTestId('issue-1')).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Temizle' }).click();
-  await page.getByRole('button', { name: 'Süzgeçler', exact: true }).click();
-  await filters.getByRole('combobox', { name: 'Konum' }).click();
+  await page.getByRole('button', { name: 'Remove Location filter' }).click();
+  await page.getByRole('button', { name: 'Filter', exact: true }).click();
+  await filters.getByRole('combobox', { name: 'Location' }).click();
   await page.getByRole('option', { name: 'A Blok', exact: true }).click();
-  await filters.getByRole('heading', { name: 'Süzgeçler' }).click(); // açılır listeyi kapat
-  await filters.getByRole('button', { name: 'Uygula' }).click();
+  await filters.getByRole('heading', { name: 'Filters' }).click(); // açılır listeyi kapat
+  await filters.getByRole('button', { name: 'Done' }).click();
   await expect(filters).toBeHidden();
   await expect(page.getByTestId('issue-1')).toBeVisible();
 
