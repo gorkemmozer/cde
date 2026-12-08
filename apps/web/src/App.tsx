@@ -1,4 +1,5 @@
 import { MantineProvider } from '@mantine/core';
+import { apcTheme } from './theme/theme.js';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
 import { AuthProvider } from 'react-oidc-context';
@@ -22,7 +23,7 @@ export function App() {
       }),
   );
   return (
-    <MantineProvider>
+    <MantineProvider theme={apcTheme} defaultColorScheme="auto">
       <AuthProvider {...oidcConfig}>
         <RequireAuth>
           <QueryClientProvider client={queryClient}>

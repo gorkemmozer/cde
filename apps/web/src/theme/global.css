@@ -1,0 +1,38 @@
+/* Ahen Project Center — genel stiller: Mantine değişkenleri token'lara bağlanır (ADR 0031).
+   Mantine stillerinden sonra yüklenir. */
+:root,
+:root[data-mantine-color-scheme='light'],
+:root[data-mantine-color-scheme='dark'] {
+  --mantine-color-body: var(--canvas);
+  --mantine-color-text: var(--ink);
+  --mantine-color-dimmed: var(--ink-muted);
+  --mantine-color-placeholder: var(--ink-muted);
+  --mantine-color-anchor: var(--link);
+  --mantine-color-default: var(--sheet);
+  --mantine-color-default-hover: var(--surface-hover);
+  --mantine-color-default-color: var(--ink);
+  --mantine-color-default-border: var(--border-control);
+  --mantine-color-error: var(--danger);
+  --mantine-font-family: var(--font-sans);
+  --mantine-font-family-monospace: var(--font-mono);
+}
+
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Kodlar ve sayılar (BGK-24, #128, v4, 4.2 MB): mono, tablo rakamları */
+.apc-mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-mono-size);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Klavye odağı: 2 px halka, 2 px boşluk */
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
