@@ -41,7 +41,8 @@ test('admin proje açar, klasör oluşturur ve üye ekler', async ({ browser }) 
 
   // Proje sayfasına yönlenir; kök klasör boş
   await expect(page.getByRole('heading', { name: projectName })).toBeVisible();
-  await expect(page.getByText(code, { exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByText(code, { exact: true })).toBeVisible();
+  await expect(page.getByTestId('project-card')).toContainText(code);
   await expect(page.getByText('Bu klasör boş.')).toBeVisible();
   projectUrl = new URL(page.url()).pathname;
 
