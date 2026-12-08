@@ -223,6 +223,11 @@ kodu `spikes/`'ten içe aktarmaz.
   referansları `record_references`: görmediği dosya 404, ad yalnızca klasörünü görebilene (etkinlikte
   kimlik). Ek şeması `packages/shared/src/attachments.ts` (döngüsel içe aktarma olmasın). Ayarlar
   `RfiSettings`; tip PATCH şeması `updateRfiTypeSchema` (varsayılansız)
+- RFI 3.1e: özel alanlar `rfi_custom_fields` + `rfi_types.fields` (`rfiTypeFieldsSchema`) +
+  `rfis.custom`; doğrulama Issue ile ortak (`mergeCustomValues`); zorunluluk `rfis/fields.ts`
+  `missingFor` (gönderimde hepsi, gönderilmişte yalnızca yeni eksik). Raporlar
+  `POST /projects/:id/rfis/export` (`rfis/reports.ts`); ortak rapor yardımcıları
+  `apps/api/src/reports/` (`common.ts`, `photos.ts`) — yeni rapor buradan kurulur
 - Güvenlik denetimi 2.12 (`docs/denetim/2.12-guvenlik-denetimi.md`, regresyon testleri
   `apps/api/src/security-2-12.int.test.ts`): kimlikle nesne eşleyen her yol (ör. BCF içe aktarma)
   eşleşeni görünürlük ve düzenleme kurallarıyla denetler, görünmeyenin varlığını söylemez; dışarıdan

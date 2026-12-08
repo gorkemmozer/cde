@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                                                                                                                                                                                                                                                                                               |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Son güncelleme     | 2026-12-08                                                                                                                                                                                                                                                                                                                                    |
-| Faz                | **Faz 3** (RFI; Faz 2'de 2.1/2.8 bekliyor)                                                                                                                                                                                                                                                                                                    |
-| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–c, 2.12a–b, 3.1a–c (2.1 bekliyor)                                                                                                                                                                                                                     |
-| **Sıradaki dilim** | **3.1e** RFI özel/zorunlu alanlar, pafta pini, PDF/Excel rapor (sonra 3.1d e-postayla yanıt; 3.2 Reviews, 3.3 Transmittals, 3.4 Revit eklentisi). Açıklar (kullanıcı kararıyla sonra): DWG kararı (ADR 0026 önerildi: LibreDWG + ezdxf → vektör PDF; kullanıcının dosyalarıyla deneme bekleniyor) → 2.8, Revit BCF denemesi, 3B karşılaştırma |
-| `main`             | CI yeşil; birim 280, entegrasyon 274, e2e 95 (+ prod yığınına karşı)                                                                                                                                                                                                                                                                          |
+|                    |                                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Son güncelleme     | 2026-12-08                                                                                                                                                                                                                                                                                                                                                       |
+| Faz                | **Faz 3** (RFI; Faz 2'de 2.1/2.8 bekliyor)                                                                                                                                                                                                                                                                                                                       |
+| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–c, 2.12a–b, 3.1a–c, 3.1e (2.1 bekliyor)                                                                                                                                                                                                                                  |
+| **Sıradaki dilim** | **3.1f** RFI pafta/model pini ya da **3.2** Reviews (3.1d e-postayla yanıt canlıya alırken altyapıyla birlikte; 3.2 Reviews, 3.3 Transmittals, 3.4 Revit eklentisi). Açıklar (kullanıcı kararıyla sonra): DWG kararı (ADR 0026 önerildi: LibreDWG + ezdxf → vektör PDF; kullanıcının dosyalarıyla deneme bekleniyor) → 2.8, Revit BCF denemesi, 3B karşılaştırma |
+| `main`             | CI yeşil; birim 282, entegrasyon 279, e2e 96 (+ prod yığınına karşı)                                                                                                                                                                                                                                                                                             |
 
 ### Şu an çalışan özellikler
 
@@ -649,8 +649,9 @@ formunda yol etiketli "Konum", ayrıntıda yol, süzgeçte "Konum".
 | 3.1a  | RFI çekirdeği: veri modeli, kurallar (`packages/shared/src/rfis.ts`), API, testler (ADR 0030)    | ✅    |
 | 3.1b  | RFI arayüzü: liste, oluşturma/taslak, ayrıntı (durum düğmeleri, yanıtlar, resmi yanıt, etkinlik) | ✅    |
 | 3.1c  | RFI ayarları (tipler, genel ayarlar), ekler, dosya referansları                                  | ✅    |
-| 3.1d  | E-postayla yanıt (gelen posta altyapısı kararı kullanıcıyla)                                     | ⏳    |
-| 3.1e  | RFI özel/zorunlu alanlar (tip başına), pafta pini, PDF/Excel rapor                               | ⏳    |
+| 3.1d  | E-postayla yanıt (gelen posta altyapısı kararı canlıya alırken, kullanıcıyla)                    | ⏳    |
+| 3.1e  | RFI özel/zorunlu alanlar (tip başına), PDF/Excel rapor                                           | ✅    |
+| 3.1f  | RFI pafta/model pini (görüntüleyicide RFI pinleri)                                               | ⏳    |
 | 3.2   | Reviews (onay iş akışları)                                                                       | ⏳    |
 | 3.3   | Transmittals                                                                                     | ⏳    |
 | 3.4   | Revit eklentisi (+ BimRv denemesi)                                                               | ⏳    |
@@ -685,6 +686,19 @@ ekranı `RfiSettings` (genel ayarlar iyimser anahtarlar, tipler: iş akışı, v
 termin, etkin/varsayılan). Ortak web bileşeni `components/RecordAttachments.tsx`. Bölüm planı
 değişti: özel alanlar, pafta pini ve raporlar 3.1e'ye. Mutasyon: 15 API mutantı, 1'i eşdeğer
 (tekrar bağlama denetimi; benzersizlik kısıtı da 409 verir), diğerleri öldü.
+
+**3.1e notu:** Özel alanlar `rfi_custom_fields` (proje düzeyi, silinmez/pasif), tip ayarı
+`rfi_types.fields` (`rfiTypeFieldsSchema`: zorunlu standart alanlar + tipteki özel alanlar),
+değerler `rfis.custom`. Doğrulayıcılar Issue ile ortak (`validateCustomValue`,
+`mergeCustomValues`); zorunluluk `apps/api/src/rfis/fields.ts` (`missingFor`): gönderimde (oluşturup
+göndermek ya da `submit`) hepsi, gönderilmiş RFI düzenlenirken yalnızca yeni eksik (taslak
+serbest). Raporlar `POST /projects/:id/rfis/export` (`rfiExportSchema`; XLSX liste, PDF özet ve
+ayrıntılı: resmi yanıt, yanıtlar, yorumlar, fotoğraflar), `apps/api/src/rfis/reports.ts`; ortak
+yazı tipi/tarih/PDF tablo yardımcıları `apps/api/src/reports/common.ts`, fotoğraf sınırları
+`reports/photos.ts` (Issue raporu da bunları kullanır). Ağır işlem kapısından geçer. Web: formda
+tipin özel alanları ve `*`, ayarlarda özel alanlar ve tip alan ayarı, listede "Dışa aktar"
+(süzülmüş liste). Pafta pini 3.1f'ye ayrıldı. Mutasyon: 13 API mutantı, 1'i eşdeğer (yanıtlar
+rapor üreticisinde de ayarla atlanır), diğerleri öldü.
 
 **Hedef:** Tasarımcılar Revit'ten tek tıkla yayınlıyor; RFI süreci sistem üzerinden.
 
@@ -1260,6 +1274,19 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      tıklama sırasında düğme değişip tık kaybolabilirdi. → `useMemo` ile yalnızca veri değişince.
 141. **Mutasyon "başka projenin sürümü" denetimini yakalamadı:** test rastgele kimlik kullandığı
      için istek o satıra hiç ulaşmıyordu. → kişinin gerçekten görebildiği başka projedeki PDF ile test.
+
+### 5.51 Dilim 3.1e'de eklenenler
+
+261. **Rapor yardımcıları Issue modülüne gömülüydü** (yazı tipi, tarih, PDF alt bilgi, fotoğraf
+     sınırları) → `apps/api/src/reports/common.ts` ve `reports/photos.ts`; Issue raporu aynı
+     çıktıyı üretiyor (rapor testleri değişmeden geçti).
+262. **Mutasyon: "yalnızca yeni eksik" kuralı ve rapordaki `ids` süzgeci test edilmiyordu** —
+     "RFI sayısı: 1" metni "RFI sayısı: 12"nin içinde de geçiyordu → tipe sonradan zorunlu alan
+     ekleyip başka alanı düzenleme testi; rapor testinde seçilmeyen RFI'nın olmadığı denetimi.
+263. **Zorunlu alan iletisi işaretlenme sırasıyla geliyor** (tipteki `required` sırası) → e2e
+     sıradan bağımsız eşleşir.
+264. **Belge tablosu satırı biçimlendirmeden sonra metinle eşleşmedi** (Prettier sütun genişliğini
+     değiştiriyor) → tablo satırları satır başındaki dilim numarasıyla değiştirilir.
 
 ### 5.50 Dilim 3.1c'de eklenenler
 
