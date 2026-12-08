@@ -49,3 +49,17 @@ export function sidebarLink(page: Page, name: string) {
     .getByRole('complementary', { name: 'Sidebar' })
     .getByRole('link', { name, exact: true });
 }
+
+/** Dosyalar sayfasındaki klasör eylemleri menüsü ("Deleted items", "Attributes", "Permissions") */
+export async function folderAction(page: Page, item: string) {
+  await page.getByRole('button', { name: 'Folder actions' }).click();
+  await page.getByRole('menuitem', { name: item }).click();
+}
+
+/** Dosya inspector'ını açıp bölümüne geçer ("Details", "Versions", "Activity") */
+export async function openFile(page: Page, name: string, section?: string) {
+  await page.getByRole('button', { name: `Open ${name}` }).click();
+  const inspector = page.getByTestId('inspector');
+  if (section) await inspector.getByRole('radio', { name: section }).click();
+  return inspector;
+}

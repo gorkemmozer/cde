@@ -61,7 +61,7 @@ function TreeNode({
   const restricted = folder ? !canFolder(folder.myLevel, 'document.read') : false;
   const active = id === activeId;
   return (
-    <li role="treeitem" aria-expanded={open} aria-selected={active}>
+    <li role="none">
       <div
         className={`apc-tree-row${active ? ' is-active' : ''}`}
         style={{ paddingLeft: depth * 16 }}
@@ -74,11 +74,14 @@ function TreeNode({
         >
           <Icon name={open ? 'chevron-down' : 'chevron-right'} size={14} />
         </button>
+        {/* ARIA ağaç kalıbı: odaklanan öğe treeitem (listedeki klasör bağlantısıyla karışmaz) */}
         <Link
           to={link(id)}
+          role="treeitem"
+          aria-expanded={open}
+          aria-selected={active}
           className="apc-tree-label"
           style={{ color: 'inherit', textDecoration: 'none', display: 'flex', gap: 6 }}
-          {...(active && { 'aria-current': 'page' as const })}
         >
           <span className="apc-tree-icon">
             <Icon name="folder" size={16} />

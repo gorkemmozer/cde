@@ -54,13 +54,18 @@ kalır.
 | Dilim | İçerik                                                                                                                                                               |
 | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | U1    | Bu ADR; token'lar (açık/koyu), IBM Plex, Mantine teması; koyu üst bar yerine Sidebar + sheet kabuğu (proje kartı, Ctrl K araması, daraltma); favicon'lar ve manifest |
-| U2    | Files / Issues / RFI sayfaları (PageHeader, FilterChips, DataList, Inspector)                                                                                        |
+| U2a   | Ortak sayfa bileşenleri ve Files (PageHeader, DataList, FolderTree, Inspector, BulkBar)                                                                              |
+| U2b   | Issues sayfası (FilterChips dahil)                                                                                                                                   |
+| U2c   | RFI sayfası                                                                                                                                                          |
 | U3    | Görüntüleyici (ViewerDock, IssueMarker)                                                                                                                              |
 | U4    | Keycloak giriş teması (SignInPage; geliştirme ve üretim realm'i birlikte)                                                                                            |
 | U5    | CommandPalette (Ctrl K: dosya, Issue, RFI, kişi)                                                                                                                     |
+| U6    | API ve paylaşılan şema iletileri İngilizce                                                                                                                           |
 
-API hata iletileri (`HttpError`) arayüzde gösterildiği için arayüz metnidir: ilgili sayfanın
-dilimiyle İngilizceye çevrilir. E-posta bildirimleri ve raporlar (PDF/XLSX) da arayüz dilini izler;
+API hata iletileri (`HttpError`) arayüzde gösterildiği için arayüz metnidir. `notFound`/`forbidden`
+gibi yardımcılar tüm modüllerde ortak olduğundan sayfa sayfa değil, ayrı bir dilimde (**U6 – API
+iletileri**: API, paylaşılan şema doğrulama iletileri ve entegrasyon testleri) topluca çevrilir;
+o zamana kadar sayfalar İngilizce, API iletileri Türkçe görünebilir (2026-12-08, U2a). E-posta bildirimleri ve raporlar (PDF/XLSX) da arayüz dilini izler;
 çevirileri kendi dilimlerinde yapılır.
 
 ## Sonuçlar

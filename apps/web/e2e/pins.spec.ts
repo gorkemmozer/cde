@@ -19,7 +19,7 @@ async function session(browser: Browser, user: string): Promise<Page> {
 /** PDF'i görüntüleyicide açar ve ilk çizimi bekler */
 async function openViewer(page: Page) {
   await page.goto(`/projects/${project.id}`);
-  await page.getByRole('link', { name: `${NAME} görüntüle` }).click();
+  await page.getByRole('link', { name: `View ${NAME}` }).click();
   await expect(page.getByTestId('pdf-page')).toContainText('Sayfa 1 / 3');
 }
 

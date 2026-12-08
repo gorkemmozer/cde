@@ -50,11 +50,11 @@ test('yönetici "Tüm üyeler"e Issues yetkisi verir, değiştirir ve kaldırır
   await expect(panel.getByText('Yönetici dışında kimsenin bu araçta yetkisi yok.')).toBeVisible();
 
   await panel.getByRole('combobox', { name: 'Araç yetkisi hedef türü' }).click();
-  await page.getByRole('option', { name: 'Tüm üyeler' }).click();
+  await page.getByRole('option', { name: 'All members' }).click();
   await panel.getByRole('combobox', { name: 'Araç yetkisi seviyesi' }).click();
   await page.getByRole('option', { name: 'Tüm görünürlük' }).click();
   await panel.getByRole('button', { name: 'Yetki ver' }).click();
-  const row = panel.getByTestId('tool-permission-Tüm üyeler');
+  const row = panel.getByTestId('tool-permission-All members');
   await expect(row).toContainText('Tüm görünürlük');
 
   const editor = await session(browser, 'editor');
@@ -63,7 +63,7 @@ test('yönetici "Tüm üyeler"e Issues yetkisi verir, değiştirir ve kaldırır
     rfis: 'none',
   });
 
-  await row.getByRole('combobox', { name: 'Tüm üyeler araç yetkisi' }).click();
+  await row.getByRole('combobox', { name: 'All members araç yetkisi' }).click();
   await page.getByRole('option', { name: 'Sorunları yönet' }).click();
   await expect(row).toContainText('Sorunları yönet');
   expect(await api(editor, 'GET', `/projects/${project.id}/tools/me`)).toEqual({
@@ -71,7 +71,7 @@ test('yönetici "Tüm üyeler"e Issues yetkisi verir, değiştirir ve kaldırır
     rfis: 'none',
   });
 
-  await panel.getByRole('button', { name: 'Tüm üyeler araç yetkisini kaldır' }).click();
+  await panel.getByRole('button', { name: 'All members araç yetkisini kaldır' }).click();
   await expect(panel.getByText('Yönetici dışında kimsenin bu araçta yetkisi yok.')).toBeVisible();
   expect(await api(editor, 'GET', `/projects/${project.id}/tools/me`)).toEqual({
     issues: 'none',

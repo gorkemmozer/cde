@@ -1,7 +1,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { api, login } from './helpers.js';
+import { api, login, openFile } from './helpers.js';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -47,7 +47,7 @@ test('editor IFC ve PDF yükler; IFC worker ile görüntülemeye hazır olur, PD
 }) => {
   const page = await session(browser, 'editor');
   await openProject(page);
-  await expect(page.getByText('Dosyaları buraya sürükleyip bırakabilirsiniz')).toBeVisible();
+  await expect(page.getByText('Drag files here or use Upload files.')).toBeVisible();
 
   await upload(page, [IFC, PDF]);
   await expect(page.getByTestId('upload-BULGARYBAR_2026-07-10.ifc')).toHaveAttribute(
@@ -60,15 +60,13 @@ test('editor IFC ve PDF yükler; IFC worker ile görüntülemeye hazır olur, PD
   await expect(ifcRow).toContainText('v1');
   // Worker dönüştürür; liste dönüştürme sürerken kendini yeniler, hazır olunca "Görüntüle" çıkar
   test.setTimeout(90_000);
-  await expect(
-    ifcRow.getByRole('link', { name: 'BULGARYBAR_2026-07-10.ifc görüntüle' }),
-  ).toBeVisible({
+  await expect(ifcRow.getByRole('link', { name: 'View BULGARYBAR_2026-07-10.ifc' })).toBeVisible({
     timeout: 60_000,
   });
   await expect(ifcRow).toContainText('Mehmet Düzenleyici');
   const pdfRow = page.getByTestId(`doc-${PDF_NAME}`);
   await expect(pdfRow).toContainText('841 KB');
-  await expect(pdfRow).not.toContainText('Dönüştürme');
+  await expect(pdfRow).not.toContainText('Convert');
   await page.context().close();
 });
 
@@ -80,17 +78,16 @@ test('aynı dosya tekrar yüklenince yeni sürüm olur; eski sürüm indirilebil
   await upload(page, IFC);
   const item = page.getByTestId('upload-BULGARYBAR_2026-07-10.ifc');
   await expect(item).toHaveAttribute('data-status', 'done');
-  await expect(item).toContainText('yeni sürüm');
+  await expect(item).toContainText('new version');
   await expect(page.getByTestId('doc-BULGARYBAR_2026-07-10.ifc')).toContainText('v2');
 
-  await page.getByRole('button', { name: 'BULGARYBAR_2026-07-10.ifc sürüm geçmişi' }).click();
-  const drawer = page.getByRole('dialog');
-  await expect(drawer.getByTestId('version-2')).toContainText('güncel');
+  const drawer = await openFile(page, 'BULGARYBAR_2026-07-10.ifc', 'Versions');
+  await expect(drawer.getByTestId('version-2')).toContainText('Current');
   await expect(drawer.getByTestId('version-1')).toBeVisible();
 
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    drawer.getByRole('button', { name: 'v1 indir' }).click(),
+    drawer.getByRole('button', { name: 'Download v1' }).click(),
   ]);
   expect(download.suggestedFilename()).toBe('BULGARYBAR_2026-07-10.ifc');
   expect(statSync(await download.path()).size).toBe(statSync(IFC).size);
@@ -106,19 +103,19 @@ test('Türkçe adlı dosya aynı adla iner; sürükle-bırak ile yüklenir', asy
     dt.items.add(new File(['%PDF-1.7 zemin'], 'Zemin Kat Planı.pdf', { type: 'application/pdf' }));
     return dt;
   });
-  const zone = page.getByText('📄 BULGARYBAR_2026-07-10.ifc').locator('xpath=ancestor::table/..');
+  const zone = page.getByRole('table', { name: 'Folder contents' }).locator('xpath=..');
   await zone.dispatchEvent('dragover', { dataTransfer: drop });
-  await expect(page.getByText('Yüklemek için dosyaları bırakın')).toBeVisible();
+  await expect(page.getByText('Drop files to upload')).toBeVisible();
   await zone.dispatchEvent('drop', { dataTransfer: drop });
   await expect(page.getByTestId('upload-Zemin Kat Planı.pdf')).toHaveAttribute(
     'data-status',
     'done',
   );
 
-  await page.getByRole('button', { name: 'Zemin Kat Planı.pdf sürüm geçmişi' }).click();
+  const versions = await openFile(page, 'Zemin Kat Planı.pdf', 'Versions');
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: 'v1 indir' }).click(),
+    versions.getByRole('button', { name: 'Download v1' }).click(),
   ]);
   expect(download.suggestedFilename()).toBe('Zemin Kat Planı.pdf');
   expect(readFileSync(await download.path(), 'utf8')).toBe('%PDF-1.7 zemin');
@@ -138,7 +135,7 @@ test('yükleme iptal edilebilir; doküman oluşmaz', async ({ browser }) => {
     mimeType: 'application/octet-stream',
     buffer: Buffer.alloc(1024 * 1024, 1),
   });
-  await page.getByRole('button', { name: 'iptal-edilecek.ifc yüklemesini iptal et' }).click();
+  await page.getByRole('button', { name: 'Cancel upload of iptal-edilecek.ifc' }).click();
   await expect(page.getByTestId('upload-iptal-edilecek.ifc')).toHaveAttribute(
     'data-status',
     'canceled',
@@ -154,13 +151,13 @@ test('viewer yükleyemez ama indirebilir', async ({ browser }) => {
   const page = await session(browser, 'viewer');
   await openProject(page);
   await expect(page.getByTestId(`doc-${PDF_NAME}`)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Dosya yükle' })).toHaveCount(0);
-  await expect(page.getByText('sürükleyip bırakabilirsiniz')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Upload files' })).toHaveCount(0);
+  await expect(page.getByText('Drag files here')).toHaveCount(0);
 
-  await page.getByRole('button', { name: `${PDF_NAME} sürüm geçmişi` }).click();
+  await openFile(page, PDF_NAME, 'Versions');
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: 'v1 indir' }).click(),
+    page.getByRole('button', { name: 'Download v1' }).click(),
   ]);
   expect(download.suggestedFilename()).toBe(PDF_NAME);
   await page.context().close();
@@ -187,9 +184,9 @@ test('"Yalnızca görüntüle" seviyesinde dosya görünür ama indirme düğmes
 
   const page = await session(browser, 'viewer');
   await openProject(page);
-  await page.getByRole('button', { name: `${PDF_NAME} sürüm geçmişi` }).click();
-  await expect(page.getByRole('dialog').getByText('v1', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'v1 indir' })).toHaveCount(0);
+  const versions = await openFile(page, PDF_NAME, 'Versions');
+  await expect(versions.getByTestId('version-1')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Download v1' })).toHaveCount(0);
   await page.context().close();
 });
 

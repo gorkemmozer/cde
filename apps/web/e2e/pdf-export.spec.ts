@@ -42,7 +42,7 @@ async function redPixels(page: Page) {
 
 async function openInViewer(page: Page, name: string) {
   await page.goto(`/projects/${project.id}`);
-  await page.getByRole('link', { name: `${name} görüntüle` }).click();
+  await page.getByRole('link', { name: `View ${name}` }).click();
   await expect(page.getByTestId('pdf-page')).toContainText('Sayfa 1 /');
 }
 
@@ -90,18 +90,18 @@ test('editor PDF seçer; tek dosya işaretlemeli PDF, birden çoğu ZIP iner', a
 
   // İki dosya: ZIP
   await page.reload();
-  await page.getByLabel(`${A} seç`).check();
-  await page.getByLabel(`${B} seç`).check();
-  await page.getByRole('button', { name: 'Dışa aktar (2)' }).click();
-  let modal = page.getByRole('dialog', { name: 'PDF olarak dışa aktar' });
-  await expect(modal.getByTestId('export-summary')).toContainText('2 PDF tek ZIP olarak iner');
-  await modal.getByLabel('Taslak Issue pinleri').uncheck();
-  await expect(modal.getByLabel('Tümünü seç')).not.toBeChecked();
-  await modal.getByLabel('Tümünü seç').check();
-  await expect(modal.getByLabel('Taslak Issue pinleri')).toBeChecked();
+  await page.getByLabel(`Select ${A}`).check();
+  await page.getByLabel(`Select ${B}`).check();
+  await page.getByRole('button', { name: 'Export PDF (2)' }).click();
+  let modal = page.getByRole('dialog', { name: 'Export as PDF' });
+  await expect(modal.getByTestId('export-summary')).toContainText('2 PDFs download as one ZIP');
+  await modal.getByLabel('Draft issue pins').uncheck();
+  await expect(modal.getByLabel('Select all')).not.toBeChecked();
+  await modal.getByLabel('Select all').check();
+  await expect(modal.getByLabel('Draft issue pins')).toBeChecked();
   const [zip] = await Promise.all([
     page.waitForEvent('download'),
-    modal.getByRole('button', { name: 'Dışa aktar' }).click(),
+    modal.getByRole('button', { name: 'Export' }).click(),
   ]);
   expect(zip.suggestedFilename()).toMatch(/^Dışa aktarılan_\d{8}_\d{2}\.\d{2}\.zip$/);
   const zipBytes = await readFile((await zip.path()) ?? '');
@@ -110,12 +110,12 @@ test('editor PDF seçer; tek dosya işaretlemeli PDF, birden çoğu ZIP iner', a
   await expect(modal).toBeHidden();
 
   // Tek dosya: PDF; geri yüklenip görüntüleyicide açılınca işaretleme sayfanın içinde
-  await page.getByLabel(`${A} seç`).check();
-  await page.getByRole('button', { name: 'Dışa aktar (1)' }).click();
-  modal = page.getByRole('dialog', { name: 'PDF olarak dışa aktar' });
+  await page.getByLabel(`Select ${A}`).check();
+  await page.getByRole('button', { name: 'Export PDF (1)' }).click();
+  modal = page.getByRole('dialog', { name: 'Export as PDF' });
   const [pdf] = await Promise.all([
     page.waitForEvent('download'),
-    modal.getByRole('button', { name: 'Dışa aktar' }).click(),
+    modal.getByRole('button', { name: 'Export' }).click(),
   ]);
   expect(pdf.suggestedFilename()).toBe(A);
   const exported = join(tmpdir(), `disa-aktarilan-${RUN}.pdf`);
@@ -143,8 +143,8 @@ test('PDF olmayan seçimde dışa aktarma çıkmaz', async ({ browser }) => {
     buffer: Buffer.from('metin'),
   });
   await expect(page.getByTestId('upload-not.txt')).toHaveAttribute('data-status', 'done');
-  await page.getByLabel('not.txt seç').check();
-  await expect(page.getByRole('button', { name: 'İndir (1)' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Dışa aktar/ })).toHaveCount(0);
+  await page.getByLabel('Select not.txt').check();
+  await expect(page.getByRole('button', { name: 'Download (1)' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Export PDF/ })).toHaveCount(0);
   await page.context().close();
 });

@@ -50,9 +50,9 @@ test.afterAll(async () => {
 
 test('IFC yüklenir, dönüştürülür ve görüntüleyicide açılır', async () => {
   await page.goto(`/projects/${project.id}`);
-  await expect(page.getByRole('button', { name: 'Dosya yükle' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Upload files' })).toBeVisible();
   await page.getByTestId('file-input').setInputFiles(IFC);
-  const open = page.getByRole('link', { name: 'BULGARYBAR_2026-07-10.ifc görüntüle' });
+  const open = page.getByRole('link', { name: 'View BULGARYBAR_2026-07-10.ifc' });
   await expect(open).toBeVisible({ timeout: 60_000 });
   await open.click();
 

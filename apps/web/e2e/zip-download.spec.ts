@@ -53,24 +53,24 @@ test('editor dosya ve klasör seçip adına sürüm ekleyerek ZIP indirir', asyn
   await page.getByTestId('file-input').setInputFiles(sample(A));
   await expect(page.getByTestId(`doc-${A}`)).toBeVisible();
 
-  await page.getByLabel(`${A} seç`).check();
-  await page.getByLabel('Çizimler klasörünü seç').check();
-  await page.getByRole('button', { name: 'İndir (2)' }).click();
-  const modal = page.getByRole('dialog', { name: 'Dosyaları indir' });
+  await page.getByLabel(`Select ${A}`).check();
+  await page.getByLabel('Select folder Çizimler').check();
+  await page.getByRole('button', { name: 'Download (2)' }).click();
+  const modal = page.getByRole('dialog', { name: 'Download files' });
   await expect(modal.getByTestId('zip-summary')).toContainText(
-    '1 dosya ve 1 klasör (alt klasörleriyle)',
+    '1 file and 1 folder (with subfolders)',
   );
-  await modal.getByRole('switch', { name: 'Dosya adına öznitelik değerleri ekle' }).click();
-  await modal.getByRole('combobox', { name: 'Öznitelikler' }).click();
-  await page.getByRole('option', { name: 'Sürüm', exact: true }).click();
+  await modal.getByRole('switch', { name: 'Add attribute values to file names' }).click();
+  await modal.getByRole('combobox', { name: 'Attributes' }).click();
+  await page.getByRole('option', { name: 'Version', exact: true }).click();
   await page.keyboard.press('Escape');
-  await modal.getByRole('combobox', { name: 'Ayraç' }).click();
-  await page.getByRole('option', { name: 'Tire (-)', exact: true }).click();
-  await expect(modal.getByTestId('zip-name-format')).toHaveText('Biçim: revizyon-A-Sürüm.pdf');
+  await modal.getByRole('combobox', { name: 'Separator' }).click();
+  await page.getByRole('option', { name: 'Hyphen (-)', exact: true }).click();
+  await expect(modal.getByTestId('zip-name-format')).toHaveText('Format: revizyon-A-Version.pdf');
 
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    modal.getByRole('button', { name: 'İndir' }).click(),
+    modal.getByRole('button', { name: 'Download' }).click(),
   ]);
   expect(download.suggestedFilename()).toMatch(/^Dosyalar_\d{8}_\d{2}\.\d{2}\.zip$/);
   const zip = await readFile((await download.path()) ?? '');
@@ -80,15 +80,15 @@ test('editor dosya ve klasör seçip adına sürüm ekleyerek ZIP indirir', asyn
   expect(zip.includes(Buffer.from(`Çizimler/${B}`))).toBe(true);
   await expect(modal).toBeHidden();
   // İndirme sonrası seçim temizlenir
-  await expect(page.getByLabel(`${A} seç`)).not.toBeChecked();
+  await expect(page.getByLabel(`Select ${A}`)).not.toBeChecked();
   await page.context().close();
 });
 
 test('Yalnızca görüntüle seviyesi seçebilir ama indiremez', async ({ browser }) => {
   const page = await session(browser, 'viewer');
   await page.goto(`/projects/${project.id}`);
-  await page.getByLabel(`${A} seç`).check();
-  await page.getByLabel('Çizimler klasörünü seç').check();
-  await expect(page.getByRole('button', { name: /^İndir/ })).toHaveCount(0);
+  await page.getByLabel(`Select ${A}`).check();
+  await page.getByLabel('Select folder Çizimler').check();
+  await expect(page.getByRole('button', { name: /^Download/ })).toHaveCount(0);
   await page.context().close();
 });

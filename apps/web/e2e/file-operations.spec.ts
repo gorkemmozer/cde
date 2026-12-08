@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { api, login } from './helpers.js';
+import { api, folderAction, login, openFile } from './helpers.js';
 
 // Dosya işlemleri (ADR 0011, dilim 1.7c): adlandır, kilitle, taşı, sürümü güncel yap, sil/geri yükle
 test.describe.configure({ mode: 'serial' });
@@ -16,7 +16,7 @@ async function session(browser: Browser, user: string): Promise<Page> {
 }
 
 const menu = async (page: Page, name: string, item: string) => {
-  await page.getByRole('button', { name: `${name} işlemleri` }).click();
+  await page.getByRole('button', { name: `Actions for ${name}` }).click();
   await page.getByRole('menuitem', { name: item }).click();
 };
 
@@ -24,7 +24,7 @@ test('hazırlık: proje, Arşiv klasörü, editor (Düzenle) ve viewer', async (
   for (const u of ['editor', 'viewer']) await (await session(browser, u)).context().close();
   const admin = await session(browser, 'admin');
   project = await api(admin, 'POST', '/projects', {
-    name: 'E2E Dosya işlemleri',
+    name: 'Actions for E2E Dosya',
     code: `E2E-FO-${Date.now().toString(36).toUpperCase()}`,
   });
   await api(admin, 'POST', `/projects/${project.id}/members`, {
@@ -45,22 +45,22 @@ test('editor yükler, yeniden adlandırır ve kilitler; viewer kilidi görür', 
   await page.getByTestId('file-input').setInputFiles(PDF);
   await expect(page.getByTestId('doc-cok-sayfali-3.pdf')).toBeVisible();
 
-  await menu(page, 'cok-sayfali-3.pdf', 'Yeniden adlandır');
-  const dialog = page.getByRole('dialog', { name: 'Dosyayı yeniden adlandır' });
-  await dialog.getByLabel('Yeni ad').fill('Kesitler ÇŞ.pdf');
-  await dialog.getByRole('button', { name: 'Kaydet' }).click();
+  await menu(page, 'cok-sayfali-3.pdf', 'Rename');
+  const dialog = page.getByRole('dialog', { name: 'Rename file' });
+  await dialog.getByLabel('New name').fill('Kesitler ÇŞ.pdf');
+  await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByTestId('doc-Kesitler ÇŞ.pdf')).toBeVisible();
 
-  await menu(page, 'Kesitler ÇŞ.pdf', 'Kilitle');
-  await expect(page.getByLabel('Kilitli: Mehmet Düzenleyici')).toBeVisible();
+  await menu(page, 'Kesitler ÇŞ.pdf', 'Lock');
+  await expect(page.getByLabel('Locked: Mehmet Düzenleyici')).toBeVisible();
   await page.context().close();
 
   const viewer = await session(browser, 'viewer');
   await viewer.goto(`/projects/${project.id}`);
-  await expect(viewer.getByLabel('Kilitli: Mehmet Düzenleyici')).toBeVisible();
-  await viewer.getByRole('button', { name: 'Kesitler ÇŞ.pdf işlemleri' }).click();
-  await expect(viewer.getByRole('menuitem', { name: 'Kopyala' })).toBeVisible();
-  await expect(viewer.getByRole('menuitem', { name: 'Sil' })).toHaveCount(0);
+  await expect(viewer.getByLabel('Locked: Mehmet Düzenleyici')).toBeVisible();
+  await viewer.getByRole('button', { name: 'Actions for Kesitler ÇŞ.pdf' }).click();
+  await expect(viewer.getByRole('menuitem', { name: 'Copy' })).toBeVisible();
+  await expect(viewer.getByRole('menuitem', { name: 'Delete' })).toHaveCount(0);
   await viewer.context().close();
 });
 
@@ -69,16 +69,16 @@ test("editor kilidi açar, dosyayı Arşiv'e taşır ve önceki sürümü günce
 }) => {
   const page = await session(browser, 'editor');
   await page.goto(`/projects/${project.id}`);
-  await menu(page, 'Kesitler ÇŞ.pdf', 'Kilidi aç');
-  await expect(page.getByLabel('Kilitli: Mehmet Düzenleyici')).toHaveCount(0);
+  await menu(page, 'Kesitler ÇŞ.pdf', 'Unlock');
+  await expect(page.getByLabel('Locked: Mehmet Düzenleyici')).toHaveCount(0);
 
-  await menu(page, 'Kesitler ÇŞ.pdf', 'Taşı');
-  const picker = page.getByRole('dialog', { name: '"Kesitler ÇŞ.pdf" dosyasını taşı' });
+  await menu(page, 'Kesitler ÇŞ.pdf', 'Move');
+  const picker = page.getByRole('dialog', { name: 'Move "Kesitler ÇŞ.pdf"' });
   // Kaynak klasöre taşınamaz
-  await expect(picker.getByRole('button', { name: 'Buraya taşı' })).toBeDisabled();
-  await picker.getByRole('button', { name: 'Arşiv klasörüne gir' }).click();
-  await expect(picker.getByText('Hedef: Arşiv')).toBeVisible();
-  await picker.getByRole('button', { name: 'Buraya taşı' }).click();
+  await expect(picker.getByRole('button', { name: 'Move here' })).toBeDisabled();
+  await picker.getByRole('button', { name: 'Open Arşiv' }).click();
+  await expect(picker.getByText('Destination: Arşiv')).toBeVisible();
+  await picker.getByRole('button', { name: 'Move here' }).click();
   await expect(page.getByTestId('doc-Kesitler ÇŞ.pdf')).toHaveCount(0);
 
   await page.getByRole('link', { name: /Arşiv/ }).click();
@@ -91,12 +91,11 @@ test("editor kilidi açar, dosyayı Arşiv'e taşır ve önceki sürümü günce
   });
   await expect(page.getByTestId('doc-Kesitler ÇŞ.pdf')).toContainText('v2');
 
-  await page.getByRole('button', { name: 'Kesitler ÇŞ.pdf sürüm geçmişi' }).click();
-  await page.getByRole('button', { name: 'v1 güncel yap' }).click();
-  const drawer = page.getByRole('dialog');
-  await expect(drawer.getByTestId('version-3')).toContainText('v1 sürümünden');
-  await expect(drawer.getByRole('button', { name: 'v2 güncel yap' })).toBeVisible();
-  await expect(drawer.getByRole('button', { name: 'v3 güncel yap' })).toHaveCount(0);
+  const drawer = await openFile(page, 'Kesitler ÇŞ.pdf', 'Versions');
+  await drawer.getByRole('button', { name: 'Make v1 current' }).click();
+  await expect(drawer.getByTestId('version-3')).toContainText('From v1');
+  await expect(drawer.getByRole('button', { name: 'Make v2 current' })).toBeVisible();
+  await expect(drawer.getByRole('button', { name: 'Make v3 current' })).toHaveCount(0);
   await page.context().close();
 });
 
@@ -105,14 +104,14 @@ test('silinen dosya "Silinenler"den geri yüklenir', async ({ browser }) => {
   await page.goto(`/projects/${project.id}`);
   await page.getByRole('link', { name: /Arşiv/ }).click();
   page.once('dialog', (d) => void d.accept());
-  await menu(page, 'Kesitler ÇŞ.pdf', 'Sil');
+  await menu(page, 'Kesitler ÇŞ.pdf', 'Delete');
   await expect(page.getByTestId('doc-Kesitler ÇŞ.pdf')).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Silinenler' }).click();
-  const trash = page.getByRole('dialog', { name: 'Silinenler' });
+  await folderAction(page, 'Deleted items');
+  const trash = page.getByRole('dialog', { name: 'Deleted items' });
   await expect(trash.getByTestId('trash-Kesitler ÇŞ.pdf')).toContainText('Mehmet Düzenleyici');
-  await trash.getByRole('button', { name: 'Kesitler ÇŞ.pdf geri yükle' }).click();
-  await expect(trash.getByText('Bu klasörde silinmiş öğe yok.')).toBeVisible();
+  await trash.getByRole('button', { name: 'Restore Kesitler ÇŞ.pdf' }).click();
+  await expect(trash.getByText('Nothing has been deleted from this folder.')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('doc-Kesitler ÇŞ.pdf')).toBeVisible();
   await page.context().close();
@@ -124,22 +123,22 @@ test('yönetici klasörü yeniden adlandırır, siler ve geri yükler; editor kl
   const editor = await session(browser, 'editor');
   await editor.goto(`/projects/${project.id}`);
   await expect(editor.getByRole('link', { name: /Arşiv/ })).toBeVisible();
-  await expect(editor.getByRole('button', { name: 'Arşiv işlemleri' })).toHaveCount(0);
+  await expect(editor.getByRole('button', { name: 'Actions for Arşiv' })).toHaveCount(0);
   await editor.context().close();
 
   const page = await session(browser, 'admin');
   await page.goto(`/projects/${project.id}`);
-  await menu(page, 'Arşiv', 'Yeniden adlandır');
-  const dialog = page.getByRole('dialog', { name: 'Klasörü yeniden adlandır' });
-  await dialog.getByLabel('Yeni ad').fill('Eski Paftalar');
-  await dialog.getByRole('button', { name: 'Kaydet' }).click();
+  await menu(page, 'Arşiv', 'Rename');
+  const dialog = page.getByRole('dialog', { name: 'Rename folder' });
+  await dialog.getByLabel('New name').fill('Eski Paftalar');
+  await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('link', { name: /Eski Paftalar/ })).toBeVisible();
 
   page.once('dialog', (d) => void d.accept());
-  await menu(page, 'Eski Paftalar', 'Sil');
+  await menu(page, 'Eski Paftalar', 'Delete');
   await expect(page.getByRole('link', { name: /Eski Paftalar/ })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Silinenler' }).click();
-  await page.getByRole('button', { name: 'Eski Paftalar geri yükle' }).click();
+  await folderAction(page, 'Deleted items');
+  await page.getByRole('button', { name: 'Restore Eski Paftalar' }).click();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('link', { name: /Eski Paftalar/ })).toBeVisible();
   await page.context().close();

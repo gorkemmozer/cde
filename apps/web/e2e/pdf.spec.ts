@@ -62,9 +62,9 @@ test.afterAll(async () => {
 
 test('çok sayfalı PDF açılır ve çizilir', async () => {
   await page.goto(`/projects/${project.id}`);
-  await expect(page.getByRole('button', { name: 'Dosya yükle' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Upload files' })).toBeVisible();
   await page.getByTestId('file-input').setInputFiles(PDF3);
-  await page.getByRole('link', { name: 'cok-sayfali-3.pdf görüntüle' }).click();
+  await page.getByRole('link', { name: 'View cok-sayfali-3.pdf' }).click();
   await expect(page.getByTestId('pdf-page')).toHaveText('Sayfa 1 / 3', { timeout: 30_000 });
   await expect.poll(() => inkRatio(page), { timeout: 15_000 }).toBeGreaterThan(0.001);
 });

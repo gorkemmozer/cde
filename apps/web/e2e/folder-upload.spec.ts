@@ -42,14 +42,14 @@ test.afterAll(async ({ browser }) => {
 test('seçilen klasör ağacıyla yüklenir; sistem dosyası atlanır', async ({ browser }) => {
   const page = await session(browser, 'admin');
   await page.goto(`/projects/${project.id}`);
-  await expect(page.getByRole('button', { name: 'Klasör yükle' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Upload folder' })).toBeVisible();
   await page.getByTestId('folder-input').setInputFiles(dir);
 
   for (const name of ['Proje/kok.txt', 'Proje/Statik/a.txt', 'Proje/Statik/Çelik Detay/b.txt'])
     await expect(page.getByTestId(`upload-${name}`)).toHaveAttribute('data-status', 'done');
   await expect(page.getByTestId('upload-Proje/.DS_Store')).toHaveCount(0);
 
-  await page.getByRole('link', { name: '📁 Proje', exact: true }).click();
+  await page.getByRole('link', { name: /^Proje Folder/ }).click();
   await expect(page.getByTestId('doc-kok.txt')).toBeVisible();
   await expect(page.getByTestId('doc-.DS_Store')).toHaveCount(0);
   await page.getByRole('link', { name: /Statik/ }).click();
@@ -69,8 +69,8 @@ test('aynı klasör tekrar yüklenince klasörler yeniden kullanılır, dosyalar
   await expect(b).toHaveAttribute('data-status', 'done');
   await expect(b).toContainText('yeni sürüm');
   // Tek "Proje" klasörü
-  await expect(page.getByRole('link', { name: '📁 Proje', exact: true })).toHaveCount(1);
-  await page.getByRole('link', { name: '📁 Proje', exact: true }).click();
+  await expect(page.getByRole('link', { name: /^Proje Folder/ })).toHaveCount(1);
+  await page.getByRole('link', { name: /^Proje Folder/ }).click();
   await expect(page.getByTestId('doc-kok.txt')).toContainText('v2');
   await page.context().close();
 });

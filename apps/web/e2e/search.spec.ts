@@ -22,7 +22,7 @@ test.beforeAll(async ({ browser }) => {
     name: 'Çelik Detaylar',
   });
   await page.goto(`/projects/${project.id}/folders/${folder.id}`);
-  await expect(page.getByRole('button', { name: 'Dosya yükle' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Upload files' })).toBeVisible();
   await page
     .getByTestId('file-input')
     .setInputFiles([sample(PDF), sample('BULGARYBAR_2026-07-10.ifc')]);
@@ -51,16 +51,16 @@ test('pafta numarasıyla dosya bulunur, yolu gösterilir ve açılır', async ()
   const row = page.getByTestId(`result-${PDF}`);
   await expect(row).toContainText('Proje Dosyaları');
   await expect(row).toContainText('Çelik Detaylar');
-  await row.getByRole('link', { name: `${PDF} görüntüle` }).click();
+  await row.getByRole('link', { name: `View ${PDF}` }).click();
   await expect(page.getByTestId('pdf-page')).toHaveText('Sayfa 1 / 1', { timeout: 30_000 });
 });
 
 test('yalnızca tür filtresiyle arama', async () => {
   await page.goto(`/projects/${project.id}/search`);
-  await expect(page.getByText("Aramak için bir ad yazıp Enter'a basın")).toBeVisible();
-  await page.getByRole('combobox', { name: 'Tür' }).click();
+  await expect(page.getByText('Type a name and press Enter, or choose a filter.')).toBeVisible();
+  await page.getByRole('combobox', { name: 'Type' }).click();
   await page.getByRole('option', { name: 'IFC' }).click();
   await expect(page).toHaveURL(/type=ifc/);
-  await expect(page.getByTestId('search-summary')).toHaveText('0 klasör, 1 dosya');
+  await expect(page.getByTestId('search-summary')).toHaveText('0 folders, 1 file');
   await expect(page.getByTestId('result-BULGARYBAR_2026-07-10.ifc')).toBeVisible();
 });

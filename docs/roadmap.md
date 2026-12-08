@@ -736,10 +736,13 @@ rapor üreticisinde de ayarla atlanır), diğerleri öldü.
 | Dilim | İçerik                                                                                                                                                                                 | Durum |
 | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
 | U1    | ADR; token'lar (CSS değişkenleri, açık/koyu), IBM Plex (yerel), Mantine teması; Sidebar + sheet kabuğu (proje kartı, Ctrl K, daraltma), kabuk metinleri İngilizce; favicon ve manifest | ✅    |
-| U2    | Files / Issues / RFI sayfaları (PageHeader, FilterChips, DataList, Inspector) ve metinleri                                                                                             | ⏳    |
+| U2a   | Ortak sayfa bileşenleri (`components/apc`) ve Files: sayfa başlığı, klasör ağacı, liste, toplu işlem çubuğu, dosya inspector'ı; Files metinleri İngilizce                              | 🔄    |
+| U2b   | Issues sayfası (FilterChips, DataList, Inspector) ve metinleri                                                                                                                         | ⏳    |
+| U2c   | RFI sayfası ve metinleri                                                                                                                                                               | ⏳    |
 | U3    | Görüntüleyici (ViewerDock, IssueMarker)                                                                                                                                                | ⏳    |
 | U4    | Keycloak giriş teması (SignInPage; geliştirme ve üretim realm'i birlikte)                                                                                                              | ⏳    |
 | U5    | CommandPalette (Ctrl K: dosya, Issue, RFI, kişi)                                                                                                                                       | ⏳    |
+| U6    | API hata iletileri ve paylaşılan şema doğrulama iletileri İngilizce (ortak yardımcılar nedeniyle tek dilimde)                                                                          | ⏳    |
 
 Her dilim kendi sayfalarının metinlerini İngilizceye çevirir, birim ve e2e testlerini günceller.
 

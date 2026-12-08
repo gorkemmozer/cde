@@ -656,3 +656,27 @@
     width: 100%;
   }
 }
+
+/* Liste sayfası sheet'i tümüyle doldurur: inspector tam boy, liste ve ağaç kendi içinde kayar */
+.apc-sheet-scroll > .apc-page {
+  flex: 1;
+  min-height: 0;
+}
+.apc-page-body {
+  overflow: hidden;
+}
+.apc-page-main {
+  overflow: auto;
+}
+.apc-page-body > .apc-sheet-tree {
+  overflow: auto;
+}
+/* Toplu işlem çubuğu listenin sol altında: açık inspector'ın altında kalmasın */
+.apc-page-main .apc-list-bulk {
+  position: sticky;
+  left: var(--space-6);
+  bottom: var(--space-4);
+  transform: none;
+  align-self: flex-start;
+  margin: auto 0 0 var(--space-6);
+}

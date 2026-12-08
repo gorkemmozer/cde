@@ -65,8 +65,8 @@ function ExportForm({
     <Stack>
       <Text size="sm" data-testid="export-summary">
         {documents.length === 1
-          ? `"${documents[0]?.name}" PDF olarak iner.`
-          : `${documents.length} PDF tek ZIP olarak iner.`}{' '}
+          ? `"${documents[0]?.name}" downloads as a PDF.`
+          : `${documents.length} PDFs download as one ZIP.`}{' '}
         The chosen markups and issue pins are drawn onto the pages. The current version of each file
         is used.
       </Text>

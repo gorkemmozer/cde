@@ -32,7 +32,7 @@ async function session(browser: Browser, user: string): Promise<Page> {
 
 async function openViewer(page: Page) {
   await page.goto(`/projects/${project.id}`);
-  const open = page.getByRole('link', { name: `${NAME} görüntüle` });
+  const open = page.getByRole('link', { name: `View ${NAME}` });
   await expect(open).toBeVisible({ timeout: 60_000 });
   await open.click();
   await expect(page.getByTestId('viewer-status')).toHaveText('Model yüklendi', { timeout: 90_000 });

@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { api, login, sidebarLink } from './helpers.js';
+import { api, login, sidebarLink, folderAction } from './helpers.js';
 
 // Klasör yetkileri paneli ve yetki raporu (ADR 0010, dilim 1.7b)
 test.describe.configure({ mode: 'serial' });
@@ -26,7 +26,9 @@ test('hazırlık: viewer yetkisiz üye olarak eklenir, Statik klasörü açılı
 
   const viewer = await session(browser, 'viewer');
   await viewer.goto(`/projects/${project.id}`);
-  await expect(viewer.getByText('size henüz klasör yetkisi verilmedi')).toBeVisible();
+  await expect(
+    viewer.getByText("You haven't been given access to any folder", { exact: false }),
+  ).toBeVisible();
   await viewer.context().close();
 });
 
@@ -34,32 +36,37 @@ test('yönetici Statik klasöründe viewer\'a "Görüntüle + İndir" verir', as
   const page = await session(browser, 'admin');
   await page.goto(`/projects/${project.id}`);
   await page.getByRole('link', { name: /Statik/ }).click();
-  await page.getByRole('button', { name: 'Yetkiler' }).click();
-  const drawer = page.getByRole('dialog', { name: 'Yetkiler: Statik' });
-  await expect(drawer.getByText('yönetici dışında kimsenin yetkisi yok')).toBeVisible();
+  await folderAction(page, 'Permissions');
+  const drawer = page.getByRole('dialog', { name: 'Permissions: Statik' });
+  await expect(drawer.getByText('No one but the admins has permissions')).toBeVisible();
 
-  await drawer.getByRole('combobox', { name: 'Yetki hedefi' }).click();
+  await drawer.getByRole('combobox', { name: 'Permission target' }).click();
   await page.getByRole('option', { name: 'Zeynep Görüntüleyici' }).click();
-  await drawer.getByRole('combobox', { name: 'Verilecek yetki' }).click();
-  await page.getByRole('option', { name: 'Görüntüle + İndir' }).click();
-  await drawer.getByRole('button', { name: 'Yetki ver' }).click();
+  await drawer.getByRole('combobox', { name: 'Permission to grant' }).click();
+  await page.getByRole('option', { name: 'View + download' }).click();
+  await drawer.getByRole('button', { name: 'Grant' }).click();
 
   const row = drawer.getByTestId('permission-Zeynep Görüntüleyici');
-  await expect(row).toContainText('Bu klasör');
-  await expect(drawer.getByRole('combobox', { name: 'Zeynep Görüntüleyici yetkisi' })).toHaveValue(
-    'Görüntüle + İndir',
-  );
+  await expect(row).toContainText('This folder');
+  await expect(
+    drawer.getByRole('combobox', { name: 'Zeynep Görüntüleyici permission' }),
+  ).toHaveValue('View + download');
   await page.context().close();
 });
 
 test("viewer yalnızca Statik'i görür; kökün içeriğini görmez", async ({ browser }) => {
   const page = await session(browser, 'viewer');
   await page.goto(`/projects/${project.id}`);
-  await expect(page.getByText('içeriğini görme yetkiniz yok')).toBeVisible();
+  await expect(
+    page.getByText("can't see the contents of this folder", { exact: false }),
+  ).toBeVisible();
   await page.getByRole('link', { name: /Statik/ }).click();
-  await expect(page.getByText('Bu klasör boş.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Yeni klasör' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Yetkiler' })).toHaveCount(0);
+  await expect(page.getByText('This folder is empty')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New folder' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Folder actions' })).toBeVisible();
+  await page.getByRole('button', { name: 'Folder actions' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Permissions' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await expect(sidebarLink(page, 'Permission report')).toHaveCount(0);
   await page.context().close();
 });
@@ -84,14 +91,16 @@ test('yetki kaldırılınca viewer yeniden hiçbir klasörü görmez', async ({ 
   const admin = await session(browser, 'admin');
   await admin.goto(`/projects/${project.id}`);
   await admin.getByRole('link', { name: /Statik/ }).click();
-  await admin.getByRole('button', { name: 'Yetkiler' }).click();
-  await admin.getByRole('button', { name: 'Zeynep Görüntüleyici yetkisini kaldır' }).click();
-  await expect(admin.getByText('yönetici dışında kimsenin yetkisi yok')).toBeVisible();
+  await folderAction(admin, 'Permissions');
+  await admin.getByRole('button', { name: 'Remove permission for Zeynep Görüntüleyici' }).click();
+  await expect(admin.getByText('No one but the admins has permissions')).toBeVisible();
   await admin.context().close();
 
   const viewer = await session(browser, 'viewer');
   await viewer.goto(`/projects/${project.id}`);
-  await expect(viewer.getByText('size henüz klasör yetkisi verilmedi')).toBeVisible();
+  await expect(
+    viewer.getByText("You haven't been given access to any folder", { exact: false }),
+  ).toBeVisible();
   await viewer.context().close();
 });
 

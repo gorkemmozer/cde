@@ -39,9 +39,11 @@ export function ProjectLayout() {
   }
   if (!project.data) return <Skeleton h={32} w={300} />;
   const p = project.data;
+  // Dosyalar kendi sayfa başlığını çizer ve sheet'i doldurur
+  if (!title) return <Outlet context={p} />;
   return (
     <Stack>
-      {title && (
+      {
         <Group justify="space-between">
           <Title order={1}>{title}</Title>
           {title === 'Project settings' && canProject(p, 'project.manage') && (
@@ -59,7 +61,7 @@ export function ProjectLayout() {
             </Button>
           )}
         </Group>
-      )}
+      }
       <Outlet context={p} />
     </Stack>
   );

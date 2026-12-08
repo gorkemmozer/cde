@@ -59,7 +59,7 @@ test('yönetici RFI yetkisi verir; sekme yalnızca yetkisi olana görünür', as
     ['Mehmet Düzenleyici', 'Oluşturan'],
     ['Zeynep Görüntüleyici', 'İnceleyen'],
   ] as const) {
-    await pick(admin, panel, 'Araç yetkisi hedef türü', 'Kişi');
+    await pick(admin, panel, 'Araç yetkisi hedef türü', 'Person');
     await pick(admin, panel, 'Araç yetkisi hedefi', who);
     await pick(admin, panel, 'Araç yetkisi seviyesi', level);
     await panel.getByRole('button', { name: 'Yetki ver' }).click();

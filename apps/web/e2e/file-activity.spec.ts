@@ -51,14 +51,14 @@ test('viewer alt klasörleriyle abone olur; editor yükleyince tek bildirim geli
 }) => {
   const viewer = await session(browser, 'viewer');
   await viewer.goto(`/projects/${project.id}`);
-  await viewer.getByRole('button', { name: 'Abone ol' }).click();
-  const modal = viewer.getByRole('dialog', { name: 'Abonelik: Proje Dosyaları' });
-  await modal.getByRole('radio', { name: 'Bu klasör ve tüm alt klasörleri' }).check();
-  await modal.getByRole('button', { name: 'Abone ol' }).click();
+  await viewer.getByRole('button', { name: 'Subscribe' }).click();
+  const modal = viewer.getByRole('dialog', { name: 'Subscription: Proje Dosyaları' });
+  await modal.getByRole('radio', { name: 'This folder and all its subfolders' }).check();
+  await modal.getByRole('button', { name: 'Subscribe' }).click();
   await expect(modal).toBeHidden();
-  await expect(viewer.getByRole('button', { name: 'Abone olundu' })).toBeVisible();
+  await expect(viewer.getByRole('button', { name: 'Subscribed' })).toBeVisible();
   await viewer.goto(`/projects/${project.id}/folders/${cizimler}`);
-  await expect(viewer.getByRole('button', { name: 'Abone (üst klasör)' })).toBeVisible();
+  await expect(viewer.getByRole('button', { name: 'Subscribed (parent folder)' })).toBeVisible();
 
   const editor = await session(browser, 'editor');
   await editor.goto(`/projects/${project.id}/folders/${cizimler}`);
@@ -81,61 +81,62 @@ test('viewer alt klasörleriyle abone olur; editor yükleyince tek bildirim geli
 
   // Aboneliği bırakır
   await viewer.goto(`/projects/${project.id}`);
-  await viewer.getByRole('button', { name: 'Abone olundu' }).click();
-  const dialog = viewer.getByRole('dialog', { name: 'Abonelik: Proje Dosyaları' });
-  await dialog.getByRole('button', { name: 'Aboneliği bırak' }).click();
-  // Pencere kapanırken içindeki "Abone ol" düğmesi de görünür (iki eşleşme): önce kapanmasını bekle
+  await viewer.getByRole('button', { name: 'Subscribed' }).click();
+  const dialog = viewer.getByRole('dialog', { name: 'Subscription: Proje Dosyaları' });
+  await dialog.getByRole('button', { name: 'Unsubscribe' }).click();
+  // Pencere kapanırken içindeki "Subscribe" düğmesi de görünür (iki eşleşme): önce kapanmasını bekle
   await expect(dialog).toBeHidden();
-  await expect(viewer.getByRole('button', { name: 'Abone ol' })).toBeVisible();
+  await expect(viewer.getByRole('button', { name: 'Subscribe' })).toBeVisible();
   await viewer.context().close();
 });
 
 test('editor dosya etkinliklerini görür, süzer ve CSV olarak dışa aktarır', async ({ browser }) => {
   const page = await session(browser, 'editor');
   await page.goto(`/projects/${project.id}/folders/${cizimler}`);
-  await page.getByRole('button', { name: `${A} işlemleri` }).click();
-  await page.getByRole('menuitem', { name: 'Yeniden adlandır' }).click();
-  const rename = page.getByRole('dialog', { name: 'Dosyayı yeniden adlandır' });
-  await rename.getByLabel('Yeni ad').fill('Kesit-A.pdf');
-  await rename.getByRole('button', { name: 'Kaydet' }).click();
+  await page.getByRole('button', { name: `Actions for ${A}` }).click();
+  await page.getByRole('menuitem', { name: 'Rename' }).click();
+  const rename = page.getByRole('dialog', { name: 'Rename file' });
+  await rename.getByLabel('New name').fill('Kesit-A.pdf');
+  await rename.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByTestId('doc-Kesit-A.pdf')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Kesit-A.pdf işlemleri' }).click();
-  await page.getByRole('menuitem', { name: 'Etkinlikler' }).click();
-  const drawer = page.getByRole('dialog', { name: 'Etkinlikler: Kesit-A.pdf' });
+  await page.getByRole('button', { name: 'Actions for Kesit-A.pdf' }).click();
+  await page.getByRole('menuitem', { name: 'Activity' }).click();
+  const drawer = page.getByTestId('inspector');
+  await expect(drawer.getByRole('radio', { name: 'Activity' })).toBeChecked();
   const rows = drawer.getByTestId('activity');
   await expect(rows).toHaveCount(2);
-  await expect(drawer.getByTestId('activity-week')).toContainText('Son 7 gün');
-  await expect(rows.first()).toContainText('Yeniden adlandırıldı');
+  await expect(drawer.getByTestId('activity-week')).toContainText('Last 7 days');
+  await expect(rows.first()).toContainText('Renamed');
   await expect(rows.first()).toContainText('"revizyon-A.pdf" → "Kesit-A.pdf"');
-  await expect(rows.last()).toContainText('Sürüm yüklendi');
+  await expect(rows.last()).toContainText('Version uploaded');
   await expect(rows.last()).toContainText('v1');
 
-  await drawer.getByRole('combobox', { name: 'Etkinlik' }).click();
-  await page.getByRole('option', { name: 'Sürüm yüklendi', exact: true }).click();
+  await drawer.getByRole('combobox', { name: 'Activity' }).click();
+  await page.getByRole('option', { name: 'Version uploaded', exact: true }).click();
   await page.keyboard.press('Escape');
   await expect(rows).toHaveCount(1);
-  await expect(drawer.getByTestId('activity-count')).toHaveText('1 etkinlik');
+  await expect(drawer.getByTestId('activity-count')).toHaveText('1 event');
 
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    drawer.getByRole('button', { name: 'Dışa aktar (CSV)' }).click(),
+    drawer.getByRole('button', { name: 'Export CSV' }).click(),
   ]);
   expect(download.suggestedFilename()).toMatch(
-    new RegExp(String.raw`^${NAME}_dosya etkinliği_\d{8}_\d{2}\.\d{2}\.\d{2}\.csv$`),
+    new RegExp(String.raw`^${NAME}_file activity_\d{8}_\d{2}\.\d{2}\.\d{2}\.csv$`),
   );
   const csv = await readFile((await download.path()) ?? '', 'utf8');
-  expect(csv).toContain('"Dosya";"Kesit-A.pdf"');
-  expect(csv).toContain('"Etkinlik";"Sürüm yüklendi"');
-  expect(csv).toContain('"Sürüm yüklendi";"Mehmet Düzenleyici";"v1"');
-  expect(csv).not.toContain('Yeniden adlandırıldı');
+  expect(csv).toContain('"File";"Kesit-A.pdf"');
+  expect(csv).toContain('"Activity";"Version uploaded"');
+  expect(csv).toContain('"Version uploaded";"Mehmet Düzenleyici";"v1"');
+  expect(csv).not.toContain('Renamed');
   await page.context().close();
 
   // İndir seviyesi etkinlikleri göremez (Forma: Düzenle+)
   const viewer = await session(browser, 'viewer');
   await viewer.goto(`/projects/${project.id}/folders/${cizimler}`);
-  await viewer.getByRole('button', { name: 'Kesit-A.pdf işlemleri' }).click();
-  await expect(viewer.getByRole('menuitem', { name: 'Ayrıntılar' })).toBeVisible();
-  await expect(viewer.getByRole('menuitem', { name: 'Etkinlikler' })).toHaveCount(0);
+  await viewer.getByRole('button', { name: 'Actions for Kesit-A.pdf' }).click();
+  await expect(viewer.getByRole('menuitem', { name: 'Details' })).toBeVisible();
+  await expect(viewer.getByRole('menuitem', { name: 'Activity' })).toHaveCount(0);
   await viewer.context().close();
 });

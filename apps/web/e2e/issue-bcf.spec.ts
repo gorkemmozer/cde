@@ -37,7 +37,7 @@ async function uploadModel(page: Page, projectId: string) {
 
 async function openViewer(page: Page, projectId: string) {
   await page.goto(`/projects/${projectId}`);
-  const open = page.getByRole('link', { name: `${NAME} görüntüle` });
+  const open = page.getByRole('link', { name: `View ${NAME}` });
   await expect(open).toBeVisible({ timeout: 90_000 });
   await open.click();
   await expect(page.getByTestId('viewer-status')).toHaveText('Model yüklendi', { timeout: 90_000 });
