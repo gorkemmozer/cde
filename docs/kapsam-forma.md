@@ -101,8 +101,9 @@ Proje yöneticisinin tanımladığı **onay iş akışları** ile dosyaların in
 | E-posta bildirimleri ve **e-postayla cevap**                                                                                     | ⏳    | 3       |
 | Projeler arası paylaşım (Bridge)                                                                                                 | ⏳    | sonrası |
 
-> 3.1a (2026-12-07): 🟡 satırlar API'de hazır (ADR 0030; iki iş akışı, ball in court, tipler,
-> resmi yanıt, alanlar); arayüz 3.1b'de, tip başına özel alanlar 3.1c'de.
+> 3.1a–b (2026-12-08): 🟡 satırlar API ve arayüzde hazır (ADR 0030; iki iş akışı, ball in
+> court, resmi yanıt, alanlar; liste, oluşturma, ayrıntı paneli). Tip/ayar ekranları, özel alanlar,
+> ekler ve referanslar 3.1c'de.
 
 ## 6. Meetings (Toplantılar)
 

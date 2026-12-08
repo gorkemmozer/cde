@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                                                                                                                                                                                                                                                                                     |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Son güncelleme     | 2026-12-07                                                                                                                                                                                                                                                                                                                          |
-| Faz                | **Faz 3** (RFI; Faz 2'de 2.1/2.8 bekliyor)                                                                                                                                                                                                                                                                                          |
-| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–c, 2.12a–b, 3.1a (2.1 bekliyor)                                                                                                                                                                                                             |
-| **Sıradaki dilim** | **3.1b** RFI arayüzü (sonra 3.1c ayarlar/referanslar/rapor, 3.1d e-postayla yanıt; 3.2 Reviews, 3.3 Transmittals, 3.4 Revit eklentisi). Açıklar (kullanıcı kararıyla sonra): DWG kararı (ADR 0026 önerildi: LibreDWG + ezdxf → vektör PDF; kullanıcının dosyalarıyla deneme bekleniyor) → 2.8, Revit BCF denemesi, 3B karşılaştırma |
-| `main`             | CI yeşil; birim 268, entegrasyon 269, e2e 89 (+ prod yığınına karşı)                                                                                                                                                                                                                                                                |
+|                    |                                                                                                                                                                                                                                                                                                                                   |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Son güncelleme     | 2026-12-08                                                                                                                                                                                                                                                                                                                        |
+| Faz                | **Faz 3** (RFI; Faz 2'de 2.1/2.8 bekliyor)                                                                                                                                                                                                                                                                                        |
+| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–c, 2.12a–b, 3.1a–b (2.1 bekliyor)                                                                                                                                                                                                         |
+| **Sıradaki dilim** | **3.1c** RFI ayarları, ekler/referanslar, raporlar (sonra 3.1d e-postayla yanıt; 3.2 Reviews, 3.3 Transmittals, 3.4 Revit eklentisi). Açıklar (kullanıcı kararıyla sonra): DWG kararı (ADR 0026 önerildi: LibreDWG + ezdxf → vektör PDF; kullanıcının dosyalarıyla deneme bekleniyor) → 2.8, Revit BCF denemesi, 3B karşılaştırma |
+| `main`             | CI yeşil; birim 277, entegrasyon 269, e2e 94 (+ prod yığınına karşı)                                                                                                                                                                                                                                                              |
 
 ### Şu an çalışan özellikler
 
@@ -63,9 +63,11 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 - **Pilot dağıtımı (1.8b):** üretim compose ve imajları, Let's Encrypt, kullanıcı açma, gecelik
   yedek ve geri yükleme (`docs/pilot-kurulum.md`)
 - `/health`: DB, Redis, iki S3 bucket'ı
-- **RFI çekirdeği (3.1a, yalnızca API):** iki iş akışı (varsayılan, koordinatörlü), ball in
-  court, inceleyen yanıtları ve kendiliğinden "cevaplandı", atlama, resmi yanıtla kapatma,
-  yeniden açma ayarı, geçersiz sayma, tipler, görünürlük ayarları, bildirimler (ADR 0030)
+- **RFI (3.1a–b):** iki iş akışı (varsayılan, koordinatörlü), ball in court, inceleyen
+  yanıtları ve kendiliğinden "cevaplandı", atlama, resmi yanıtla kapatma, yeniden açma ayarı,
+  geçersiz sayma, tipler, görünürlük ayarları, bildirimler (ADR 0030); arayüzde RFI sekmesi
+  (liste, arama, durum süzgeci, "top bende"), oluşturma/taslak, ayrıntı paneli (durum düğmeleri,
+  yanıtlar, resmi yanıt, etkinlik, yorum), proje ayarlarında RFI yetki paneli
 
 ---
 
@@ -645,7 +647,7 @@ formunda yol etiketli "Konum", ayrıntıda yol, süzgeçte "Konum".
 | Dilim | İçerik                                                                                                            | Durum |
 | ----- | ----------------------------------------------------------------------------------------------------------------- | ----- |
 | 3.1a  | RFI çekirdeği: veri modeli, kurallar (`packages/shared/src/rfis.ts`), API, testler (ADR 0030)                     | ✅    |
-| 3.1b  | RFI arayüzü: liste, oluşturma/taslak, ayrıntı (durum düğmeleri, yanıtlar, resmi yanıt, etkinlik)                  | ⏳    |
+| 3.1b  | RFI arayüzü: liste, oluşturma/taslak, ayrıntı (durum düğmeleri, yanıtlar, resmi yanıt, etkinlik)                  | ✅    |
 | 3.1c  | RFI ayarları (tipler, zorunlu/özel alanlar), ekler, referanslar (dosya/pafta pin), liste süzgeci, PDF/Excel rapor | ⏳    |
 | 3.1d  | E-postayla yanıt (gelen posta altyapısı kararı kullanıcıyla)                                                      | ⏳    |
 | 3.2   | Reviews (onay iş akışları)                                                                                        | ⏳    |
@@ -660,6 +662,16 @@ katılımcısına yazılır (bildirim/görünürlük ortak altyapıdan). Geçiş
 kilidi altında güncel durumla yeniden denetlenir (eşzamanlıda 409). API:
 `apps/api/src/routes/rfis.ts`, `rfis/service.ts`; testler `rfis.int.test.ts` (12) ve
 `packages/shared/src/rfis.test.ts` (18); mutasyon kontrolü 17 API + 22 kural mutantı, hepsi öldü.
+
+**3.1b notu:** Arayüz `apps/web/src/pages/project/rfis/` (`RfisPage` liste + yeni RFI,
+`RfiDrawer` ayrıntı, `RfiForm`, `labels.ts`); hook'lar `useRfis`/`useRfiDetail`/`useRfiConfig`/
+`useRfiMutations`. Sekme `tools/me` içindeki `rfis` seviyesi `none` değilse görünür; düzenleme
+yalnızca değişen alanları gönderir (`changedRfiFields`, etkinlikte doğru alanlar). Girdi isteyen
+geçişler (kapatma, koordinatör yanıtı, geri gönderme, geçersiz sayma, yeniden açma) pencerede:
+erken kapatmada resmi yanıt yazılır, sonra yanıtlardan seçilir (ayar açıksa yazılabilir).
+Proje ayarlarında araç yetki panelleri `section` (erişilebilir bölge) oldu. RFI bildirimi RFI
+sayfasını açar. Testler: web birim 9, e2e `rfis.spec.ts` (5, üç kullanıcıyla baştan sona);
+mutasyon 13 web mutantı, hepsi öldü.
 
 **Hedef:** Tasarımcılar Revit'ten tek tıkla yayınlıyor; RFI süreci sistem üzerinden.
 
@@ -1235,6 +1247,21 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      tıklama sırasında düğme değişip tık kaybolabilirdi. → `useMemo` ile yalnızca veri değişince.
 141. **Mutasyon "başka projenin sürümü" denetimini yakalamadı:** test rastgele kimlik kullandığı
      için istek o satıra hiç ulaşmıyordu. → kişinin gerçekten görebildiği başka projedeki PDF ile test.
+
+### 5.49 Dilim 3.1b'de eklenenler
+
+252. **Yeni oturumda Docker konteynerleri açılmadı** ("RWLayer … unexpectedly nil", bayat
+     `docker.pid`) → pid dosyası silinip `containerd` ve `dockerd` başlatıldı, bozuk konteynerler
+     `docker rm -f` ile kaldırılıp `pnpm infra:up` ile yeniden oluşturuldu (volume'lar korunur).
+253. **Ayarlar sayfasında ikinci araç paneli aynı etiketli denetimler üretti** (e2e ve birim
+     testlerinde katı mod ihlali) → panel `<Stack component="section" aria-label="… yetkileri">`,
+     testler `getByRole('region', { name })` içinde arar.
+254. **Aranamayan Mantine `MultiSelect`'in giriş alanı gizli** (`data-type="hidden"`): Playwright
+     tıklayamıyor → durum süzgeci `searchable` (kullanımda da kolay).
+255. **Aynı metin rozet ve etkinlikte geçince Playwright `getByText` içsel hata verdi**
+     ("reading 'includes'", seçici üretimi) → `{ exact: true }`.
+256. **İzleyici sırası değişince düzenleme "değişti" sayılıyordu** (mutasyonla bulundu, testi yoktu)
+     → `changedRfiFields` kişi listelerini sıralı karşılaştırır; test eklendi.
 
 ### 5.48 Dilim 3.1a'da eklenenler
 

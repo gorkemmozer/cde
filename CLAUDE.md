@@ -214,6 +214,10 @@ kodu `spikes/`'ten içe aktarmaz.
   Ball in court durumdan hesaplanıp her yazışta `assignee` katılımcısına yazılır (`syncBallInCourt`);
   geçiş/yanıt/atlama satır kilidinde güncel durumla yeniden denetlenir (409). Yeni katılımcı türleri
   `manager/coordinator/reviewer/optional_reviewer`; konum RFI'da kullanılıyorsa da silinmez
+- RFI arayüzü 3.1b: `apps/web/src/pages/project/rfis/` (`RfisPage`, `RfiDrawer`, `RfiForm`);
+  sekme `tools/me` `rfis` seviyesine göre. Düzenleme yalnızca değişen alanları gönderir
+  (`changedRfiFields`). Ayarlarda araç yetki paneli tek bölge (`section`, aria-label
+  "<araç> yetkileri"): testler o bölge içinde arar
 - Güvenlik denetimi 2.12 (`docs/denetim/2.12-guvenlik-denetimi.md`, regresyon testleri
   `apps/api/src/security-2-12.int.test.ts`): kimlikle nesne eşleyen her yol (ör. BCF içe aktarma)
   eşleşeni görünürlük ve düzenleme kurallarıyla denetler, görünmeyenin varlığını söylemez; dışarıdan

@@ -55,6 +55,14 @@ describe('RFI formu', () => {
     const v = valuesFromRfi(r);
     expect(changedRfiFields(r, v)).toEqual({});
     expect(changedRfiFields(r, { ...v, reviewers: [U(4), U(3)] })).toEqual({});
+    const two = rfi({
+      watchers: [
+        { principalType: 'role', principalId: U(50), name: 'Mimar' },
+        { principalType: 'company', principalId: U(51), name: 'Yapı A.Ş.' },
+      ],
+    });
+    const w = valuesFromRfi(two);
+    expect(changedRfiFields(two, { ...w, watchers: [...w.watchers].reverse() })).toEqual({});
   });
 
   it('yalnızca değişen alanlar; boş metin null, tip değişimi ayrı', () => {
