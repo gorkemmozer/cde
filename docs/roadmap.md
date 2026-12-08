@@ -1341,7 +1341,13 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      Çeviride bir etiket diğerinin öneki olursa testte `exact` gerekir.
 276. **Klasör değişince seçimi sıfırlayan `useEffect` eslint'in "setState in effect" kuralına
      takıldı** → render sırasında önceki klasör kimliğiyle karşılaştırıp sıfırlama (`shownFolderId`).
-277. **Docker bu dilimde de iki kez düştü** → konteynerleri silip `infra:up` + `db:deploy` (volume'lar
+277. **Paylaşılan etiketler (klasör seviyeleri, "All members") İngilizceye çevrilince API entegrasyon
+     testleri kırıldı** (yerelde yalnızca birim ve e2e çalıştırılmıştı; CI'da yakalandı) → testler
+     güncellendi. Ders: `packages/shared` metnini değiştiren dilimde `pnpm test:int` de çalıştırılır.
+     İşlem kaydı ayrıntısı U6/ilgili dilime kadar karışık dilde ("Seviye: Edit").
+278. **Web birim testinde menü öğesi CI yükünde 1 sn'de bulunamadı** (`permissions.test.tsx`,
+     "Deleted items"; yerelde de bir kez) → `findByRole` zaman aşımı 5 sn.
+279. **Docker bu dilimde de iki kez düştü** → konteynerleri silip `infra:up` + `db:deploy` (volume'lar
      korunur).
 
 ### 5.52 Dilim U1'de eklenenler
