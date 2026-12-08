@@ -72,7 +72,11 @@ export function toolRoutes(db: PrismaClient, users: UserStore) {
         const actor = await getActor(request, users);
         const { projectId } = request.params;
         const subject = await requireProjectAccess(db, actor, projectId, 'project.read');
-        return { issues: await loadToolLevel(db, projectId, 'issues', subject) };
+        const [issues, rfis] = await Promise.all([
+          loadToolLevel(db, projectId, 'issues', subject),
+          loadToolLevel(db, projectId, 'rfis', subject),
+        ]);
+        return { issues, rfis };
       },
     );
 

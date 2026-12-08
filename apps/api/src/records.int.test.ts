@@ -101,9 +101,11 @@ describe('araç yetkileri', () => {
   it('varsayılan yetki yok; yönetici her araçta yönetici', async () => {
     expect((await call('ali', 'GET', `/projects/${project.id}/tools/me`)).body).toEqual({
       issues: 'none',
+      rfis: 'none',
     });
     expect((await call('admin', 'GET', `/projects/${project.id}/tools/me`)).body).toEqual({
       issues: 'admin',
+      rfis: 'admin',
     });
     expect((await call('outsider', 'GET', `/projects/${project.id}/tools/me`)).status).toBe(404);
   });

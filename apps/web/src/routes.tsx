@@ -9,6 +9,7 @@ import { PermissionReportPage } from './pages/project/PermissionReportPage.js';
 import { ActivityLogPage } from './pages/project/ActivityLogPage.js';
 import { ProjectSettingsPage } from './pages/project/ProjectSettingsPage.js';
 import { IssuesPage } from './pages/project/issues/IssuesPage.js';
+import { RfisPage } from './pages/project/rfis/RfisPage.js';
 import { ProjectLayout } from './pages/project/ProjectLayout.js';
 import { SearchPage } from './pages/project/SearchPage.js';
 import { ProjectsPage } from './pages/ProjectsPage.js';
@@ -52,6 +53,8 @@ export function AppRoutes() {
           <Route path="settings" element={<ProjectSettingsPage />} />
           <Route path="issues" element={<IssuesPage />} />
           <Route path="issues/:issueId" element={<IssuesPage />} />
+          <Route path="rfis" element={<RfisPage />} />
+          <Route path="rfis/:rfiId" element={<RfisPage />} />
         </Route>
         <Route path="projects/:projectId/view/:versionId" element={lazyPage(<ViewerPage />)} />
         <Route path="projects/:projectId/pdf/:versionId" element={lazyPage(<PdfViewerPage />)} />

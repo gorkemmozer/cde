@@ -1,4 +1,11 @@
 import {
+  rfiConfigSchema,
+  rfiDetailSchema,
+  rfiListSchema,
+  rfiSchema,
+  type CreateRfiInput,
+  type RfiTransitionRequest,
+  type UpdateRfiInput,
   companySchema,
   documentSchema,
   documentVersionsSchema,
@@ -1643,6 +1650,89 @@ export function useLocations(projectId: string) {
           { method: 'POST', body: { text } },
         ),
       onSuccess: refresh,
+    }),
+  };
+}
+
+// --- RFI (dilim 3.1b, ADR 0030) ---
+
+export const rfiKeys = {
+  config: (projectId: string) => ['projects', projectId, 'rfi-config'] as const,
+  list: (projectId: string) => ['projects', projectId, 'rfis'] as const,
+  detail: (id: string) => ['rfis', id] as const,
+};
+
+export function useRfiConfig(projectId: string, enabledIf = true) {
+  const { getToken, enabled } = useToken();
+  return useQuery({
+    queryKey: rfiKeys.config(projectId),
+    queryFn: () =>
+      apiFetch(`/projects/${projectId}/rfi-config`, getToken, (d) => rfiConfigSchema.parse(d)),
+    enabled: enabled && enabledIf,
+  });
+}
+
+export function useRfis(projectId: string) {
+  const { getToken, enabled } = useToken();
+  return useQuery({
+    queryKey: rfiKeys.list(projectId),
+    queryFn: () => apiFetch(`/projects/${projectId}/rfis`, getToken, (d) => rfiListSchema.parse(d)),
+    enabled,
+  });
+}
+
+export function useRfiDetail(id: string | null) {
+  const { getToken, enabled } = useToken();
+  return useQuery({
+    queryKey: rfiKeys.detail(id ?? ''),
+    queryFn: () => apiFetch(`/rfis/${id}`, getToken, (d) => rfiDetailSchema.parse(d)),
+    enabled: enabled && id !== null,
+  });
+}
+
+export function useRfiMutations(projectId: string) {
+  const { getToken } = useToken();
+  const qc = useQueryClient();
+  const refresh = (id?: string) =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: rfiKeys.list(projectId) }),
+      ...(id ? [qc.invalidateQueries({ queryKey: rfiKeys.detail(id) })] : []),
+      qc.invalidateQueries({ queryKey: ['notifications'] }),
+    ]);
+  const parse = (d: unknown) => rfiSchema.parse(d);
+  return {
+    create: useMutation({
+      mutationFn: (input: CreateRfiInput) =>
+        apiFetch(`/projects/${projectId}/rfis`, getToken, parse, { method: 'POST', body: input }),
+      onSuccess: (r) => refresh(r.id),
+    }),
+    update: useMutation({
+      mutationFn: ({ id, ...body }: UpdateRfiInput & { id: string }) =>
+        apiFetch(`/rfis/${id}`, getToken, parse, { method: 'PATCH', body }),
+      onSuccess: (r) => refresh(r.id),
+    }),
+    transition: useMutation({
+      mutationFn: ({ id, ...body }: RfiTransitionRequest & { id: string }) =>
+        apiFetch(`/rfis/${id}/transitions`, getToken, parse, { method: 'POST', body }),
+      onSuccess: (r) => refresh(r.id),
+    }),
+    respond: useMutation({
+      mutationFn: ({ id, body }: { id: string; body: string }) =>
+        apiFetch(`/rfis/${id}/response`, getToken, parse, { method: 'PUT', body: { body } }),
+      onSuccess: (r) => refresh(r.id),
+    }),
+    skip: useMutation({
+      mutationFn: ({ id, userId }: { id: string; userId: string }) =>
+        apiFetch(`/rfis/${id}/reviewers/${userId}/skip`, getToken, parse, { method: 'POST' }),
+      onSuccess: (r) => refresh(r.id),
+    }),
+    comment: useMutation({
+      mutationFn: ({ id, body }: { id: string; body: string }) =>
+        apiFetch(`/rfis/${id}/comments`, getToken, (d) => z.object({ id: z.uuid() }).parse(d), {
+          method: 'POST',
+          body: { body },
+        }),
+      onSuccess: (_r, v) => refresh(v.id),
     }),
   };
 }

@@ -67,7 +67,7 @@ export function ProjectSettingsPage() {
       </Title>
       <Text size="sm" c="dimmed">
         Issue'lar bir konuma bağlanır (ör. A Blok › 1. Kat › Daire 3); süzgeç alt konumları da
-        kapsar. Issue'da kullanılan konum silinemez.
+        kapsar. Issue ya da RFI'da kullanılan konum silinemez.
       </Text>
       <LocationSettings projectId={project.id} />
       <Title order={4} mt="lg">
@@ -79,6 +79,7 @@ export function ProjectSettingsPage() {
         yöneticidir.
       </Text>
       <ToolPermissionsPanel projectId={project.id} tool="issues" />
+      <ToolPermissionsPanel projectId={project.id} tool="rfis" />
       <Title order={4} mt="lg">
         Issue kategorileri ve tipleri
       </Title>
@@ -252,7 +253,7 @@ function ToolPermissionsPanel({ projectId, tool }: { projectId: string; tool: To
   const label = (l: string) => (TOOL_LEVEL_LABELS[tool] as Record<string, string>)[l] ?? l;
 
   return (
-    <Stack aria-label={`${TOOL_LABELS[tool]} yetkileri`}>
+    <Stack component="section" aria-label={`${TOOL_LABELS[tool]} yetkileri`}>
       <Text fw={600}>{TOOL_LABELS[tool]}</Text>
       {tool === 'issues' && (
         <TypeVisibilityModal

@@ -140,5 +140,8 @@ export const toolPermissionsSchema = z.object({
 export type ToolPermissions = z.infer<typeof toolPermissionsSchema>;
 
 /** Kişinin projedeki araç seviyeleri (arayüz için) */
-export const myToolLevelsSchema = z.object({ issues: issueLevelSchema });
+export const myToolLevelsSchema = z.object({
+  issues: issueLevelSchema,
+  rfis: z.enum(RFI_LEVELS),
+});
 export type MyToolLevels = z.infer<typeof myToolLevelsSchema>;

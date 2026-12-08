@@ -118,6 +118,7 @@ describe('araç yetkileri ekranı', () => {
           ],
         },
       ],
+      [`GET /api/projects/${P}/tools/rfis/permissions`]: [200, { tool: 'rfis', rows: [] }],
       [`GET /api/projects/${P}/members`]: [200, []],
       [`GET /api/projects/${P}/locations`]: [200, { items: [], canManage: true }],
       'GET /api/companies': [200, []],
@@ -128,7 +129,9 @@ describe('araç yetkileri ekranı', () => {
     const row = await screen.findByTestId('tool-permission-Yapı Çelik', {}, { timeout: 5000 });
     expect(row).toHaveTextContent('Tüm görünürlük');
     expect(row).toHaveTextContent('Tüm tipler');
-    const select = screen.getByRole('combobox', { name: 'Araç yetkisi seviyesi' });
+    const select = within(
+      screen.getByRole('region', { name: 'Sorunlar (Issues) yetkileri' }),
+    ).getByRole('combobox', { name: 'Araç yetkisi seviyesi' });
     await userEvent.click(select);
     const listbox = document.getElementById(select.getAttribute('aria-controls') ?? '');
     const options = within(listbox as HTMLElement)

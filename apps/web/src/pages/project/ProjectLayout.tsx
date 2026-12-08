@@ -26,9 +26,11 @@ export function ProjectLayout() {
   const tools = useMyToolLevels(projectId);
   const tab = location.pathname.includes('/issues')
     ? 'issues'
-    : ((['members', 'search', 'permissions', 'activity', 'settings'] as const).find((t) =>
-        location.pathname.endsWith(`/${t}`),
-      ) ?? 'files');
+    : location.pathname.includes('/rfis')
+      ? 'rfis'
+      : ((['members', 'search', 'permissions', 'activity', 'settings'] as const).find((t) =>
+          location.pathname.endsWith(`/${t}`),
+        ) ?? 'files');
 
   if (project.error) {
     return (
@@ -80,6 +82,7 @@ export function ProjectLayout() {
             {tools.data && tools.data.issues !== 'none' && (
               <Tabs.Tab value="issues">Issues</Tabs.Tab>
             )}
+            {tools.data && tools.data.rfis !== 'none' && <Tabs.Tab value="rfis">RFI</Tabs.Tab>}
             <Tabs.Tab value="members">Üyeler</Tabs.Tab>
             <Tabs.Tab value="search">Arama</Tabs.Tab>
             {project.data && canProject(project.data, 'member.manage') && (

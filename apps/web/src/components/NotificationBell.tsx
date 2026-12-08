@@ -34,7 +34,7 @@ import { useState } from 'react';
 import { ErrorAlert } from './ErrorAlert.js';
 
 const str = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '');
-const TOOL_PREFIX: Record<string, string> = { issues: 'Issue' };
+const TOOL_PREFIX: Record<string, string> = { issues: 'Issue', rfis: 'RFI' };
 
 /** "Ali Veli – Issue #12 "Sızıntı" size atandı" */
 export function notificationText(n: NotificationItem) {
@@ -44,11 +44,11 @@ export function notificationText(n: NotificationItem) {
   return `${str(d.actorName)} – ${ref} "${str(d.title)}" ${NOTIFICATION_TEXT[n.kind] ?? 'güncellendi'}`;
 }
 
-/** Bildirimin açtığı sayfa: Issue, abone olunan klasör ya da proje */
+/** Bildirimin açtığı sayfa: Issue/RFI, abone olunan klasör ya da proje */
 export function notificationLink(n: NotificationItem): string {
   if (!n.projectId) return '/';
-  if (n.recordId && n.data.tool === 'issues')
-    return `/projects/${n.projectId}/issues/${n.recordId}`;
+  if (n.recordId && (n.data.tool === 'issues' || n.data.tool === 'rfis'))
+    return `/projects/${n.projectId}/${n.data.tool}/${n.recordId}`;
   if (n.kind === FILE_NOTIFICATION_KIND && typeof n.data.folderId === 'string')
     return `/projects/${n.projectId}/folders/${n.data.folderId}`;
   return `/projects/${n.projectId}`;
