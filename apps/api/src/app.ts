@@ -26,6 +26,7 @@ import { stampRoutes } from './routes/stamps.js';
 import { activityLogRoutes } from './routes/activity-log.js';
 import { locationRoutes } from './routes/locations.js';
 import { rfiRoutes } from './routes/rfis.js';
+import { rfiExportRoutes } from './routes/rfi-export.js';
 import { issueFilterRoutes } from './routes/issue-filters.js';
 import { issueExportRoutes } from './routes/issue-export.js';
 import { issueBcfRoutes } from './routes/issue-bcf.js';
@@ -99,6 +100,7 @@ export function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
   app.register(rfiRoutes(deps));
   app.register(issueFilterRoutes(deps));
   app.register(issueExportRoutes(heavyDeps));
+  app.register(rfiExportRoutes(heavyDeps));
   app.register(issueBcfRoutes(heavyDeps));
   app.register(markupRoutes(deps.db, deps.users));
   app.register(fileOperationRoutes(deps));

@@ -632,3 +632,31 @@ export const rfiConfigSchema = z.object({
   level: rfiLevelSchema,
 });
 export type RfiConfig = z.infer<typeof rfiConfigSchema>;
+
+// --- Dışa aktarma (3.1e) ---
+
+export const RFI_EXPORT_LIMITS = { xlsx: 10_000, pdfSummary: 1000, pdfDetail: 300 } as const;
+
+export const rfiExportSchema = z
+  .object({
+    format: z.enum(['xlsx', 'pdf']),
+    /** Özet (tablo) ya da ayrıntılı (RFI başına bölüm; yalnızca PDF) */
+    layout: z.enum(['summary', 'detail']).default('summary'),
+    title: z.string().trim().min(1, 'Başlık boş olamaz').max(200).default('RFI raporu'),
+    /** Seçilen RFI'lar; verilmezse görebildiği tümü */
+    ids: z.array(z.uuid()).max(RFI_EXPORT_LIMITS.xlsx).optional(),
+    options: z
+      .object({
+        cover: z.boolean().default(true),
+        customFields: z.boolean().default(true),
+        responses: z.boolean().default(true),
+        comments: z.boolean().default(true),
+        photos: z.boolean().default(true),
+      })
+      .prefault({}),
+  })
+  .refine((e) => e.format === 'pdf' || e.layout === 'summary', {
+    message: 'Ayrıntılı rapor yalnızca PDF olarak alınır',
+    path: ['layout'],
+  });
+export type RfiExportInput = z.input<typeof rfiExportSchema>;

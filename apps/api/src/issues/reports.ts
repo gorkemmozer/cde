@@ -6,26 +6,21 @@ import {
   LOCATION_PATH_SEPARATOR,
   neutralizeFormula,
   type CustomField,
-  type CustomValue,
   type Issue,
 } from '@cde/shared';
 import ExcelJS from 'exceljs';
-import { createRequire } from 'node:module';
-import PDFDocument from 'pdfkit';
+import {
+  customText,
+  dateTime,
+  day,
+  finish as finishPdf,
+  GRAY,
+  MARGIN,
+  newPdf as newReportPdf,
+} from '../reports/common.js';
 
-const require = createRequire(import.meta.url);
-const FONT_REGULAR =
-  require.resolve('@expo-google-fonts/noto-sans/400Regular/NotoSans_400Regular.ttf');
-const FONT_BOLD = require.resolve('@expo-google-fonts/noto-sans/700Bold/NotoSans_700Bold.ttf');
-
-/** Rapor tarihleri bu saat diliminde yazılır (sunucunun saat dilimi ne olursa olsun) */
-export const REPORT_TIME_ZONE = 'Europe/Istanbul';
-
-export interface ReportComment {
-  author: string;
-  createdAt: Date;
-  body: string;
-}
+export { REPORT_TIME_ZONE, type ReportComment } from '../reports/common.js';
+import type { ReportComment } from '../reports/common.js';
 
 export interface ReportData {
   title: string;
@@ -41,22 +36,6 @@ export interface ReportData {
   photos: ReadonlyMap<string, Buffer[]>;
 }
 
-const dateTime = (d: Date | string) =>
-  new Date(d).toLocaleString('tr-TR', {
-    timeZone: REPORT_TIME_ZONE,
-    dateStyle: 'short',
-    timeStyle: 'short',
-  });
-/** YYYY-MM-DD → GG.AA.YYYY */
-const day = (d: string | null) => (d ? d.split('-').reverse().join('.') : '');
-const customText = (v: CustomValue | undefined) =>
-  v === undefined
-    ? ''
-    : Array.isArray(v)
-      ? v.join(', ')
-      : typeof v === 'number'
-        ? v.toLocaleString('tr-TR')
-        : v;
 const placementText = (i: Issue) =>
   i.placement
     ? `${i.placement.documentName} v${i.placement.versionNumber}` +
@@ -138,54 +117,6 @@ export async function issuesXlsx(d: ReportData): Promise<Buffer> {
 
 // --- PDF ---
 
-const MARGIN = 40;
-const GRAY = '#666666';
-
-function newPdf(d: ReportData, layout: 'portrait' | 'landscape') {
-  const doc = new PDFDocument({
-    size: 'A4',
-    layout,
-    margin: MARGIN,
-    bufferPages: true,
-    info: { Title: d.title, Author: d.exportedBy, Creator: 'CDE' },
-  });
-  doc.registerFont('r', FONT_REGULAR);
-  doc.registerFont('b', FONT_BOLD);
-  doc.font('r');
-  return doc;
-}
-
-function finish(doc: PDFKit.PDFDocument, d: ReportData): Promise<Buffer> {
-  const chunks: Buffer[] = [];
-  doc.on('data', (c: Buffer) => chunks.push(c));
-  const done = new Promise<Buffer>((resolve, reject) => {
-    doc.on('end', () => resolve(Buffer.concat(chunks)));
-    doc.on('error', reject);
-  });
-  // Alt bilgi: rapor adı ve sayfa numarası. Alt kenar boşluğuna yazılan metin pdfkit'te yeni
-  // sayfa açtırır; yazarken boşluk geçici olarak sıfırlanır.
-  const range = doc.bufferedPageRange();
-  for (let p = range.start; p < range.start + range.count; p++) {
-    doc.switchToPage(p);
-    const margins = doc.page.margins;
-    doc.page.margins = { ...margins, bottom: 0 };
-    const bottom = doc.page.height - MARGIN + 12;
-    doc.font('r').fontSize(8).fillColor(GRAY);
-    doc.text(`${d.title} · ${d.projectName}`, MARGIN, bottom, {
-      lineBreak: false,
-      width: doc.page.width / 2,
-    });
-    doc.text(`Sayfa ${p + 1} / ${range.count}`, doc.page.width / 2, bottom, {
-      width: doc.page.width / 2 - MARGIN,
-      align: 'right',
-      lineBreak: false,
-    });
-    doc.page.margins = margins;
-  }
-  doc.end();
-  return done;
-}
-
 function cover(doc: PDFKit.PDFDocument, d: ReportData) {
   const counts = new Map<string, number>();
   for (const i of d.issues) counts.set(i.status, (counts.get(i.status) ?? 0) + 1);
@@ -210,7 +141,7 @@ function cover(doc: PDFKit.PDFDocument, d: ReportData) {
 
 /** Özet: yatay A4 tablo (Forma: Issue summary report) */
 export function issuesSummaryPdf(d: ReportData): Promise<Buffer> {
-  const doc = newPdf(d, 'landscape');
+  const doc = newReportPdf(d.title, d.exportedBy, 'landscape');
   if (d.options.cover) cover(doc, d);
   const cols = [
     { h: 'No', w: 40, v: (i: Issue) => String(i.number) },
@@ -262,12 +193,12 @@ export function issuesSummaryPdf(d: ReportData): Promise<Buffer> {
       .stroke('#dddddd');
     doc.y = y + h + 1;
   }
-  return finish(doc, d);
+  return finishPdf(doc, d.title, d.projectName);
 }
 
 /** Ayrıntılı: Issue başına bölüm (alanlar, açıklama, özel alanlar, fotoğraflar, yorumlar) */
 export function issuesDetailPdf(d: ReportData): Promise<Buffer> {
-  const doc = newPdf(d, 'portrait');
+  const doc = newReportPdf(d.title, d.exportedBy, 'portrait');
   if (d.options.cover) cover(doc, d);
   const width = doc.page.width - 2 * MARGIN;
   const bottom = () => doc.page.height - MARGIN - 20;
@@ -375,5 +306,5 @@ export function issuesDetailPdf(d: ReportData): Promise<Buffer> {
     }
   });
   if (d.issues.length === 0) doc.font('r').fontSize(11).text('Rapora uyan Issue yok.');
-  return finish(doc, d);
+  return finishPdf(doc, d.title, d.projectName);
 }

@@ -143,6 +143,7 @@ export const ACTIVITY_ACTION_LABELS: Record<string, string> = {
   'rfi.reference': "RFI'ya dosya bağlandı",
   'rfi.unreference': "RFI'dan dosya bağı kaldırıldı",
   'rfi.settings': 'RFI ayarları değişti',
+  'rfi.export': 'RFI raporu alındı',
   'rfi_field.create': 'RFI özel alanı eklendi',
   'rfi_field.update': 'RFI özel alanı değişti',
   'rfi_type.create': 'RFI tipi oluşturuldu',

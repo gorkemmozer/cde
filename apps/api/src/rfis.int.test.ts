@@ -1,6 +1,7 @@
 // RFI çekirdeği (dilim 3.1a, ADR 0030): iki iş akışı, ball in court, görünürlük, resmi yanıt.
 import { randomUUID } from 'node:crypto';
 import type { Project, Rfi, RfiConfig, RfiDetail } from '@cde/shared';
+import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
@@ -601,6 +602,101 @@ describe('RFI özel ve zorunlu alanları (3.1e)', () => {
     expect(
       (await call('mert', 'PATCH', `/rfis/${r.id}`, { custom: { [cizim]: 'x' } })).body.error,
     ).toBe('inactive_field');
+  });
+});
+
+describe('RFI raporları (3.1e)', () => {
+  async function exportFile(who: Who, body: object) {
+    const token = await keys.sign({
+      sub: `rfi-${run}-${who}`,
+      preferred_username: `${who}-${run}`.replace('ö', 'o'),
+      email: email(who),
+      email_verified: true,
+    });
+    const res = await app.inject({
+      method: 'POST',
+      url: `${base()}/rfis/export`,
+      headers: { authorization: `Bearer ${token}` },
+      payload: body as Record<string, unknown>,
+    });
+    return { status: res.statusCode, headers: res.headers, bytes: res.rawPayload };
+  }
+  async function pdfText(bytes: Buffer) {
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(bytes) }).promise;
+    let text = '';
+    for (let p = 1; p <= doc.numPages; p++) {
+      const content = await (await doc.getPage(p)).getTextContent();
+      text += content.items.map((i) => ('str' in i ? i.str : '')).join(' ') + '\n';
+    }
+    return text;
+  }
+
+  it("XLSX: görünen tüm RFI'lar, özel alan sütunu, formül etkisizleştirilir", async () => {
+    await call('ali', 'POST', `${base()}/rfis`, {
+      title: '=HYPERLINK("http://x")',
+      question: 'S?',
+    });
+    const res = await exportFile('admin', { format: 'xlsx', title: 'Haftalık RFI' });
+    expect(res.status).toBe(200);
+    expect(res.headers['content-disposition']).toContain(
+      "filename*=UTF-8''Haftal%C4%B1k%20RFI.xlsx",
+    );
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(res.bytes as unknown as ArrayBuffer);
+    const ws = wb.getWorksheet('RFI');
+    const header = (ws?.getRow(1).values as unknown[]).slice(1);
+    expect(header).toEqual(expect.arrayContaining(['Resmi yanıt', 'Top kimde', 'Paket']));
+    const list = (await call('admin', 'GET', `${base()}/rfis`)).body.items as Rfi[];
+    expect((ws?.rowCount ?? 0) - 1).toBe(list.length);
+    const titles = (ws?.getColumn(2).values as unknown[]).slice(2);
+    expect(titles).toContain('\'=HYPERLINK("http://x")');
+    expect((await exportFile('admin', { format: 'xlsx', layout: 'detail' })).status).toBe(400);
+  });
+
+  it('PDF: kişi yalnızca görebildiklerini alır; ayrıntıda resmi yanıt ve yanıtlar', async () => {
+    const göz = await pdfText(
+      (await exportFile('göz', { format: 'pdf', options: { cover: false } })).bytes,
+    );
+    // Kapalılar (ayar açık) görünür; #1 önceki testte yeniden açıldı, açık olanlar görünmez
+    expect(göz).toContain('Cephe');
+    expect(göz).not.toContain('Kolon donatısı');
+    expect(göz).not.toContain('Alanlı');
+    expect(göz).not.toContain('HYPERLINK');
+    const first = (await call('admin', 'GET', `${base()}/rfis`)).body.items.find(
+      (r: Rfi) => r.number === 1,
+    ) as Rfi;
+    const detail = await pdfText(
+      (
+        await exportFile('admin', {
+          format: 'pdf',
+          layout: 'detail',
+          ids: [first.id],
+          title: 'Ayrıntı',
+        })
+      ).bytes,
+    );
+    expect(detail).toContain('RFI sayısı: 1');
+    expect(detail).toContain('RFI #1 Kolon donatısı');
+    expect(detail).toContain('Ø8/10 sıklaştırma');
+    expect(detail).toContain('Bence 10 cm');
+    const bare = await pdfText(
+      (
+        await exportFile('admin', {
+          format: 'pdf',
+          layout: 'detail',
+          ids: [first.id],
+          options: { responses: false },
+        })
+      ).bytes,
+    );
+    expect(bare).not.toContain('Bence 10 cm');
+    const none = await pdfText((await exportFile('yok', { format: 'pdf' })).bytes);
+    expect(none).toContain('RFI sayısı: 0');
+    const log = await db.auditLog.findFirst({
+      where: { projectId: project.id, action: 'rfi.export', actorId: id('göz') },
+    });
+    expect(log?.data).toMatchObject({ format: 'pdf', layout: 'summary' });
   });
 });
 

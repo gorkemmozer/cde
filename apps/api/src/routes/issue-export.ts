@@ -27,16 +27,9 @@ import {
   type ReportData,
 } from '../issues/reports.js';
 import { issueAccess } from '../issues/service.js';
+import { loadReportPhotos } from '../reports/photos.js';
 import type { UserStore } from './me.js';
 import type { HeavyGate } from '../http/heavy.js';
-
-/** Ayrıntılı raporda fotoğraf sınırları (bellek ve süre) */
-const PHOTOS_PER_ISSUE = 6;
-const PHOTOS_TOTAL = 300;
-const PHOTO_MAX_BYTES = 8 * 1024 * 1024;
-/** Rapordaki fotoğrafların toplam boyutu (bellek; 2.12 bulgu 4) */
-const PHOTOS_TOTAL_BYTES = 150 * 1024 * 1024;
-const PHOTO_TYPES = ['image/png', 'image/jpeg'];
 
 const CONTENT_TYPES = {
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -108,26 +101,10 @@ export function issueExportRoutes({
                 { author: displayName(c.author), createdAt: c.createdAt, body: c.body },
               ]);
           }
-          const photos = new Map<string, Buffer[]>();
-          if (detail && b.options.photos) {
-            const rows = await db.recordAttachment.findMany({
-              where: { recordId: { in: ids }, deletedAt: null, contentType: { in: PHOTO_TYPES } },
-              orderBy: { createdAt: 'asc' },
-              select: { recordId: true, storageKey: true },
-            });
-            let total = 0;
-            let totalBytes = 0;
-            for (const a of rows) {
-              const list = photos.get(a.recordId) ?? [];
-              if (list.length >= PHOTOS_PER_ISSUE || total >= PHOTOS_TOTAL) continue;
-              if (totalBytes >= PHOTOS_TOTAL_BYTES) break;
-              const bytes = await storage.read(a.storageKey, PHOTO_MAX_BYTES);
-              if (!bytes) continue;
-              photos.set(a.recordId, [...list, bytes]);
-              total++;
-              totalBytes += bytes.length;
-            }
-          }
+          const photos =
+            detail && b.options.photos
+              ? await loadReportPhotos(db, storage, ids)
+              : new Map<string, Buffer[]>();
 
           const data: ReportData = {
             title: b.title,
