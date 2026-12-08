@@ -23,6 +23,7 @@ describe('RFI etiketleri', () => {
     expect(
       rfiActivityText('rfi_status', { action: 'open', from: 'submitted', to: 'in_review' }, names),
     ).toBe('"İncelemeye aç" · Gönderim bekliyor → İncelemede');
+    expect(rfiActivityText('created', {}, names)).toBe('oluşturdu');
     expect(rfiActivityText('rfi_skip', { reviewerId: 'u1' }, names)).toBe(
       'Rıza adlı inceleyeni atladı',
     );

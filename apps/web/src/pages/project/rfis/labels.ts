@@ -62,6 +62,10 @@ export function rfiActivityText(
   names: (id: string) => string,
 ): string {
   switch (kind) {
+    case 'created':
+      return 'oluşturdu';
+    case 'published':
+      return 'gönderdi';
     case 'comment':
       return 'yorum yazdı';
     case 'rfi_status': {
