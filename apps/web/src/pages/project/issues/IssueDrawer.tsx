@@ -3,7 +3,6 @@ import {
   ISSUE_PRIORITY_LABELS,
   ISSUE_STATUSES,
   ISSUE_STATUS_LABELS,
-  type Attachment,
   type Issue,
   type Placement,
   type PlacementInput,
@@ -18,9 +17,7 @@ import {
   Badge,
   Button,
   Drawer,
-  FileButton,
   Group,
-  Image,
   Modal,
   Select,
   SimpleGrid,
@@ -32,24 +29,14 @@ import {
 } from '@mantine/core';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import {
-  useAttachmentDownload,
-  useAttachmentPreview,
-  useAttachmentUploaderPorts,
-  useIssueConfig,
-  useIssueDetail,
-  useIssueMutations,
-  useMe,
-} from '../../../api/hooks.js';
+import { useIssueConfig, useIssueDetail, useIssueMutations, useMe } from '../../../api/hooks.js';
 import { ErrorAlert } from '../../../components/ErrorAlert.js';
-import { formatBytes, formatDateTime } from '../../../labels.js';
-import { uploadFile, xhrPutPart } from '../../../upload/uploader.js';
+import { RecordAttachments } from '../../../components/RecordAttachments.js';
+import { formatDateTime } from '../../../labels.js';
 import { activityText } from './activity.js';
 import { formatCustomValue } from './fields.js';
 import { changedFields, IssueForm } from './IssueForm.js';
 import { ISSUE_STATUS_COLORS } from './labels.js';
-
-const IMAGE = /^image\/(png|jpeg|gif|webp)$/;
 
 /** Görüntüleyiciden açıldığında: hangi sürüm görüntüleniyor, pini yeniden konumlandırma */
 export interface ViewerContext {
@@ -100,6 +87,7 @@ function IssueBody({
 }) {
   const { issue } = detail;
   const m = useIssueMutations(projectId);
+  const me = useMe();
   const config = useIssueConfig(projectId);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -294,11 +282,14 @@ function IssueBody({
         </Text>
       )}
 
-      <Attachments
-        issueId={issue.id}
-        projectId={projectId}
+      <RecordAttachments
+        tool="issues"
+        recordId={issue.id}
         attachments={detail.attachments}
         canAdd={issue.can.edit}
+        canRemove={(a) => a.createdBy.id === me.data?.id || issue.can.edit}
+        onRemove={(a) => m.removeAttachment.mutate({ attachmentId: a.id, issueId: issue.id })}
+        onChanged={() => m.refresh(issue.id)}
       />
 
       <Title order={5}>Etkinlik</Title>
@@ -453,102 +444,4 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
       </Text>
     </div>
   );
-}
-
-function Attachments({
-  issueId,
-  projectId,
-  attachments,
-  canAdd,
-}: {
-  issueId: string;
-  projectId: string;
-  attachments: Attachment[];
-  canAdd: boolean;
-}) {
-  const ports = useAttachmentUploaderPorts();
-  const m = useIssueMutations(projectId);
-  const me = useMe();
-  const download = useAttachmentDownload();
-  const [uploading, setUploading] = useState<string[]>([]);
-  const [error, setError] = useState<unknown>();
-
-  const add = (files: File[]) => {
-    setError(undefined);
-    for (const file of files) {
-      setUploading((u) => [...u, file.name]);
-      void uploadFile({ ...ports, putPart: xhrPutPart }, issueId, file)
-        .catch((e: unknown) => setError(e))
-        .finally(() => {
-          setUploading((u) => u.filter((n) => n !== file.name));
-          // Ek listesi ve etkinlik yenilensin
-          void m.refresh(issueId);
-        });
-    }
-  };
-
-  return (
-    <Stack gap="xs">
-      <Group justify="space-between">
-        <Title order={5}>Ekler</Title>
-        {canAdd && (
-          <FileButton onChange={add} multiple>
-            {(props) => (
-              <Button size="xs" variant="light" {...props}>
-                Ek / fotoğraf ekle
-              </Button>
-            )}
-          </FileButton>
-        )}
-      </Group>
-      <ErrorAlert error={error ?? download.error} />
-      {uploading.map((n) => (
-        <Text key={n} size="xs" c="dimmed">
-          Yükleniyor: {n}
-        </Text>
-      ))}
-      {attachments.length === 0 && uploading.length === 0 && (
-        <Text size="sm" c="dimmed">
-          Ek yok.
-        </Text>
-      )}
-      <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="xs">
-        {attachments.map((a) => (
-          <Stack key={a.id} gap={2} data-testid={`attachment-${a.name}`}>
-            {IMAGE.test(a.contentType) && <Preview id={a.id} name={a.name} />}
-            <Anchor
-              size="sm"
-              component="button"
-              type="button"
-              onClick={() => download.mutate(a.id)}
-            >
-              {a.name}
-            </Anchor>
-            <Group gap={4}>
-              <Text size="xs" c="dimmed">
-                {formatBytes(a.sizeBytes)}
-              </Text>
-              {(a.createdBy.id === me.data?.id || canAdd) && (
-                <Button
-                  size="compact-xs"
-                  variant="subtle"
-                  color="red"
-                  aria-label={`${a.name} ekini sil`}
-                  onClick={() => m.removeAttachment.mutate({ attachmentId: a.id, issueId })}
-                >
-                  Sil
-                </Button>
-              )}
-            </Group>
-          </Stack>
-        ))}
-      </SimpleGrid>
-    </Stack>
-  );
-}
-
-function Preview({ id, name }: { id: string; name: string }) {
-  const url = useAttachmentPreview(id, true);
-  if (!url.data) return <Skeleton h={90} />;
-  return <Image src={url.data.url} alt={name} h={90} fit="contain" radius="sm" />;
 }

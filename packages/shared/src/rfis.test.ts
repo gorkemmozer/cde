@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Subject } from './permissions.js';
 import {
+  updateRfiTypeSchema,
   ballInCourt,
   canAttachRfi,
   canEditRfi,
@@ -246,5 +247,11 @@ describe('RFI görünürlüğü ve yetkiler', () => {
     expect(canAttachRfi({ ...c, holder: 'reviewers' }, subj(COORD), 'coordinator')).toBe(false);
     expect(canAttachRfi(base({ status: 'closed' }), subj(MANAGER), 'manager')).toBe(false);
     expect(canAttachRfi(base({ deleted: true }), subj(CREATOR), 'creator')).toBe(false);
+  });
+});
+
+describe('RFI tipi düzenleme şeması', () => {
+  it('verilmeyen alanlar varsayılanla dolmaz', () => {
+    expect(updateRfiTypeSchema.parse({ name: 'Yeni ad' })).toEqual({ name: 'Yeni ad' });
   });
 });

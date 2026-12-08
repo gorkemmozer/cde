@@ -45,7 +45,15 @@ const rfi = (over: Partial<Rfi> = {}): Rfi => ({
   updatedAt: '2026-12-01T10:00:00.000Z',
   submittedAt: null,
   closedAt: null,
-  can: { edit: true, respond: false, comment: true, skipReviewers: true, transitions: [] },
+  can: {
+    edit: true,
+    respond: false,
+    attach: true,
+    manage: true,
+    comment: true,
+    skipReviewers: true,
+    transitions: [],
+  },
   ...over,
 });
 
@@ -128,5 +136,28 @@ describe('RFI listesi süzgeci', () => {
     expect(
       filterRfis(items, { q: '', statuses: [], mine: true }, U(3)).map((r) => r.number),
     ).toEqual([7]);
+  });
+});
+
+describe('RFI tipi gövdesi', () => {
+  it('koordinatör yalnızca koordinatörlü akışta gönderilir; ad kırpılır', async () => {
+    const { typeBody } = await import('./RfiSettings.js');
+    const v = {
+      name: ' Cephe ',
+      workflow: 'default' as const,
+      active: true,
+      isDefault: false,
+      managerId: U(2),
+      coordinatorId: U(5),
+      reviewers: [],
+      optionalReviewers: [],
+      watchers: [],
+      dueDays: 7,
+    };
+    expect(typeBody(v)).toMatchObject({
+      name: 'Cephe',
+      defaults: { managerId: U(2), coordinatorId: null, dueDays: 7 },
+    });
+    expect(typeBody({ ...v, workflow: 'coordinator' }).defaults.coordinatorId).toBe(U(5));
   });
 });

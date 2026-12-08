@@ -34,6 +34,7 @@ import {
   useToolPermissionMutations,
   useToolPermissions,
 } from '../../api/hooks.js';
+import { RfiSettings } from './rfis/RfiSettings.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
 import { FileAttributeSettings } from './FileAttributes.js';
 import { LocationSettings } from './Locations.js';
@@ -119,6 +120,10 @@ export function ProjectSettingsPage() {
         tiplerin şablonlarını görür.
       </Text>
       <IssueTemplateSettings projectId={project.id} />
+      <Title order={4} mt="lg">
+        RFI
+      </Title>
+      <RfiSettings projectId={project.id} />
     </Stack>
   );
 }

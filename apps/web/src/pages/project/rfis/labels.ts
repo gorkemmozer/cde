@@ -77,6 +77,16 @@ export function rfiActivityText(
       return data.kind === 'coordinator' ? 'koordinatör yanıtı yazdı' : 'yanıt yazdı';
     case 'rfi_skip':
       return `${names(String(data.reviewerId ?? ''))} adlı inceleyeni atladı`;
+    case 'attachment':
+      return `ek ekledi: ${String(data.name ?? '')}`;
+    case 'attachment.remove':
+      return `eki kaldırdı: ${String(data.name ?? '')}`;
+    case 'reference':
+      return typeof data.name === 'string' ? `dosya bağladı: ${data.name}` : 'bir dosya bağladı';
+    case 'reference.remove':
+      return typeof data.name === 'string'
+        ? `dosya bağını kaldırdı: ${data.name}`
+        : 'bir dosya bağını kaldırdı';
     case 'rfi_fields': {
       const fields = Array.isArray(data.fields) ? (data.fields as string[]) : [];
       return `düzenledi: ${fields.map((f) => FIELD_LABELS[f] ?? f).join(', ')}`;

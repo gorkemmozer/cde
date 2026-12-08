@@ -453,6 +453,8 @@ export const rfiSchema = z.object({
     edit: z.boolean(),
     respond: z.boolean(),
     attach: z.boolean(),
+    /** RFI yöneticisi: başkasının ekini/referansını kaldırır */
+    manage: z.boolean(),
     comment: z.boolean(),
     skipReviewers: z.boolean(),
     transitions: z.array(
@@ -515,14 +517,22 @@ export const rfiTypeSchema = z.object({
   }),
 });
 export type RfiType = z.infer<typeof rfiTypeSchema>;
-export const saveRfiTypeSchema = z.object({
+const rfiTypeFields = z.object({
   name: text(100).min(1, 'Ad boş olamaz'),
   workflow: rfiWorkflowSchema,
+  active: z.boolean(),
+  isDefault: z.boolean(),
+  defaults: rfiTypeSchema.shape.defaults.partial(),
+});
+export const saveRfiTypeSchema = rfiTypeFields.extend({
   active: z.boolean().default(true),
   isDefault: z.boolean().default(false),
   defaults: rfiTypeSchema.shape.defaults.partial().default({}),
 });
 export type SaveRfiTypeInput = z.input<typeof saveRfiTypeSchema>;
+/** Düzenleme: verilmeyen alan değişmez (varsayılanlı şemadan türetilmez, bkz. CLAUDE.md) */
+export const updateRfiTypeSchema = rfiTypeFields.partial();
+export type UpdateRfiTypeInput = z.infer<typeof updateRfiTypeSchema>;
 
 export const rfiSettingsSchema = z.object({
   reopenClosed: z.boolean(),

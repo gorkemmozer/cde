@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { api, login } from './helpers.js';
 
@@ -5,7 +6,9 @@ import { api, login } from './helpers.js';
 // resmi yanıtla kapatma — varsayılan iş akışı baştan sona üç kullanıcıyla
 test.describe.configure({ mode: 'serial' });
 
-let project: { id: string };
+const PDF = fileURLToPath(new URL('../../../samples/cok-sayfali-3.pdf', import.meta.url));
+
+let project: { id: string; rootFolderId: string };
 let rfiUrl = '';
 
 async function session(browser: Browser, user: string): Promise<Page> {
@@ -194,4 +197,91 @@ test('erken kapatmada resmi yanıt yazılır; taslağı oluşturan düzenler', a
   await confirm.click();
   await expect(drawer.getByTestId('rfi-official-response')).toContainText('10 mm');
   await admin.context().close();
+});
+
+test('yönetici RFI tipi ve ayarı düzenler; yeni RFI tipin varsayılanlarını alır, ek ve dosya bağlanır', async ({
+  browser,
+}) => {
+  const admin = await session(browser, 'admin');
+  await admin.goto(`/projects/${project.id}/settings`);
+  await admin.getByRole('button', { name: 'Yeni tip' }).click();
+  const modal = admin.getByRole('dialog', { name: 'Yeni RFI tipi' });
+  await modal.getByLabel('Ad').fill('Cephe');
+  await pick(admin, modal, 'Varsayılan RFI yöneticisi', 'Ayşe Yönetici');
+  await modal.getByLabel('Termin (gün)').fill('5');
+  await modal.getByRole('button', { name: 'Kaydet' }).click();
+  const row = admin.getByTestId('rfi-type-Cephe');
+  await expect(row).toContainText('Ayşe Yönetici');
+  await expect(row).toContainText('5 gün');
+  // Ayar iyimser değişir ve kaydedilir
+  const reopen = admin.getByRole('switch', { name: 'Kapalı RFI yeniden açılabilir' });
+  await reopen.click();
+  await expect(reopen).toBeChecked();
+  await expect
+    .poll(
+      async () =>
+        (
+          await api<{ settings: { reopenClosed: boolean } }>(
+            admin,
+            'GET',
+            `/projects/${project.id}/rfi-config`,
+          )
+        ).settings.reopenClosed,
+    )
+    .toBe(true);
+  // Dosya: proje kökü; düzenleyici görebilsin
+  await admin.goto(`/projects/${project.id}`);
+  await admin.getByTestId('file-input').setInputFiles(PDF);
+  await expect(admin.getByTestId('doc-cok-sayfali-3.pdf')).toBeVisible();
+  const editorId = (
+    await api<{ userId: string; username: string }[]>(
+      admin,
+      'GET',
+      `/projects/${project.id}/members`,
+    )
+  ).find((x) => x.username === 'editor')?.userId;
+  await api(admin, 'PUT', `/folders/${project.rootFolderId}/permissions`, {
+    principalType: 'member',
+    principalId: editorId,
+    level: 'view',
+  });
+  await admin.context().close();
+
+  const page = await session(browser, 'editor');
+  await page.goto(`/projects/${project.id}/rfis`);
+  await page.getByRole('button', { name: 'Yeni RFI' }).click();
+  const form = page.getByRole('dialog', { name: 'Yeni RFI' });
+  await pick(page, form, 'RFI tipi', 'Cephe');
+  await expect(form.getByRole('combobox', { name: 'RFI yöneticisi' })).toHaveValue('Ayşe Yönetici');
+  const due = new Date();
+  due.setDate(due.getDate() + 5);
+  await expect(form.getByLabel('Termin')).toHaveValue(due.toISOString().slice(0, 10));
+  await form.getByLabel('Başlık').fill('Panel ankrajı');
+  await form.getByLabel('Soru').fill('Ankraj aralığı?');
+  await form.getByRole('button', { name: 'Taslak kaydet' }).click();
+
+  const drawer = page.getByRole('dialog', { name: /RFI #\d+ Panel ankrajı/ });
+  await drawer.locator('input[type=file]').setInputFiles({
+    name: 'saha-foto.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    ),
+  });
+  await expect(drawer.getByTestId('attachment-saha-foto.png')).toBeVisible();
+  await expect(drawer.getByTestId('rfi-activity')).toContainText('ek ekledi: saha-foto.png');
+
+  await drawer.getByRole('button', { name: 'Dosya bağla' }).click();
+  const picker = page.getByRole('dialog', { name: 'Dosya bağla' });
+  await picker.getByLabel('Dosya ara').fill('cok-sayfali');
+  await picker.getByTestId('pick-cok-sayfali-3.pdf').getByRole('button', { name: 'Bağla' }).click();
+  const ref = drawer.getByTestId('rfi-reference-cok-sayfali-3.pdf');
+  await expect(ref).toContainText('v1');
+  await expect(drawer.getByTestId('rfi-activity')).toContainText(
+    'dosya bağladı: cok-sayfali-3.pdf',
+  );
+  await ref.getByRole('link').click();
+  await expect(page).toHaveURL(/\/pdf\//);
+  await page.context().close();
 });

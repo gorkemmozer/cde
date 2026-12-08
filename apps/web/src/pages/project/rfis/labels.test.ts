@@ -24,6 +24,11 @@ describe('RFI etiketleri', () => {
       rfiActivityText('rfi_status', { action: 'open', from: 'submitted', to: 'in_review' }, names),
     ).toBe('"İncelemeye aç" · Gönderim bekliyor → İncelemede');
     expect(rfiActivityText('created', {}, names)).toBe('oluşturdu');
+    // Görmediği dosyanın adı API'den gelmez
+    expect(rfiActivityText('reference', {}, names)).toBe('bir dosya bağladı');
+    expect(rfiActivityText('reference', { name: 'A-101.pdf' }, names)).toBe(
+      'dosya bağladı: A-101.pdf',
+    );
     expect(rfiActivityText('rfi_skip', { reviewerId: 'u1' }, names)).toBe(
       'Rıza adlı inceleyeni atladı',
     );

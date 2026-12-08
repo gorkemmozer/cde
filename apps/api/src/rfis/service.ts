@@ -180,6 +180,7 @@ export async function toRfis(db: Db, rows: RfiRow[], access: RfiAccess): Promise
         edit: canEditRfi(s, access.subject, access.level),
         respond: canRespondRfi(s, access.subject),
         attach: canAttachRfi(s, access.subject, access.level),
+        manage: roles.has('manager'),
         comment: !s.deleted && s.status !== 'void',
         skipReviewers:
           roles.has('manager') &&

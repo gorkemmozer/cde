@@ -107,6 +107,18 @@ describe('RFI yapılandırması', () => {
       ).body.error,
     ).toBe('invalid_participant');
   });
+
+  it('tipi yalnızca adıyla düzenlemek diğer alanları değiştirmez (varsayılan tip dahil)', async () => {
+    const cfg = (await call('admin', 'GET', `${base()}/rfi-config`)).body as RfiConfig;
+    const genel = cfg.types.find((t) => t.isDefault);
+    const res = await call('admin', 'PATCH', `/rfi-types/${genel?.id}`, { name: 'Genel RFI' });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ name: 'Genel RFI', isDefault: true, active: true });
+    const koord = cfg.types.find((t) => t.workflow === 'coordinator');
+    const k = await call('admin', 'PATCH', `/rfi-types/${koord?.id}`, { name: 'Koordinatörlü' });
+    expect(k.body.defaults.coordinatorId).toBe(id('koord'));
+    await call('admin', 'PATCH', `/rfi-types/${genel?.id}`, { name: 'Genel' });
+  });
 });
 
 describe('RFI varsayılan iş akışı', () => {

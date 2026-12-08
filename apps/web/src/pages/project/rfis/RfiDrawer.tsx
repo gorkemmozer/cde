@@ -29,6 +29,8 @@ import {
 import { useState, type ReactNode } from 'react';
 import { useMe, useRfiConfig, useRfiDetail, useRfiMutations } from '../../../api/hooks.js';
 import { ErrorAlert } from '../../../components/ErrorAlert.js';
+import { RecordAttachments } from '../../../components/RecordAttachments.js';
+import { References } from './References.js';
 import { formatDate, formatDateTime } from '../../../labels.js';
 import { rfiActivityText, transitionLabel } from './labels.js';
 import { StatusBadge } from './StatusBadge.js';
@@ -108,7 +110,9 @@ function RfiBody({ projectId, detail }: { projectId: string; detail: RfiDetail }
 
   return (
     <Stack>
-      <ErrorAlert error={m.transition.error ?? m.skip.error ?? m.comment.error} />
+      <ErrorAlert
+        error={m.transition.error ?? m.skip.error ?? m.comment.error ?? m.removeAttachment.error}
+      />
       <Group gap="xs">
         <StatusBadge status={rfi.status} holder={rfi.holder} />
         <Badge variant="outline" tt="none">
@@ -244,6 +248,26 @@ function RfiBody({ projectId, detail }: { projectId: string; detail: RfiDetail }
       </Section>
 
       <Responses projectId={projectId} rfi={rfi} responses={responses} myId={me.data?.id ?? null} />
+
+      <RecordAttachments
+        tool="rfis"
+        recordId={rfi.id}
+        attachments={detail.attachments}
+        canAdd={rfi.can.attach}
+        canRemove={(a) =>
+          (a.createdBy.id === me.data?.id && rfi.can.attach) ||
+          (rfi.can.manage && rfi.status !== 'closed' && rfi.status !== 'void')
+        }
+        onRemove={(a) => m.removeAttachment.mutate({ attachmentId: a.id, id: rfi.id })}
+        onChanged={() => m.refresh(rfi.id)}
+      />
+
+      <References
+        projectId={projectId}
+        rfi={rfi}
+        references={detail.references}
+        myId={me.data?.id ?? null}
+      />
 
       <Title order={5}>Etkinlik</Title>
       <Stack gap={6} data-testid="rfi-activity">

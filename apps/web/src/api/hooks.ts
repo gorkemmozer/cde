@@ -1,4 +1,8 @@
 import {
+  rfiTypeSchema,
+  type RfiConfig,
+  type SaveRfiTypeInput,
+  type UpdateRfiTypeInput,
   rfiConfigSchema,
   rfiDetailSchema,
   rfiListSchema,
@@ -1228,16 +1232,15 @@ export function useAttachmentDownload() {
 }
 
 /** Issue eki yükleme bağlantıları (dosya yüklemeyle aynı akış; başlangıç Issue'ya) */
-export function useAttachmentUploaderPorts(): Omit<
-  UploaderPorts<z.infer<typeof attachmentSchema>>,
-  'putPart'
-> {
+export function useAttachmentUploaderPorts(
+  tool: 'issues' | 'rfis' = 'issues',
+): Omit<UploaderPorts<z.infer<typeof attachmentSchema>>, 'putPart'> {
   const { getToken } = useToken();
   const file = useUploaderPorts();
   return {
-    start: (issueId, body) =>
+    start: (recordId, body) =>
       apiFetch(
-        `/issues/${issueId}/attachments/uploads`,
+        `/${tool}/${recordId}/attachments/uploads`,
         getToken,
         (d) => uploadSessionSchema.parse(d),
         { method: 'POST', body },
@@ -1672,6 +1675,54 @@ export function useRfiConfig(projectId: string, enabledIf = true) {
   });
 }
 
+/** RFI tipleri ve genel ayarlar (3.1c; proje yöneticisi) */
+export function useRfiSettingsMutations(projectId: string) {
+  const { getToken } = useToken();
+  const qc = useQueryClient();
+  const key = rfiKeys.config(projectId);
+  const refresh = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: key }),
+      qc.invalidateQueries({ queryKey: rfiKeys.list(projectId) }),
+      qc.invalidateQueries({ queryKey: ['rfis'] }),
+    ]);
+  const parseType = (d: unknown) => rfiTypeSchema.parse(d);
+  return {
+    createType: useMutation({
+      mutationFn: (body: SaveRfiTypeInput) =>
+        apiFetch(`/projects/${projectId}/rfi-types`, getToken, parseType, {
+          method: 'POST',
+          body,
+        }),
+      onSuccess: refresh,
+    }),
+    updateType: useMutation({
+      mutationFn: ({ id, ...body }: UpdateRfiTypeInput & { id: string }) =>
+        apiFetch(`/rfi-types/${id}`, getToken, parseType, { method: 'PATCH', body }),
+      onSuccess: refresh,
+    }),
+    // İyimser: anahtar isteği beklemeden değişir; hata olursa geri alınır
+    settings: useMutation({
+      mutationFn: (body: Partial<RfiConfig['settings']>) =>
+        apiFetch(`/projects/${projectId}/rfi-settings`, getToken, (d) => d, {
+          method: 'PUT',
+          body,
+        }),
+      onMutate: async (body) => {
+        await qc.cancelQueries({ queryKey: key });
+        const prev = qc.getQueryData<RfiConfig>(key);
+        if (prev)
+          qc.setQueryData<RfiConfig>(key, { ...prev, settings: { ...prev.settings, ...body } });
+        return { prev };
+      },
+      onError: (_e, _b, ctx) => {
+        if (ctx?.prev) qc.setQueryData(key, ctx.prev);
+      },
+      onSettled: refresh,
+    }),
+  };
+}
+
 export function useRfis(projectId: string) {
   const { getToken, enabled } = useToken();
   return useQuery({
@@ -1731,6 +1782,28 @@ export function useRfiMutations(projectId: string) {
         apiFetch(`/rfis/${id}/comments`, getToken, (d) => z.object({ id: z.uuid() }).parse(d), {
           method: 'POST',
           body: { body },
+        }),
+      onSuccess: (_r, v) => refresh(v.id),
+    }),
+    /** Liste + ayrıntı yenilenir (ör. ek yüklendikten sonra) */
+    refresh,
+    removeAttachment: useMutation({
+      mutationFn: ({ attachmentId }: { attachmentId: string; id: string }) =>
+        apiFetch(`/attachments/${attachmentId}`, getToken, () => undefined, { method: 'DELETE' }),
+      onSuccess: (_r, v) => refresh(v.id),
+    }),
+    addReference: useMutation({
+      mutationFn: ({ id, documentId }: { id: string; documentId: string }) =>
+        apiFetch(`/rfis/${id}/references`, getToken, (d) => z.object({ id: z.uuid() }).parse(d), {
+          method: 'POST',
+          body: { documentId },
+        }),
+      onSuccess: (_r, v) => refresh(v.id),
+    }),
+    removeReference: useMutation({
+      mutationFn: ({ id, refId }: { id: string; refId: string }) =>
+        apiFetch(`/rfis/${id}/references/${refId}`, getToken, () => undefined, {
+          method: 'DELETE',
         }),
       onSuccess: (_r, v) => refresh(v.id),
     }),

@@ -25,6 +25,7 @@ import {
   searchKey,
   sortByName,
   updateRfiSchema,
+  updateRfiTypeSchema,
   type RfiState,
   type RfiStatus,
   type RfiType,
@@ -197,7 +198,7 @@ export function rfiRoutes({
       {
         schema: {
           params: idParams,
-          body: saveRfiTypeSchema.partial(),
+          body: updateRfiTypeSchema,
           response: { 200: rfiTypeSchema },
         },
       },
