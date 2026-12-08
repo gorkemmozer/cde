@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                                                                                                                                                                                                  |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Son güncelleme     | 2026-12-08                                                                                                                                                                                                                                       |
-| Faz                | **Faz 3** (RFI; Faz 2'de 2.1/2.8 bekliyor)                                                                                                                                                                                                       |
-| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–c, 2.12a–b, 3.1a–c, 3.1e (2.1 bekliyor)                                                                                                                  |
-| **Sıradaki dilim** | **U1** APC Tasarım Sistemi 2: token, tema, Sidebar + sheet kabuğu, favicon (ADR 0031); sonra U2–U5 arayüz, **3.1f** RFI pini, **3.2** Reviews (3.1d canlıya alırken). Açıklar: DWG kararı (ADR 0026) → 2.8, Revit BCF denemesi, 3B karşılaştırma |
-| `main`             | CI yeşil; birim 282, entegrasyon 279, e2e 96 (+ prod yığınına karşı)                                                                                                                                                                             |
+|                    |                                                                                                                                                                                                                                                              |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Son güncelleme     | 2026-12-08                                                                                                                                                                                                                                                   |
+| Faz                | **Faz 3** (RFI; Faz 2'de 2.1/2.8 bekliyor)                                                                                                                                                                                                                   |
+| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–c, 2.12a–b, 3.1a–c, 3.1e, U1 (2.1 bekliyor)                                                                                                                          |
+| **Sıradaki dilim** | **U2** Files / Issues / RFI sayfaları (PageHeader, FilterChips, DataList, Inspector; metinler İngilizce), sonra U3–U5; **3.1f** RFI pini, **3.2** Reviews (3.1d canlıya alırken). Açıklar: DWG kararı (ADR 0026) → 2.8, Revit BCF denemesi, 3B karşılaştırma |
+| `main`             | CI yeşil; birim 288, entegrasyon 279, e2e 97 (+ prod yığınına karşı)                                                                                                                                                                                         |
 
 ### Şu an çalışan özellikler
 
@@ -735,13 +735,27 @@ rapor üreticisinde de ayarla atlanır), diğerleri öldü.
 
 | Dilim | İçerik                                                                                                                                                                                 | Durum |
 | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| U1    | ADR; token'lar (CSS değişkenleri, açık/koyu), IBM Plex (yerel), Mantine teması; Sidebar + sheet kabuğu (proje kartı, Ctrl K, daraltma), kabuk metinleri İngilizce; favicon ve manifest | 🔄    |
+| U1    | ADR; token'lar (CSS değişkenleri, açık/koyu), IBM Plex (yerel), Mantine teması; Sidebar + sheet kabuğu (proje kartı, Ctrl K, daraltma), kabuk metinleri İngilizce; favicon ve manifest | ✅    |
 | U2    | Files / Issues / RFI sayfaları (PageHeader, FilterChips, DataList, Inspector) ve metinleri                                                                                             | ⏳    |
 | U3    | Görüntüleyici (ViewerDock, IssueMarker)                                                                                                                                                | ⏳    |
 | U4    | Keycloak giriş teması (SignInPage; geliştirme ve üretim realm'i birlikte)                                                                                                              | ⏳    |
 | U5    | CommandPalette (Ctrl K: dosya, Issue, RFI, kişi)                                                                                                                                       | ⏳    |
 
 Her dilim kendi sayfalarının metinlerini İngilizceye çevirir, birim ve e2e testlerini günceller.
+
+**U1 notu:** Token'lar `apps/web/src/theme/tokens.json` (tasarım sisteminden kopya) →
+`tokens.css` (`pnpm --filter @cde/web tokens`, `scripts/gen-tokens.mjs`; açık `:root`, koyu
+`data-mantine-color-scheme="dark"`; Prettier dışında, birim testi güncelliğini denetler). Mantine
+`apcTheme` (`theme/theme.ts`; `defaultColorScheme="auto"`), Mantine değişkenleri token'lara
+`theme/global.css`'te bağlı. IBM Plex `@fontsource` ile yerel (üretim CSP'si `font-src 'self'`).
+Kabuk `layout/AppLayout.tsx` + `layout/Sidebar.tsx` (`theme/shell.css`, tasarım sistemi
+`bundle.css`'ten): proje kartı (proje değiştirme menüsü), "Search or jump to" (Ctrl K; proje
+içinde dosya aramasına, modüllere ve projelere atlar; tam komut paleti U5), modüller yetkiye göre
+(`projectNav`), daraltma tercihi `localStorage` (`apc.sidebar.collapsed`), görüntüleyicide dar.
+Proje sekmeleri ve üst bar kaldırıldı; testler modüllere `sidebarLink(page, ad)` ile gider. Kabuk
+metinleri (kenar çubuğu, bildirim zili, proje başlığı, bulunamadı sayfası) İngilizce; bildirim
+cümleleri ve e-posta konu etiketleri `packages/shared`'de, e-postayı da etkilediği için kendi
+dilimlerinde. Favicon/uygulama simgeleri `apps/web/public` + `manifest.webmanifest`.
 
 ### Faz 4 – Forms, Meetings, hub yönetimi, mobil, canlıya alma ⏳
 
@@ -1290,6 +1304,24 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      tıklama sırasında düğme değişip tık kaybolabilirdi. → `useMemo` ile yalnızca veri değişince.
 141. **Mutasyon "başka projenin sürümü" denetimini yakalamadı:** test rastgele kimlik kullandığı
      için istek o satıra hiç ulaşmıyordu. → kişinin gerçekten görebildiği başka projedeki PDF ile test.
+
+### 5.52 Dilim U1'de eklenenler
+
+265. **3.1e'de ayarlar sayfasına ikinci "Alan ekle" düğmesi geldi; Issue alan e2e'si iki eşleşmeyle
+     kırıldı** (yerelde yalnızca RFI e2e'si çalıştırılmıştı; CI'da üretim e2e'sinde yakalandı) → RFI
+     düğmesi "RFI alanı ekle". Ders: arayüze ortak sayfada öğe ekleyen dilimde tam e2e çalıştırılır.
+266. **Prettier üretilen `tokens.css`'i yeniden biçimlendirip test edilen değerleri değiştirdi**
+     (`0.40` → `0.4`); kök `.prettierignore` uygulama klasöründen çalıştırınca okunmuyor → dosya kök
+     ve `apps/web/.prettierignore`'da.
+267. **jsdom'da `import.meta.url` dosya adresi değil** (`new URL(…, import.meta.url)` ile dosya
+     okuma "The URL must be of scheme file") → birim testinde `process.cwd()` ile yol.
+268. **Proje kodu artık hem kenar çubuğu kartında hem başlıkta** → `getByText(kod)` katı modda iki
+     eşleşme; test `getByRole('main')` ile sınırlanır. Genel `getByRole('navigation')` da artık
+     kenar çubuğunu bulur (breadcrumb için sınıfla aranır).
+269. **Koyu temada kırmızı "subtle" düğmeler beyaz göründü** → Mantine kırmızı değişkenleri `danger`
+     token'larına bağlandı (`theme/global.css`).
+270. **Docker yine düştü (yeni oturumda "RWLayer … nil")** → konteynerler silinip `infra:up` ile
+     yeniden oluşturuldu (volume'lar korunur).
 
 ### 5.51 Dilim 3.1e'de eklenenler
 
