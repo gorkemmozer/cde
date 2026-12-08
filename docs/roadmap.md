@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                                                                                                                                                                                                                                                                                                                  |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Son güncelleme     | 2026-12-08                                                                                                                                                                                                                                                                                                                                                       |
-| Faz                | **Faz 3** (RFI; Faz 2'de 2.1/2.8 bekliyor)                                                                                                                                                                                                                                                                                                                       |
-| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–c, 2.12a–b, 3.1a–c, 3.1e (2.1 bekliyor)                                                                                                                                                                                                                                  |
-| **Sıradaki dilim** | **3.1f** RFI pafta/model pini ya da **3.2** Reviews (3.1d e-postayla yanıt canlıya alırken altyapıyla birlikte; 3.2 Reviews, 3.3 Transmittals, 3.4 Revit eklentisi). Açıklar (kullanıcı kararıyla sonra): DWG kararı (ADR 0026 önerildi: LibreDWG + ezdxf → vektör PDF; kullanıcının dosyalarıyla deneme bekleniyor) → 2.8, Revit BCF denemesi, 3B karşılaştırma |
-| `main`             | CI yeşil; birim 282, entegrasyon 279, e2e 96 (+ prod yığınına karşı)                                                                                                                                                                                                                                                                                             |
+|                    |                                                                                                                                                                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Son güncelleme     | 2026-12-08                                                                                                                                                                                                                                       |
+| Faz                | **Faz 3** (RFI; Faz 2'de 2.1/2.8 bekliyor)                                                                                                                                                                                                       |
+| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–c, 2.12a–b, 3.1a–c, 3.1e (2.1 bekliyor)                                                                                                                  |
+| **Sıradaki dilim** | **U1** APC Tasarım Sistemi 2: token, tema, Sidebar + sheet kabuğu, favicon (ADR 0031); sonra U2–U5 arayüz, **3.1f** RFI pini, **3.2** Reviews (3.1d canlıya alırken). Açıklar: DWG kararı (ADR 0026) → 2.8, Revit BCF denemesi, 3B karşılaştırma |
+| `main`             | CI yeşil; birim 282, entegrasyon 279, e2e 96 (+ prod yığınına karşı)                                                                                                                                                                             |
 
 ### Şu an çalışan özellikler
 
@@ -726,6 +726,22 @@ rapor üreticisinde de ayarla atlanır), diğerleri öldü.
   ilgili kişiler. Akış: Taslak → Gönderildi → Cevaplandı → Kapatıldı (iade / yeniden açma);
   her adımda bildirim. Durum makinesi `packages/shared`'de testleriyle. RFI PDF (firma
   şablonu) ve gecikme raporu.
+
+### Arayüz – Ahen Project Center Tasarım Sistemi 2 🔄
+
+**Karar:** ADR 0031 (2026-12-08). Ürün adı Ahen Project Center (APC), arayüz dili İngilizce
+(İngiliz yazımı, gün/ay/yıl), kullanıcı verisi Türkçe; tema Tasarım Sistemi 2 (taş zemin, içe
+çekilmiş beyaz sayfa, tek kenar çubuğu; ACC/Forma görünümünden bilinçli ayrılış).
+
+| Dilim | İçerik                                                                                                                                                                                 | Durum |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| U1    | ADR; token'lar (CSS değişkenleri, açık/koyu), IBM Plex (yerel), Mantine teması; Sidebar + sheet kabuğu (proje kartı, Ctrl K, daraltma), kabuk metinleri İngilizce; favicon ve manifest | 🔄    |
+| U2    | Files / Issues / RFI sayfaları (PageHeader, FilterChips, DataList, Inspector) ve metinleri                                                                                             | ⏳    |
+| U3    | Görüntüleyici (ViewerDock, IssueMarker)                                                                                                                                                | ⏳    |
+| U4    | Keycloak giriş teması (SignInPage; geliştirme ve üretim realm'i birlikte)                                                                                                              | ⏳    |
+| U5    | CommandPalette (Ctrl K: dosya, Issue, RFI, kişi)                                                                                                                                       | ⏳    |
+
+Her dilim kendi sayfalarının metinlerini İngilizceye çevirir, birim ve e2e testlerini günceller.
 
 ### Faz 4 – Forms, Meetings, hub yönetimi, mobil, canlıya alma ⏳
 

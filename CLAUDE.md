@@ -1,6 +1,6 @@
-# CDE – Yerel Ortak Veri Ortamı
+# Ahen Project Center (APC) – Yerel Ortak Veri Ortamı
 
-ACC alternatifi: Files, Issues, RFI, Forms ve RVT/IFC/SKP/DWG/PDF görüntüleme + ölçü.
+Ürün adı **Ahen Project Center** (kısa: APC; kod adı `cde`, ADR 0031). ACC alternatifi: Files, Issues, RFI, Forms ve RVT/IFC/SKP/DWG/PDF görüntüleme + ölçü.
 Tamamen yerel sunucuda çalışır; dış bulut servisine bağımlılık eklenmez.
 
 ## Yığın
@@ -85,7 +85,8 @@ kodu `spikes/`'ten içe aktarmaz.
   (`/companies`, `/roles`), üyenin projede tek şirketi, birden çok rolü olur
 - Veri değiştiren her işlem aynı transaction içinde `audit()` ile kaydedilir (yükleme oturumları
   dahil: `upload.start/abort/reject/expire`); 403'ler API günlüğüne `access denied` yazılır
-- Beklenen hatalar `HttpError` (`apps/api/src/http/errors.ts`) ile fırlatılır; mesajlar Türkçe
+- Beklenen hatalar `HttpError` (`apps/api/src/http/errors.ts`) ile fırlatılır; mesaj arayüzde
+  gösterilir, arayüz dilini izler (geçişte Türkçe kalanlar ilgili sayfanın diliminde İngilizceye)
 - Dosyalar API üzerinden değil, S3 presigned multipart ile yüklenir (bkz. docs/adr/0009); S3 işlemleri
   `FileStorage`, kuyruk `JobQueue` arayüzüyle (`apps/api/src/infra`) — rotalar S3/BullMQ'yu doğrudan kullanmaz
 - Presigned URL'ler `S3_PUBLIC_ENDPOINT` ile imzalanır (tarayıcının gördüğü adres)
@@ -93,7 +94,16 @@ kodu `spikes/`'ten içe aktarmaz.
 - S3Client her zaman `forcePathStyle: true, requestChecksumCalculation: 'WHEN_REQUIRED'` ile
   oluşturulur; yoksa presigned yüklemeler `400 BadDigest` verir
 - Dönüştürme işleri idempotent olmalı; aynı sürüm iki kez işlenebilir
-- Arayüz metinleri Türkçe, kod ve commit mesajları İngilizce
+- Arayüz dili İngilizce (İngiliz yazımı, cümle düzeni, tarih gün/ay/yıl `08/12/2026 14:20`), kod ve
+  commit mesajları İngilizce; kullanıcı verisi (ad, klasör, dosya) Türkçe kalır. Geçiş dilim dilim
+  (ADR 0031): henüz çevrilmemiş sayfa Türkçe; sayfa çevrilirken birim ve e2e testleri de çevrilir.
+  Belgeler (ADR, roadmap) Türkçe kalır
+- Arayüz Tasarım Sistemi 2'ye göre (ADR 0031): renk/ölçü token'dan (`apps/web/src/theme/tokens.css`,
+  açık ve koyu), Mantine `apcTheme` (`apps/web/src/theme/theme.ts`), IBM Plex yerel (`@fontsource`,
+  Google Fonts yok). **Büyük harfe çevirme yok** (`text-transform: uppercase` Türkçede İ'yi bozar).
+  Kodlar ve sayılar (`BGK-24`, `#128`, `v4`) mono. Kabuk: üst bar yok, `Sidebar` + `.apc-sheet`.
+  Hiçbir satıcının (Autodesk/Forma/ACC…) adı, logosu, simgesi, yazı tipi, renk şeması, metni ya da
+  birebir düzeni kopyalanmaz; `docs/reference/` yalnızca kapsam içindir
 - Ad alanı olan tablolarda `nameSearch = searchKey(name)` her oluşturma/yeniden adlandırmada yazılır
   (Türkçe küçük harf, aksansız, ı→i); arama `contains` ile bu sütunda yapılır
 - Ada göre sıralama veritabanında değil `sortByName` / `trCollator` (`@cde/shared`) ile yapılır;
@@ -245,7 +255,7 @@ kodu `spikes/`'ten içe aktarmaz.
   `canStillReceive`); `SMTP_HOST` boşsa kapalı. Geliştirmede Mailpit: SMTP `localhost:1025`, gelen
   kutusu http://localhost:8025
 - Mantine `Popover` içeriği jsdom'da rol sorgularında gizli sayılır: testte `getByLabelText`/`getByText`
-- Mantine `Badge` metni büyük harfe çevirir; sürüm (`v2`) gibi değerlerde `tt="none"`
+- Mantine `Badge` büyük harf dönüşümü `apcTheme`'de kapalıdır (eski kodda `tt="none"` zararsız)
 - Yetkiye bağlı arayüz öğeleri `canFolder(folder.myLevel, action)` / `canProject(project, action)`
   ile gösterilir (`Yeni klasör`, `İndir`, `Üye ekle` …);
   API yine de her isteği kendisi doğrular
