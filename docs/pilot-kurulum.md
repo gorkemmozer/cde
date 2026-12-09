@@ -97,6 +97,13 @@ node scripts/prod-smoke.mjs .env.prod
 
 Migration'lar `migrate` servisiyle uygulanır; API ve worker ancak migration başarılıysa başlar.
 
+**Giriş teması (U4) sonrası ilk güncelleme:** Keycloak realm dosyası yalnızca realm yokken içe
+aktarılır; mevcut kurulumda tema ve dil kendiliğinden değişmez. Yönetim konsolunda (izinli ağdan)
+`cde` realm'i → **Realm settings → Themes → Login theme: `apc`**, **Localization**: uluslararasılaştırma
+kapalı, varsayılan dil `en`; **General → Display name**: `Ahen Project Center`. Tema dosyaları
+`infra/keycloak-theme/apc`'den bağlanır (`docker-compose.prod.yml`); güncellemeden sonra duman testi
+giriş sayfasının APC temasıyla açıldığını denetler.
+
 ## 6. Canlıya almadan önce kontrol listesi
 
 - [ ] Üç DNS adı sunucuyu gösteriyor; 80/443 dışında port açık değil (dışarıdan `nmap`)

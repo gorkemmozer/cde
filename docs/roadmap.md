@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                                                                                                                                                                                                     |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Son güncelleme     | 2026-12-08                                                                                                                                                                                                                                          |
-| Faz                | **Faz 3** (RFI; Faz 2'de 2.1/2.8 bekliyor)                                                                                                                                                                                                          |
-| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–c, 2.12a–b, 3.1a–c, 3.1e, U1, U2a–d, U3a–b (2.1 bekliyor)                                                                                                   |
-| **Sıradaki dilim** | **U4** Keycloak giriş teması, **U5** CommandPalette, **U6** API iletileri, bildirimler, e-posta ve ana sayfa; **3.1f** RFI pini, **3.2** Reviews (3.1d canlıya alırken). Açıklar: DWG kararı (ADR 0026) → 2.8, Revit BCF denemesi, 3B karşılaştırma |
-| `main`             | CI yeşil; birim 302, entegrasyon 279, e2e 97 (+ prod yığınına karşı)                                                                                                                                                                                |
+|                    |                                                                                                                                                                                                                       |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Son güncelleme     | 2026-12-08                                                                                                                                                                                                            |
+| Faz                | **Faz 3** (RFI; Faz 2'de 2.1/2.8 bekliyor)                                                                                                                                                                            |
+| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–c, 2.12a–b, 3.1a–c, 3.1e, U1, U2a–d, U3a–b, U4 (2.1 bekliyor)                                                                 |
+| **Sıradaki dilim** | **U5** CommandPalette, **U6** API iletileri, bildirimler, e-posta ve ana sayfa; **3.1f** RFI pini, **3.2** Reviews (3.1d canlıya alırken). Açıklar: DWG kararı (ADR 0026) → 2.8, Revit BCF denemesi, 3B karşılaştırma |
+| `main`             | CI yeşil; birim 302, entegrasyon 279, e2e 97 (+ prod yığınına karşı)                                                                                                                                                  |
 
 ### Şu an çalışan özellikler
 
@@ -742,7 +742,7 @@ rapor üreticisinde de ayarla atlanır), diğerleri öldü.
 | U2d   | Proje yönetim sayfaları: People, proje ayarları (Issue/RFI ayarları, araç yetkileri, konumlar), yetki raporu, işlem kaydı                                                              | ✅    |
 | U3a   | Görüntüleyici kabuğu: ince başlık (dosya, sürüm, sayfa/yakınlaştırma/arama), soldaki araç çubuğu (ViewerDock), Issue için Inspector; PDF, 3B ve karşılaştırma sayfalarının metinleri   | ✅    |
 | U3b   | İşaretleme araç çubuğu, listesi ve paneli, damgalar, BCF içe aktarma; Issue pinleri (IssueMarker: sivri köşeli etiket, mono numara)                                                    | ✅    |
-| U4    | Keycloak giriş teması (SignInPage; geliştirme ve üretim realm'i birlikte)                                                                                                              | ⏳    |
+| U4    | Keycloak giriş teması (SignInPage; geliştirme ve üretim realm'i birlikte)                                                                                                              | ✅    |
 | U5    | CommandPalette (Ctrl K: dosya, Issue, RFI, kişi)                                                                                                                                       | ⏳    |
 | U6    | API ve paylaşılan şema iletileri, bildirim cümleleri ve e-postalar, ana sayfa (proje listesi, yeni proje) İngilizce                                                                    | ⏳    |
 
@@ -834,6 +834,16 @@ köşeli etiket, mono numara). İşaretleme türü, damga öğe adları, varsay�
 ("Review", "Approved / Approved with comments / Rejected"), damga onay tarihi (`dd/mm/yyyy`) ve
 yorum öneki ("Comment: "), damga ve BCF pencereleri İngilizce. Önceden yerleştirilmiş damgaların
 dondurulmuş değerleri (başlık, durum) değişmez; yalnızca önek ve tarih biçimi yeni yerleştirmelerde.
+
+**U4 notu:** Keycloak giriş teması `infra/keycloak-theme/apc/login` (geliştirme ve üretim compose
+aynı klasörü `/opt/keycloak/themes/apc`'ye bağlar): `parent=base`, kendi `template.ftl` (taş zemin,
+solan çizim ızgarası, ortada beyaz kart, Ahen Maden logosu, altta APC simgesi ve "Ahen internal
+system…" notu; her zaman açık tema) ve `login.ftl` (tek hata iletisi "Username or password is
+incorrect.", kendi kendine kayıt yok). Diğer Keycloak sayfaları `base` şablonlarıyla aynı düzende;
+sınıfları `theme.properties` ile `apc.css`'e bağlı. Yazı tipi IBM Plex temada yerel (OFL). Realm:
+`loginTheme: apc`, `displayName: Ahen Project Center`, dil yalnızca `en`. Mevcut kurulumda realm
+yeniden içe aktarılmaz: tema elle seçilir (`docs/pilot-kurulum.md` §5); duman testi giriş sayfasını
+ve tema CSS'ini denetler.
 
 ### Faz 4 – Forms, Meetings, hub yönetimi, mobil, canlıya alma ⏳
 
@@ -1382,6 +1392,17 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      tıklama sırasında düğme değişip tık kaybolabilirdi. → `useMemo` ile yalnızca veri değişince.
 141. **Mutasyon "başka projenin sürümü" denetimini yakalamadı:** test rastgele kimlik kullandığı
      için istek o satıra hiç ulaşmıyordu. → kişinin gerçekten görebildiği başka projedeki PDF ile test.
+
+### 5.59 Dilim U4'te eklenenler
+
+297. **Keycloak `base` temasında şifre göster/gizle ve menü betikleri yok** (bunlar `keycloak`
+     temasında) → `parent=base` ile kendi `login.ftl`'imiz bu betiklere başvurmaz; yalnızca
+     `authChecker.js` (base'de var) kullanılır.
+298. **Alt başlığı `pageId` ile koşullamak çalışmadı** (değer beklenen biçimde değil) → ayrı şablon
+     bölümü (`<#nested "subtitle">`), yalnızca `login.ftl` doldurur.
+299. **Realm dosyası mevcut realm'e uygulanmaz** (`--import-realm` var olanı atlar) → geliştirmede
+     `infra:reset`, üretimde tema ve dil yönetim konsolundan (pilot belgesi).
+300. **Oturum işçisi yeniden başlayınca Docker yine düştü** → `infra-up.sh`.
 
 ### 5.58 Dilim U3b'de eklenenler
 

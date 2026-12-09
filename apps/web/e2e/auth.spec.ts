@@ -2,10 +2,21 @@ import { expect, test } from '@playwright/test';
 import { expectKeycloakLogin, login } from './helpers.js';
 
 test.describe('oturum açma', () => {
-  test('oturumsuz ziyaretçi Türkçe Keycloak giriş sayfasına yönlendirilir', async ({ page }) => {
+  test('oturumsuz ziyaretçi APC temalı İngilizce Keycloak giriş sayfasına yönlendirilir', async ({
+    page,
+  }) => {
     await page.goto('/');
     await expectKeycloakLogin(page);
-    await expect(page.locator('html')).toHaveAttribute('lang', 'tr');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page).toHaveTitle('Sign in — APC');
+    await expect(
+      page.getByRole('heading', { name: 'Sign in to Ahen Project Center' }),
+    ).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Ahen Maden' })).toBeVisible();
+    await expect(page.getByLabel('Username or email')).toBeVisible();
+    // Kendi kendine kayıt yok; erişimi yönetici verir
+    await expect(page.getByText('No account? Ask your project administrator.')).toBeVisible();
+    await expect(page.getByText(/Access is limited to authorised staff/)).toBeVisible();
   });
 
   test('giriş yap → proje listesini gör', async ({ page }) => {
@@ -31,6 +42,8 @@ test.describe('oturum açma', () => {
     await login(page, 'editor', 'yanlis-parola');
     await expectKeycloakLogin(page);
     await expect(page.locator('#username')).toHaveAttribute('aria-invalid', 'true');
+    // Tek ileti: kullanıcı adının mı parolanın mı yanlış olduğu söylenmez
+    await expect(page.getByRole('alert')).toHaveText('Username or password is incorrect.');
     await expect(page.getByRole('heading', { name: 'Projeler' })).toHaveCount(0);
   });
 

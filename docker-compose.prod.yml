@@ -107,6 +107,8 @@ services:
       SMTP_SSL: ${SMTP_SSL:-false}
     volumes:
       - ./infra/prod/keycloak:/opt/keycloak/data/import:ro
+      # APC giriş teması (U4, ADR 0031); geliştirme ve üretim aynı tema
+      - ./infra/keycloak-theme/apc:/opt/keycloak/themes/apc:ro
     depends_on:
       postgres:
         condition: service_healthy

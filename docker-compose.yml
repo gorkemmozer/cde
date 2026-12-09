@@ -96,6 +96,8 @@ services:
       - '${KEYCLOAK_PORT:-8180}:8080'
     volumes:
       - ./infra/keycloak:/opt/keycloak/data/import:ro
+      # APC giriş teması (U4, ADR 0031); geliştirme ve üretim aynı tema
+      - ./infra/keycloak-theme/apc:/opt/keycloak/themes/apc:ro
     depends_on:
       postgres:
         condition: service_healthy

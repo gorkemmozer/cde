@@ -295,6 +295,8 @@ Test kullanıcıları: `admin` (proje açabilir: realm rolü `project-creator`),
 parola `Test1234!` (yalnızca geliştirme). Realm dosyası değişince
 `pnpm infra:reset && pnpm infra:up && pnpm db:deploy` (`infra:reset` yalnızca siler). Üretim realm'i
 ayrı: `infra/prod/keycloak` (test kullanıcısı yok, adres/SMTP ortamdan); ikisi birlikte güncellenir.
+Giriş teması `infra/keycloak-theme/apc` (iki ortam ortak, `loginTheme: apc`; ADR 0031 U4); e2e giriş
+yardımcısı `#username`/`#password`/`#kc-login` kimliklerine dayanır, temada korunur.
 
 ## Alan sözlüğü
 

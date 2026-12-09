@@ -93,6 +93,24 @@ const checks = [
     },
   ],
   [
+    'Keycloak: giriş sayfası APC temasıyla (U4)',
+    async () => {
+      const q = new URLSearchParams({
+        client_id: 'cde-web',
+        redirect_uri: `${APP}/`,
+        response_type: 'code',
+        scope: 'openid',
+        code_challenge: 'smoke-test-challenge-0123456789abcdefghijklmno',
+        code_challenge_method: 'S256',
+      });
+      const r = await fetch(`${AUTH}/realms/cde/protocol/openid-connect/auth?${q}`);
+      const html = await r.text();
+      if (!html.includes('<title>Sign in — APC</title>')) throw new Error(`HTTP ${r.status}`);
+      const css = await fetch(new URL(/href="([^"]+apc\.css)"/.exec(html)?.[1] ?? 'x', AUTH));
+      if (!css.ok) throw new Error(`tema CSS'i HTTP ${css.status}`);
+    },
+  ],
+  [
     'Keycloak: yönetim konsolu izinli ağ dışından kapalı',
     async () => {
       const r = await fetch(`${AUTH}/admin/master/console/`);
