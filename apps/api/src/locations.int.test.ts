@@ -221,8 +221,8 @@ describe('konumlar', () => {
     });
     const log = await call('admin', 'GET', `/projects/${project.id}/activity?categories=settings`);
     const labels = (log.body.items as { label: string }[]).map((i) => i.label);
-    expect(labels).toContain('Konum eklendi');
-    expect(labels).toContain('Konumlar içe aktarıldı');
-    expect(labels).toContain('Konum silindi');
+    expect(labels).toContain('Location added');
+    expect(labels).toContain('Locations imported');
+    expect(labels).toContain('Location deleted');
   });
 });

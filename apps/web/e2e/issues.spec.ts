@@ -162,12 +162,12 @@ test('taslak kaydedilir, yönet+ görür, oluşturan yayımlar', async ({ browse
 test('yönetici yeni kategori ve tip ekler; pasif tip formda çıkmaz', async ({ browser }) => {
   const page = await session(browser, 'admin');
   await page.goto(`/projects/${project.id}/settings`);
-  await page.getByLabel('Yeni kategori').fill('Mekanik');
-  await page.getByRole('button', { name: 'Kategori ekle' }).click();
+  await page.getByLabel('New category').fill('Mekanik');
+  await page.getByRole('button', { name: 'Add category' }).click();
   const mekanik = page.getByTestId('issue-category-Mekanik');
-  await mekanik.getByLabel('Mekanik için yeni tip').fill('Sızdırmazlık');
-  await mekanik.getByRole('button', { name: 'Tip ekle' }).click();
-  await expect(mekanik.getByLabel('Sızdırmazlık tipi etkin')).toBeChecked();
+  await mekanik.getByLabel('New type for Mekanik').fill('Sızdırmazlık');
+  await mekanik.getByRole('button', { name: 'Add type' }).click();
+  await expect(mekanik.getByLabel('Sızdırmazlık type active')).toBeChecked();
 
   await page.goto(`/projects/${project.id}/issues`);
   await page.getByRole('button', { name: 'Create issue' }).click();
@@ -179,10 +179,10 @@ test('yönetici yeni kategori ve tip ekler; pasif tip formda çıkmaz', async ({
   await page.goto(`/projects/${project.id}/settings`);
   await page
     .getByTestId('issue-category-Mekanik')
-    .getByLabel('Sızdırmazlık tipi etkin')
+    .getByLabel('Sızdırmazlık type active')
     .click({ force: true });
   await expect(
-    page.getByTestId('issue-category-Mekanik').getByLabel('Sızdırmazlık tipi etkin'),
+    page.getByTestId('issue-category-Mekanik').getByLabel('Sızdırmazlık type active'),
   ).not.toBeChecked();
   await page.goto(`/projects/${project.id}/issues`);
   await page.getByRole('button', { name: 'Create issue' }).click();

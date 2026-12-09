@@ -50,25 +50,25 @@ test('yönetici kaydı görür, kategoriye göre süzer ve CSV indirir', async (
   await sidebarLink(page, 'Activity log').click();
   const rows = page.getByTestId('activity-row');
   await expect(
-    rows.filter({ hasText: 'Klasör oluşturuldu' }).filter({ hasText: 'Çizimler' }),
+    rows.filter({ hasText: 'Folder created' }).filter({ hasText: 'Çizimler' }),
   ).toHaveCount(1);
-  await expect(rows.filter({ hasText: 'Üye eklendi' })).toHaveCount(1);
+  await expect(rows.filter({ hasText: 'Member added' })).toHaveCount(1);
 
-  await page.getByRole('combobox', { name: 'Kategori' }).click();
-  await page.getByRole('option', { name: 'Yetkiler', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Category' }).click();
+  await page.getByRole('option', { name: 'Permissions', exact: true }).click();
   await page.keyboard.press('Escape');
-  await expect(rows.filter({ hasText: 'Klasör yetkisi verildi' }).first()).toBeVisible();
-  await expect(rows.filter({ hasText: 'Klasör oluşturuldu' })).toHaveCount(0);
-  await expect(rows.filter({ hasText: 'Üye eklendi' })).toHaveCount(0);
+  await expect(rows.filter({ hasText: 'Folder permission granted' }).first()).toBeVisible();
+  await expect(rows.filter({ hasText: 'Folder created' })).toHaveCount(0);
+  await expect(rows.filter({ hasText: 'Member added' })).toHaveCount(0);
 
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Dışa aktar (CSV)' }).click(),
+    page.getByRole('button', { name: 'Export CSV' }).click(),
   ]);
-  expect(download.suggestedFilename()).toMatch(/_islem-kaydi_\d{4}-\d{2}-\d{2}\.csv$/);
+  expect(download.suggestedFilename()).toMatch(/_activity-log_\d{4}-\d{2}-\d{2}\.csv$/);
   const csv = await readFile((await download.path()) ?? '', 'utf8');
-  expect(csv).toContain('"Yetkiler";"Klasör yetkisi verildi"');
-  expect(csv).not.toContain('Klasör oluşturuldu');
+  expect(csv).toContain('"Permissions";"Folder permission granted"');
+  expect(csv).not.toContain('Folder created');
   await page.context().close();
 });
 
@@ -78,6 +78,6 @@ test('proje yöneticisi olmayan sekmeyi görmez', async ({ browser }) => {
   await expect(sidebarLink(page, 'Files')).toBeVisible();
   await expect(sidebarLink(page, 'Activity log')).toHaveCount(0);
   await page.goto(`/projects/${project.id}/activity`);
-  await expect(page.getByText('İşlem kaydını yalnızca proje yöneticisi görür.')).toBeVisible();
+  await expect(page.getByText('Only project admins can see the activity log.')).toBeVisible();
   await page.context().close();
 });

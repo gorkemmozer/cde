@@ -200,7 +200,7 @@ describe('yetki bazlı görünürlük', () => {
     });
     renderWithProviders(<AppRoutes />, { route: `/projects/${P}/permissions` });
     expect(await screen.findByRole('link', { name: 'Permission report' })).toBeInTheDocument();
-    expect(await screen.findByTestId('report-Statik')).toHaveTextContent('Düzenle');
+    expect(await screen.findByTestId('report-Statik')).toHaveTextContent('Edit');
     expect(screen.getByTestId('report-Proje Dosyaları')).toHaveTextContent('—');
   });
 

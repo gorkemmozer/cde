@@ -38,7 +38,7 @@ export function ProjectAvatar({ project, size = 36 }: { project: Project; size?:
       src={image.data?.url ?? null}
       size={size}
       radius="sm"
-      alt={`${project.name} görseli`}
+      alt={`${project.name} image`}
       data-testid="project-avatar"
     >
       {project.code.slice(0, 2)}
@@ -84,7 +84,7 @@ export function ProjectInfoSettings({ project }: { project: Project }) {
   const datesOk = datesInOrder(startDate || null, endDate || null);
 
   return (
-    <Stack aria-label="Proje bilgileri">
+    <Stack aria-label="Project details">
       <Group align="flex-start">
         <ProjectAvatar project={project} size={72} />
         <Stack gap={4}>
@@ -95,13 +95,13 @@ export function ProjectInfoSettings({ project }: { project: Project }) {
                 setImageError(null);
                 if (!file) return;
                 if (file.size > PROJECT_IMAGE_MAX_BYTES)
-                  return setImageError('Görsel en çok 2 MB olabilir');
+                  return setImageError('The image can be at most 2 MB');
                 m.uploadImage.mutate(file);
               }}
             >
               {(props) => (
                 <Button {...props} size="xs" variant="default" loading={m.uploadImage.isPending}>
-                  Görsel yükle
+                  Upload image
                 </Button>
               )}
             </FileButton>
@@ -113,12 +113,12 @@ export function ProjectInfoSettings({ project }: { project: Project }) {
                 loading={m.removeImage.isPending}
                 onClick={() => m.removeImage.mutate()}
               >
-                Görseli kaldır
+                Remove image
               </Button>
             )}
           </Group>
           <Text size="xs" c="dimmed">
-            PNG, JPEG ya da WebP; en çok 2 MB.
+            PNG, JPEG or WebP; at most 2 MB.
           </Text>
           {imageError && (
             <Text size="xs" c="red">
@@ -128,17 +128,17 @@ export function ProjectInfoSettings({ project }: { project: Project }) {
         </Stack>
       </Group>
       <SimpleGrid cols={{ base: 1, sm: 2 }}>
-        <TextInput label="Proje adı" value={name} onChange={field(setName)} />
-        <TextInput label="Proje kodu" value={code} onChange={field(setCode)} />
+        <TextInput label="Project name" value={name} onChange={field(setName)} />
+        <TextInput label="Project code" value={code} onChange={field(setCode)} />
         <Select
-          label="Proje türü"
+          label="Project type"
           data={TYPE_OPTIONS}
           value={type}
           onChange={(v) => setType((v as ProjectType | null) ?? null)}
           clearable
         />
         <Select
-          label="Saat dilimi"
+          label="Time zone"
           data={timeZoneOptions()}
           value={timeZone}
           onChange={(v) => v && setTimeZone(v)}
@@ -146,36 +146,36 @@ export function ProjectInfoSettings({ project }: { project: Project }) {
           allowDeselect={false}
         />
         <TextInput
-          label="Başlangıç tarihi"
+          label="Start date"
           type="date"
           value={startDate}
           onChange={field(setStartDate)}
         />
         <TextInput
-          label="Bitiş tarihi"
+          label="End date"
           type="date"
           value={endDate}
           onChange={field(setEndDate)}
-          error={datesOk ? undefined : 'Bitiş başlangıçtan önce olamaz'}
+          error={datesOk ? undefined : "The end date can't be before the start date"}
         />
       </SimpleGrid>
       {/* autosize jsdom'da çöküyor (document.fonts yok); sabit yükseklik */}
-      <Textarea label="Açıklama" rows={3} value={description} onChange={field(setDescription)} />
+      <Textarea label="Description" rows={3} value={description} onChange={field(setDescription)} />
       <SimpleGrid cols={{ base: 1, sm: 2 }}>
-        <TextInput label="Adres" value={address.line ?? ''} onChange={field(setAddr('line'))} />
-        <TextInput label="Şehir" value={address.city ?? ''} onChange={field(setAddr('city'))} />
+        <TextInput label="Address" value={address.line ?? ''} onChange={field(setAddr('line'))} />
+        <TextInput label="City" value={address.city ?? ''} onChange={field(setAddr('city'))} />
         <TextInput
-          label="İl / bölge"
+          label="Province / region"
           value={address.region ?? ''}
           onChange={field(setAddr('region'))}
         />
         <TextInput
-          label="Posta kodu"
+          label="Postcode"
           value={address.postalCode ?? ''}
           onChange={field(setAddr('postalCode'))}
         />
         <TextInput
-          label="Ülke"
+          label="Country"
           value={address.country ?? ''}
           onChange={field(setAddr('country'))}
         />
@@ -187,12 +187,12 @@ export function ProjectInfoSettings({ project }: { project: Project }) {
           loading={m.update.isPending}
           onClick={() => m.update.mutate(changes)}
         >
-          Proje bilgilerini kaydet
+          Save project details
         </Button>
       </Group>
       <Switch
-        label="Bu projede e-posta bildirimleri"
-        description="Kapalıyken üyeler yalnızca uygulama içi bildirim (zil) alır."
+        label="Email notifications in this project"
+        description="When off, members only get in-app notifications (the bell)."
         checked={emailOn}
         onChange={(e) => {
           const on = e.currentTarget.checked;

@@ -35,17 +35,17 @@ export const TOOL_LEVELS = { issues: ISSUE_LEVELS, rfis: RFI_LEVELS } as const s
 export type ToolLevel<T extends Tool = Tool> = (typeof TOOL_LEVELS)[T][number];
 
 export const TOOL_LABELS: Record<Tool, string> = {
-  issues: 'Sorunlar (Issues)',
-  rfis: 'Bilgi talepleri (RFI)',
+  issues: 'Issues',
+  rfis: 'RFIs',
 };
 export const TOOL_LEVEL_LABELS: { [T in Tool]: Record<ToolLevel<T>, string> } = {
   issues: {
-    none: 'Erişim yok',
-    company: 'Görüntüle, düzenle, ata (kendi şirketi)',
-    companyAssign: 'Görüntüle ve düzenle (kendi şirketi), herkese ata',
-    full: 'Tüm görünürlük',
-    manage: 'Sorunları yönet',
-    admin: 'Yönetici',
+    none: 'No access',
+    company: 'View, edit and assign (own company)',
+    companyAssign: 'View and edit (own company), assign to anyone',
+    full: 'Full visibility',
+    manage: 'Manage issues',
+    admin: 'Admin',
   },
   rfis: RFI_LEVEL_LABELS,
 };

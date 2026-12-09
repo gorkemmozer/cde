@@ -63,35 +63,35 @@ test('admin proje açar, klasör oluşturur ve üye ekler', async ({ browser }) 
 
   // Üyeler
   await sidebarLink(page, 'People').click();
-  await expect(page.getByTestId('member-admin')).toContainText('(siz)');
+  await expect(page.getByTestId('member-admin')).toContainText('(you)');
 
   // Kurum listelerine şirket ve rol (admin proje açabildiği için ekleyebilir)
   const company = `Yapı Çelik ${code}`;
   const role = `Statik Mühendisi ${code}`;
-  await page.getByLabel('Yeni şirket').fill(company);
-  await page.getByRole('button', { name: 'Şirket ekle' }).click();
-  await expect(page.getByLabel('Yeni şirket')).toHaveValue('');
-  await page.getByLabel('Yeni rol').fill(role);
-  await page.getByRole('button', { name: 'Rol ekle' }).click();
-  await expect(page.getByLabel('Yeni rol')).toHaveValue('');
+  await page.getByLabel('New company').fill(company);
+  await page.getByRole('button', { name: 'Add company' }).click();
+  await expect(page.getByLabel('New company')).toHaveValue('');
+  await page.getByLabel('New role').fill(role);
+  await page.getByRole('button', { name: 'Add role' }).click();
+  await expect(page.getByLabel('New role')).toHaveValue('');
 
   // Üye eklerken şirket, rol ve kök klasör seviyesi seçilir (ADR 0010)
   const addMember = async (email: string, level: string, withCompany = false) => {
-    await page.getByLabel('Üye e-postası').fill(email);
+    await page.getByLabel('Member email').fill(email);
     if (withCompany) {
-      await page.getByRole('combobox', { name: 'Yeni üyenin şirketi' }).click();
+      await page.getByRole('combobox', { name: 'New member company' }).click();
       await page.getByRole('option', { name: company }).click();
-      await page.getByRole('combobox', { name: 'Yeni üyenin rolleri' }).click();
+      await page.getByRole('combobox', { name: 'New member roles' }).click();
       await page.getByRole('option', { name: role }).click();
       await page.keyboard.press('Escape');
     }
-    await page.getByRole('combobox', { name: 'Kök klasör yetkisi' }).click();
+    await page.getByRole('combobox', { name: 'Root folder permission' }).click();
     await page.getByRole('option', { name: level, exact: true }).click();
-    await page.getByRole('button', { name: 'Üye ekle' }).click();
+    await page.getByRole('button', { name: 'Add member' }).click();
   };
   await addMember('editor@cde.local', 'Edit', true);
   await expect(page.getByTestId('member-editor')).toBeVisible();
-  await expect(page.getByRole('combobox', { name: 'editor şirketi' })).toHaveValue(company);
+  await expect(page.getByRole('combobox', { name: 'editor company' })).toHaveValue(company);
   await expect(page.getByTestId('member-editor')).toContainText(role);
   await addMember('viewer@cde.local', 'View + download');
   await expect(page.getByTestId('member-viewer')).toBeVisible();
@@ -103,7 +103,7 @@ test('admin proje açar, klasör oluşturur ve üye ekler', async ({ browser }) 
   );
 
   // Son yönetici kendini yöneticilikten çıkaramaz; iyimser anahtar geri döner
-  const adminSwitch = page.getByRole('switch', { name: 'admin proje yöneticisi' });
+  const adminSwitch = page.getByRole('switch', { name: 'admin project admin' });
   await expect(adminSwitch).toBeChecked();
   await adminSwitch.click({ force: true });
   await expect(page.getByRole('alert')).toHaveText('Projenin son yöneticisi kaldırılamaz');
@@ -111,7 +111,7 @@ test('admin proje açar, klasör oluşturur ve üye ekler', async ({ browser }) 
 
   // Şirket değişikliği kalıcıdır
   await page.reload();
-  await expect(page.getByRole('combobox', { name: 'editor şirketi' })).toHaveValue(company);
+  await expect(page.getByRole('combobox', { name: 'editor company' })).toHaveValue(company);
   await page.context().close();
 });
 
@@ -134,7 +134,7 @@ test('editor projeyi görür, alt klasör açar ama üye yönetemez', async ({ b
 
   await sidebarLink(page, 'People').click();
   await expect(page.getByTestId('member-admin')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Üye ekle' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add member' })).toHaveCount(0);
   await page.context().close();
 });
 

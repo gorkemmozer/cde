@@ -104,7 +104,8 @@ kodu `spikes/`'ten içe aktarmaz.
   Kodlar ve sayılar (`BGK-24`, `#128`, `v4`) mono. Kabuk: üst bar yok, `Sidebar` + `.apc-sheet`.
   Sayfa bileşenleri `apps/web/src/components/apc/` (`PageHeader`, `Segmented`, `Inspector`,
   `PropertyList`, `BulkBar`…; stiller `theme/components.css`); sayfa başlığı `ProjectLayout`
-  `TITLES`'ta ya da sayfanın kendi `PageHeader`'ında. e2e: modüle `sidebarLink`, klasör menüsü
+  `TITLES`'ta (`PageHeader` + `.apc-page-content`) ya da sayfanın kendi `PageHeader`'ında; proje
+  ayarları tek sayfada `SettingsSection` bölümleri. e2e: modüle `sidebarLink`, klasör menüsü
   `folderAction`, dosya inspector'ı `openFile`; bir etiket diğerinin önekiyse `exact: true`
   Hiçbir satıcının (Autodesk/Forma/ACC…) adı, logosu, simgesi, yazı tipi, renk şeması, metni ya da
   birebir düzeni kopyalanmaz; `docs/reference/` yalnızca kapsam içindir

@@ -11,7 +11,7 @@ const csvCell = (v: string) => `"${v.replaceAll('"', '""')}"`;
 
 /** Excel'in Türkçe karakterleri doğru açması için BOM + noktalı virgül */
 export function toCsv(r: PermissionReport): string {
-  const head = ['Klasör', ...r.members.map((m) => neutralizeFormula(m.name))];
+  const head = ['Folder', ...r.members.map((m) => neutralizeFormula(m.name))];
   const lines = r.folders.map((f, i) => [
     `${'  '.repeat(f.depth)}${neutralizeFormula(f.name)}`,
     ...(r.levels[i] ?? []).map((l) => FOLDER_LEVEL_LABELS[l]),

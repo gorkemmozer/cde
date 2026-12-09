@@ -217,13 +217,13 @@ export function activityLogRoutes({ db, users }: { db: PrismaClient; users: User
           }),
         );
         const cell = (v: string) => `"${neutralizeFormula(v).replaceAll('"', '""')}"`;
-        const fmt = new Intl.DateTimeFormat('tr-TR', {
+        const fmt = new Intl.DateTimeFormat('en-GB', {
           timeZone: project.timeZone,
           dateStyle: 'short',
           timeStyle: 'medium',
         });
         const lines = [
-          ['Tarih', 'Kişi', 'Kategori', 'Eylem', 'Hedef', 'Ayrıntı', 'Kod'],
+          ['Date', 'Person', 'Category', 'Action', 'Target', 'Details', 'Code'],
           ...rows.map((row) => {
             const i = toItem(row, target(row));
             return [
@@ -238,7 +238,7 @@ export function activityLogRoutes({ db, users }: { db: PrismaClient; users: User
           }),
         ];
         const csv = `\uFEFF${lines.map((l) => l.map(cell).join(';')).join('\r\n')}`;
-        const name = `${project.code}_islem-kaydi_${new Date().toISOString().slice(0, 10)}.csv`;
+        const name = `${project.code}_activity-log_${new Date().toISOString().slice(0, 10)}.csv`;
         return reply
           .header('content-type', 'text/csv; charset=utf-8')
           .header('content-disposition', `attachment; filename="${name.replace(/[^\w.-]/g, '_')}"`)

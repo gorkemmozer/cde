@@ -26,38 +26,38 @@ test.beforeAll(async ({ browser }) => {
 test('yönetici konum ağacını kurar, içe aktarır ve sıralar', async ({ browser }) => {
   const page = await session(browser, 'admin');
   await page.goto(`/projects/${project.id}/settings`);
-  const panel = page.getByLabel('Konumlar');
-  await expect(panel.getByText('Henüz konum yok.')).toBeVisible();
+  const panel = page.getByLabel('Locations');
+  await expect(panel.getByText('No locations yet.')).toBeVisible();
 
-  await panel.getByRole('button', { name: 'Konum ekle' }).click();
-  let dialog = page.getByRole('dialog', { name: 'Konum ekle' });
-  await dialog.getByLabel('Ad').fill('A Blok');
-  await dialog.getByRole('button', { name: 'Kaydet' }).click();
+  await panel.getByRole('button', { name: 'Add location' }).click();
+  let dialog = page.getByRole('dialog', { name: 'Add location' });
+  await dialog.getByLabel('Name').fill('A Blok');
+  await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toBeHidden();
 
-  await panel.getByTestId('location-A Blok').getByRole('button', { name: 'Alt konum' }).click();
-  dialog = page.getByRole('dialog', { name: 'Konum ekle' });
-  await expect(dialog.getByRole('combobox', { name: 'Üst konum' })).toHaveValue('A Blok');
-  await dialog.getByLabel('Ad').fill('2. Kat');
-  await dialog.getByRole('button', { name: 'Kaydet' }).click();
+  await panel.getByTestId('location-A Blok').getByRole('button', { name: 'Sub-location' }).click();
+  dialog = page.getByRole('dialog', { name: 'Add location' });
+  await expect(dialog.getByRole('combobox', { name: 'Parent location' })).toHaveValue('A Blok');
+  await dialog.getByLabel('Name').fill('2. Kat');
+  await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(panel.getByTestId('location-A Blok/2. Kat')).toBeVisible();
 
-  await panel.getByRole('button', { name: 'İçe aktar' }).click();
-  dialog = page.getByRole('dialog', { name: 'Konumları içe aktar' });
-  await dialog.getByLabel('Konumlar').fill('A Blok\n\t1. Kat\n\t\tDaire 3\nB Blok > Zemin');
-  await dialog.getByRole('button', { name: 'İçe aktar' }).click();
+  await panel.getByRole('button', { name: 'Import' }).click();
+  dialog = page.getByRole('dialog', { name: 'Import locations' });
+  await dialog.getByLabel('Locations').fill('A Blok\n\t1. Kat\n\t\tDaire 3\nB Blok > Zemin');
+  await dialog.getByRole('button', { name: 'Import' }).click();
   await expect(dialog.getByTestId('location-import-result')).toHaveText(
-    '4 konum eklendi, 1 konum zaten vardı.',
+    '4 added, 1 already existed.',
   );
-  await dialog.getByRole('button', { name: 'Kapat' }).click();
+  await dialog.getByRole('button', { name: 'Close' }).click();
   await expect(panel.getByTestId('location-A Blok/1. Kat/Daire 3')).toBeVisible();
 
   // 1. Kat sona eklendi; yukarı alınınca 2. Kat'tan önce gelir
-  await panel.getByRole('button', { name: '1. Kat yukarı' }).click();
+  await panel.getByRole('button', { name: 'Move 1. Kat up' }).click();
   await expect
     .poll(async () =>
       (await panel.locator('[data-testid^="location-A Blok/"]').allTextContents()).map((t) =>
-        t.replace(/↑↓Alt konumDüzenle×$/, ''),
+        t.replace(/↑↓Sub-locationEdit$/, ''),
       ),
     )
     .toEqual(['1. Kat', 'Daire 3', '2. Kat']);
@@ -100,8 +100,8 @@ test('Issue konuma bağlanır, yol gösterilir ve üst konumla süzülür', asyn
 
   // Kullanılan konum silinemez
   await page.goto(`/projects/${project.id}/settings`);
-  const panel = page.getByLabel('Konumlar');
-  await panel.getByRole('button', { name: 'A Blok konumunu sil' }).click();
+  const panel = page.getByLabel('Locations');
+  await panel.getByRole('button', { name: 'Delete location A Blok' }).click();
   await expect(panel.getByText(/Issue'da kullanılıyor/)).toBeVisible();
   await page.context().close();
 });

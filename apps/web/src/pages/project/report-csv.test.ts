@@ -25,7 +25,7 @@ describe('yetki raporu CSV', () => {
       levels: [['view'], ['edit']],
     });
     const rows = csv.slice(1).split('\r\n');
-    expect(rows[0]).toBe('"Klasör";"\'@ali"');
+    expect(rows[0]).toBe('"Folder";"\'@ali"');
     expect(rows[2]).toBe('"  \'=cmd|""/c calc""!A1";"Edit"');
   });
 });

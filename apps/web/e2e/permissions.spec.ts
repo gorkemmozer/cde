@@ -76,12 +76,12 @@ test('yetki raporu etkin seviyeleri gösterir ve CSV indirilir', async ({ browse
   await page.goto(`/projects/${project.id}`);
   await sidebarLink(page, 'Permission report').click();
   const statik = page.getByTestId('report-Statik');
-  await expect(statik).toContainText('İndir');
-  await expect(statik).toContainText('Yönet');
+  await expect(statik).toContainText('Download');
+  await expect(statik).toContainText('Manage');
   await expect(page.getByTestId('report-Proje Dosyaları')).toContainText('—');
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: 'CSV indir' }).click(),
+    page.getByRole('button', { name: 'Download CSV' }).click(),
   ]);
   expect(download.suggestedFilename()).toBe(`${project.code}-yetki-raporu.csv`);
   await page.context().close();

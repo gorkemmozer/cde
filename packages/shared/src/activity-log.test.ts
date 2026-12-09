@@ -38,7 +38,7 @@ describe('işlem kaydı', () => {
 
   it('bilinen her eylemin kategorisi var; Issue ayarları genel adla', () => {
     for (const a of Object.keys(ACTIVITY_ACTION_LABELS)) expect(activityCategory(a)).not.toBe(null);
-    expect(activityLabel('issue.custom_field.create')).toBe('Issue ayarı değişti');
+    expect(activityLabel('issue.custom_field.create')).toBe('Issue settings changed');
     expect(activityLabel('x.y')).toBe('x.y');
   });
 
@@ -46,11 +46,11 @@ describe('işlem kaydı', () => {
     expect(activityDetails('document.rename', { from: 'a', to: 'b' })).toBe('"a" → "b"');
     expect(activityDetails('version.restore', { from: 1, number: 3 })).toBe('v1 → v3');
     expect(activityDetails('folder.permission.set', { level: 'download' })).toBe(
-      'Seviye: View + download',
+      'Level: View + download',
     );
-    expect(activityDetails('download.zip', { files: 12 })).toBe('12 dosya');
+    expect(activityDetails('download.zip', { files: 12 })).toBe('12 files');
     expect(activityDetails('document.unlock', { reason: 'member_removed' })).toBe(
-      'Üye projeden çıkarıldığı için',
+      'Member removed from the project',
     );
     expect(activityDetails('document.rename', null)).toBe(null);
   });

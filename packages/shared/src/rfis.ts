@@ -22,12 +22,12 @@ export const RFI_LEVELS = [
 export const rfiLevelSchema = z.enum(RFI_LEVELS);
 export type RfiLevel = z.infer<typeof rfiLevelSchema>;
 export const RFI_LEVEL_LABELS: Record<RfiLevel, string> = {
-  none: 'Erişim yok',
-  creator: 'Oluşturan',
-  reviewer: 'İnceleyen',
-  coordinator: 'Koordinatör',
-  manager: 'RFI yöneticisi',
-  admin: 'Yönetici',
+  none: 'No access',
+  creator: 'Creator',
+  reviewer: 'Reviewer',
+  coordinator: 'Coordinator',
+  manager: 'RFI manager',
+  admin: 'Admin',
 };
 const rank = (l: RfiLevel) => RFI_LEVELS.indexOf(l);
 export const rfiAtLeast = (actual: RfiLevel, required: RfiLevel) => rank(actual) >= rank(required);

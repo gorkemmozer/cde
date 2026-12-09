@@ -35,6 +35,7 @@ import {
   useIssueTypeMutations,
 } from '../../../api/hooks.js';
 import { ErrorAlert } from '../../../components/ErrorAlert.js';
+import { Icon } from '../../../components/Icon.js';
 import { filledCustom, IssueForm, templateValues } from './IssueForm.js';
 
 /** Durumların etkinliği (Forma: Issue Statuses). Taslak, Açık, Kapalı her zaman etkin */
@@ -43,7 +44,7 @@ export function IssueStatusSettings({ projectId }: { projectId: string }) {
   const m = useIssueConfigMutations(projectId);
   const active = config.data?.activeStatuses ?? [];
   return (
-    <Stack gap="xs" aria-label="Issue durumları">
+    <Stack gap="xs" aria-label="Issue statuses">
       <ErrorAlert error={config.error ?? m.setStatuses.error} />
       {config.isPending && <Skeleton h={30} />}
       {config.data && (
@@ -55,7 +56,7 @@ export function IssueStatusSettings({ projectId }: { projectId: string }) {
                 key={s}
                 size="xs"
                 label={ISSUE_STATUS_LABELS[s]}
-                aria-label={`${ISSUE_STATUS_LABELS[s]} durumu etkin`}
+                aria-label={`${ISSUE_STATUS_LABELS[s]} status active`}
                 checked={active.includes(s)}
                 disabled={fixed}
                 onChange={(e) => {
@@ -86,7 +87,7 @@ export function RootCauseSettings({ projectId }: { projectId: string }) {
     m.updateRootCause.error ??
     m.removeRootCause.error;
   return (
-    <Stack aria-label="Kök nedenler">
+    <Stack aria-label="Root causes">
       <ErrorAlert error={error} />
       {config.isPending && <Skeleton h={80} />}
       {config.data?.rootCauses.map((c) => (
@@ -95,7 +96,7 @@ export function RootCauseSettings({ projectId }: { projectId: string }) {
             <Text fw={600}>{c.name}</Text>
             <Switch
               size="xs"
-              aria-label={`${c.name} kök neden kategorisi etkin`}
+              aria-label={`${c.name} root cause category active`}
               checked={c.active}
               onChange={(e) => {
                 const active = e.currentTarget.checked;
@@ -113,7 +114,7 @@ export function RootCauseSettings({ projectId }: { projectId: string }) {
                 <Switch
                   size="xs"
                   label={x.name}
-                  aria-label={`${x.name} kök nedeni etkin`}
+                  aria-label={`${x.name} root cause active`}
                   checked={x.active}
                   onChange={(e) => {
                     const active = e.currentTarget.checked;
@@ -121,15 +122,15 @@ export function RootCauseSettings({ projectId }: { projectId: string }) {
                   }}
                 />
                 <DeleteButton
-                  label={`${x.name} kök nedenini sil`}
+                  label={`Delete root cause ${x.name}`}
                   onClick={() => m.removeRootCause.mutate({ kind: 'cause', id: x.id })}
                 />
               </Group>
             ))}
             <TextInput
               size="xs"
-              aria-label={`${c.name} için yeni kök neden`}
-              placeholder="Yeni kök neden"
+              aria-label={`New root cause for ${c.name}`}
+              placeholder="New root cause"
               value={cause[c.id] ?? ''}
               onChange={(e) => {
                 const value = e.currentTarget.value;
@@ -148,15 +149,15 @@ export function RootCauseSettings({ projectId }: { projectId: string }) {
                 )
               }
             >
-              Neden ekle
+              Add cause
             </Button>
           </Group>
         </Stack>
       ))}
       <Group>
         <TextInput
-          aria-label="Yeni kök neden kategorisi"
-          placeholder="Yeni kök neden kategorisi"
+          aria-label="New root cause category"
+          placeholder="New root cause category"
           value={category}
           onChange={(e) => {
             const value = e.currentTarget.value;
@@ -172,7 +173,7 @@ export function RootCauseSettings({ projectId }: { projectId: string }) {
             m.addRootCauseCategory.mutate(category.trim(), { onSuccess: () => setCategory('') })
           }
         >
-          Kök neden kategorisi ekle
+          Add root cause category
         </Button>
       </Group>
     </Stack>
@@ -204,15 +205,15 @@ export function CustomFieldSettings({ projectId }: { projectId: string }) {
     m.removeCustomField.error;
   const fields = config.data?.customFields ?? [];
   return (
-    <Stack aria-label="Özel alanlar">
+    <Stack aria-label="Custom fields">
       <ErrorAlert error={error} />
       {fields.length > 0 && (
         <Table>
           <Table.Thead>
             <Table.Tr>
               <Table.Th>Ad</Table.Th>
-              <Table.Th>Tür</Table.Th>
-              <Table.Th>Seçenekler</Table.Th>
+              <Table.Th>Type</Table.Th>
+              <Table.Th>Options</Table.Th>
               <Table.Th>Etkin</Table.Th>
               <Table.Th />
             </Table.Tr>
@@ -226,7 +227,7 @@ export function CustomFieldSettings({ projectId }: { projectId: string }) {
                 <Table.Td>
                   <Switch
                     size="xs"
-                    aria-label={`${f.name} alanı etkin`}
+                    aria-label={`${f.name} field active`}
                     checked={f.active}
                     onChange={(e) => {
                       const active = e.currentTarget.checked;
@@ -236,7 +237,7 @@ export function CustomFieldSettings({ projectId }: { projectId: string }) {
                 </Table.Td>
                 <Table.Td>
                   <DeleteButton
-                    label={`${f.name} alanını sil`}
+                    label={`Delete field ${f.name}`}
                     onClick={() => m.removeCustomField.mutate(f.id)}
                   />
                 </Table.Td>
@@ -247,8 +248,8 @@ export function CustomFieldSettings({ projectId }: { projectId: string }) {
       )}
       <Group align="flex-start">
         <TextInput
-          aria-label="Yeni alan adı"
-          placeholder="Alan adı"
+          aria-label="New field name"
+          placeholder="Field name"
           value={name}
           onChange={(e) => {
             const value = e.currentTarget.value;
@@ -257,7 +258,7 @@ export function CustomFieldSettings({ projectId }: { projectId: string }) {
           w={200}
         />
         <Select
-          aria-label="Yeni alan türü"
+          aria-label="New field type"
           data={KIND_OPTIONS}
           value={kind}
           allowDeselect={false}
@@ -266,8 +267,8 @@ export function CustomFieldSettings({ projectId }: { projectId: string }) {
         />
         {isListKind(kind) && (
           <Textarea
-            aria-label="Seçenekler"
-            placeholder="Her satıra bir seçenek"
+            aria-label="Options"
+            placeholder="One option per line"
             autosize
             minRows={2}
             value={options}
@@ -298,7 +299,7 @@ export function CustomFieldSettings({ projectId }: { projectId: string }) {
             )
           }
         >
-          Alan ekle
+          Add field
         </Button>
       </Group>
     </Stack>
@@ -308,7 +309,7 @@ export function CustomFieldSettings({ projectId }: { projectId: string }) {
 function DeleteButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <ActionIcon size="xs" variant="subtle" color="red" aria-label={label} onClick={onClick}>
-      ×
+      <Icon name="close" size={12} />
     </ActionIcon>
   );
 }
@@ -327,12 +328,7 @@ export function TypeFieldsModal({
   onClose: () => void;
 }) {
   return (
-    <Modal
-      opened={type !== null}
-      onClose={onClose}
-      title={`Alanlar: ${type?.name ?? ''}`}
-      size="lg"
-    >
+    <Modal opened={type !== null} onClose={onClose} title={`Fields: ${type?.name ?? ''}`} size="lg">
       {type && <TypeFieldsForm key={type.id} projectId={projectId} type={type} onClose={onClose} />}
     </Modal>
   );
@@ -370,9 +366,9 @@ function TypeFieldsForm({
       <Table>
         <Table.Thead>
           <Table.Tr>
-            <Table.Th>Alan</Table.Th>
-            <Table.Th>Zorunlu</Table.Th>
-            <Table.Th>Gizli</Table.Th>
+            <Table.Th>Field</Table.Th>
+            <Table.Th>Required</Table.Th>
+            <Table.Th>Hidden</Table.Th>
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
@@ -381,7 +377,7 @@ function TypeFieldsForm({
               <Table.Td>{ISSUE_FIELD_LABELS[k]}</Table.Td>
               <Table.Td>
                 <Checkbox
-                  aria-label={`${ISSUE_FIELD_LABELS[k]} zorunlu`}
+                  aria-label={`${ISSUE_FIELD_LABELS[k]} required`}
                   checked={f.required.includes(k)}
                   disabled={f.hidden.includes(k)}
                   onChange={(e) => toggle('required', k, e.currentTarget.checked)}
@@ -389,7 +385,7 @@ function TypeFieldsForm({
               </Table.Td>
               <Table.Td>
                 <Checkbox
-                  aria-label={`${ISSUE_FIELD_LABELS[k]} gizli`}
+                  aria-label={`${ISSUE_FIELD_LABELS[k]} hidden`}
                   checked={f.hidden.includes(k)}
                   onChange={(e) => toggle('hidden', k, e.currentTarget.checked)}
                 />
@@ -399,24 +395,24 @@ function TypeFieldsForm({
         </Table.Tbody>
       </Table>
       <Text fw={600} size="sm">
-        Özel alanlar
+        Custom fields
       </Text>
       {custom.length === 0 && (
         <Text size="sm" c="dimmed">
-          Projede özel alan yok; "Özel alanlar" bölümünden ekleyin.
+          No custom fields in the project; add them under Custom fields.
         </Text>
       )}
       {custom.map((c) => (
         <Group key={c.id} gap="lg">
           <Checkbox
             label={`${c.name} (${CUSTOM_FIELD_KIND_LABELS[c.kind]})`}
-            aria-label={`${c.name} bu tipte`}
+            aria-label={`${c.name} in this type`}
             checked={f.custom.includes(c.id)}
             onChange={(e) => toggle('custom', c.id, e.currentTarget.checked)}
           />
           <Checkbox
-            label="Zorunlu"
-            aria-label={`${c.name} zorunlu`}
+            label="Required"
+            aria-label={`${c.name} required`}
             checked={f.required.includes(c.id)}
             disabled={!f.custom.includes(c.id)}
             onChange={(e) => toggle('required', c.id, e.currentTarget.checked)}
@@ -425,7 +421,7 @@ function TypeFieldsForm({
       ))}
       <Group justify="flex-end">
         <Button variant="default" onClick={onClose}>
-          Vazgeç
+          Cancel
         </Button>
         <Button
           loading={m.update.isPending}
@@ -433,7 +429,7 @@ function TypeFieldsForm({
             m.update.mutate({ kind: 'type', id: type.id, fields: f }, { onSuccess: onClose })
           }
         >
-          Kaydet
+          Save
         </Button>
       </Group>
     </Stack>
@@ -452,7 +448,7 @@ export function IssueTemplateSettings({ projectId }: { projectId: string }) {
   const t = editing?.template;
   const save = editing && !editing.copy && t ? m.updateTemplate : m.addTemplate;
   return (
-    <Stack aria-label="Issue şablonları">
+    <Stack aria-label="Issue templates">
       <ErrorAlert
         error={
           m.updateTemplate.error ?? m.removeTemplate.error ?? (editing ? null : m.addTemplate.error)
@@ -476,7 +472,7 @@ export function IssueTemplateSettings({ projectId }: { projectId: string }) {
                 <Table.Td>
                   <Switch
                     size="xs"
-                    aria-label={`${x.name} şablonu etkin`}
+                    aria-label={`${x.name} template active`}
                     checked={x.active}
                     onChange={(e) => {
                       const active = e.currentTarget.checked;
@@ -491,17 +487,17 @@ export function IssueTemplateSettings({ projectId }: { projectId: string }) {
                       variant="subtle"
                       onClick={() => setEditing({ template: x })}
                     >
-                      Düzenle
+                      Edit
                     </Button>
                     <Button
                       size="compact-xs"
                       variant="subtle"
                       onClick={() => setEditing({ template: x, copy: true })}
                     >
-                      Çoğalt
+                      Duplicate
                     </Button>
                     <DeleteButton
-                      label={`${x.name} şablonunu sil`}
+                      label={`Delete template ${x.name}`}
                       onClick={() => m.removeTemplate.mutate(x.id)}
                     />
                   </Group>
@@ -513,13 +509,13 @@ export function IssueTemplateSettings({ projectId }: { projectId: string }) {
       )}
       <Group>
         <Button variant="default" onClick={() => setEditing({})}>
-          Şablon oluştur
+          Create template
         </Button>
       </Group>
       <Modal
         opened={editing !== null}
         onClose={() => setEditing(null)}
-        title={t && !editing?.copy ? `Şablon: ${t.name}` : 'Yeni şablon'}
+        title={t && !editing?.copy ? `Template: ${t.name}` : 'New template'}
         size="lg"
       >
         {editing && (
@@ -577,7 +573,7 @@ export function TypeVisibilityModal({
     <Modal
       opened={target !== null}
       onClose={onClose}
-      title={`Görünen Issue tipleri: ${target?.name ?? ''}`}
+      title={`Visible issue types: ${target?.name ?? ''}`}
     >
       {target && (
         <TypeVisibilityForm
@@ -616,7 +612,7 @@ function TypeVisibilityForm({
   return (
     <Stack>
       <Checkbox
-        label="Tüm tipler (yeni eklenenler dahil)"
+        label="All types (including new ones)"
         checked={all}
         onChange={(e) => setAll(e.currentTarget.checked)}
       />
@@ -628,7 +624,7 @@ function TypeVisibilityForm({
             <Stack key={c.id} gap={4}>
               <Checkbox
                 label={c.name}
-                aria-label={`${c.name} kategorisi görünür`}
+                aria-label={`${c.name} category visible`}
                 checked={n > 0 && n === ids.length}
                 indeterminate={n > 0 && n < ids.length}
                 onChange={(e) => toggle(ids, e.currentTarget.checked)}
@@ -639,7 +635,7 @@ function TypeVisibilityForm({
                     key={t.id}
                     size="xs"
                     label={t.name}
-                    aria-label={`${t.name} tipi görünür`}
+                    aria-label={`${t.name} type visible`}
                     checked={selected.includes(t.id)}
                     onChange={(e) => toggle([t.id], e.currentTarget.checked)}
                   />
@@ -650,16 +646,16 @@ function TypeVisibilityForm({
         })}
       {!all && selected.length === 0 && (
         <Text size="sm" c="orange">
-          Hiç tip seçilmedi: yalnızca oluşturduğu, atandığı ve izlediği Issue'ları görür; yeni Issue
-          açamaz.
+          No types selected: they only see issues they created, are assigned to or watch, and can't
+          create issues.
         </Text>
       )}
       <Group justify="flex-end">
         <Button variant="default" onClick={onCancel}>
-          Vazgeç
+          Cancel
         </Button>
         <Button loading={pending} onClick={() => onSave(all ? null : selected)}>
-          Kaydet
+          Save
         </Button>
       </Group>
     </Stack>

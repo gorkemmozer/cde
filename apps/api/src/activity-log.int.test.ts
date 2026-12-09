@@ -105,7 +105,7 @@ describe('işlem kaydı', () => {
     const body = res.body as ActivityLog;
     const rename = body.items.find((i) => i.action === 'document.rename');
     expect(rename).toMatchObject({
-      label: 'Dosya yeniden adlandırıldı',
+      label: 'File renamed',
       category: 'files',
       target: 'A-102.pdf',
       details: '"A-101.pdf" → "A-102.pdf"',
@@ -115,7 +115,7 @@ describe('işlem kaydı', () => {
     expect(body.items.find((i) => i.action === 'folder.permission.set')).toMatchObject({
       category: 'permissions',
       target: 'Paftalar',
-      details: 'Seviye: Edit',
+      details: 'Level: Edit',
     });
     expect(body.items.filter((i) => i.action === 'member.add').map((i) => i.target)).toEqual([
       `veli ${run}`,
@@ -183,10 +183,10 @@ describe('işlem kaydı', () => {
     expect(res.status).toBe(200);
     expect(String(res.headers['content-type'])).toContain('text/csv');
     const csv = String(res.body);
-    expect(csv.startsWith('\uFEFF"Tarih";"Kişi";"Kategori"')).toBe(true);
-    expect(csv).toContain('"Dosyalar";"Dosya yeniden adlandırıldı";"A-102.pdf"');
+    expect(csv.startsWith('\uFEFF"Date";"Person";"Category"')).toBe(true);
+    expect(csv).toContain('"Files";"File renamed";"A-102.pdf"');
     expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
-    expect(csv).not.toContain('Klasör yetkisi verildi');
+    expect(csv).not.toContain('Folder permission granted');
     expect((await call('ali', 'POST', `/projects/${project.id}/activity/export`, {})).status).toBe(
       403,
     );
@@ -212,8 +212,8 @@ describe('çıkarılan üyenin kilitleri', () => {
     const body = (await log('admin', '?categories=files,members')).body as ActivityLog;
     expect(body.items.find((i) => i.action === 'document.unlock')).toMatchObject({
       target: 'A-102.pdf',
-      details: 'Üye projeden çıkarıldığı için',
+      details: 'Member removed from the project',
     });
-    expect(body.items.find((i) => i.action === 'member.remove')?.details).toBe('1 kilit açıldı');
+    expect(body.items.find((i) => i.action === 'member.remove')?.details).toBe('1 file unlocked');
   });
 });

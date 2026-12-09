@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                                                                                                                                                                                  |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Son güncelleme     | 2026-12-08                                                                                                                                                                                                                       |
-| Faz                | **Faz 3** (RFI; Faz 2'de 2.1/2.8 bekliyor)                                                                                                                                                                                       |
-| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–c, 2.12a–b, 3.1a–c, 3.1e, U1, U2a–c (2.1 bekliyor)                                                                                       |
-| **Sıradaki dilim** | **U2d** proje yönetim sayfaları (People, ayarlar, yetki raporu, işlem kaydı), sonra U3–U6; **3.1f** RFI pini, **3.2** Reviews (3.1d canlıya alırken). Açıklar: DWG kararı (ADR 0026) → 2.8, Revit BCF denemesi, 3B karşılaştırma |
-| `main`             | CI yeşil; birim 300, entegrasyon 279, e2e 97 (+ prod yığınına karşı)                                                                                                                                                             |
+|                    |                                                                                                                                                                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Son güncelleme     | 2026-12-08                                                                                                                                                                                                                            |
+| Faz                | **Faz 3** (RFI; Faz 2'de 2.1/2.8 bekliyor)                                                                                                                                                                                            |
+| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–c, 2.12a–b, 3.1a–c, 3.1e, U1, U2a–d (2.1 bekliyor)                                                                                            |
+| **Sıradaki dilim** | **U3** görüntüleyici (ViewerDock, IssueMarker; görüntüleyici metinleri İngilizce), sonra U4–U6; **3.1f** RFI pini, **3.2** Reviews (3.1d canlıya alırken). Açıklar: DWG kararı (ADR 0026) → 2.8, Revit BCF denemesi, 3B karşılaştırma |
+| `main`             | CI yeşil; birim 300, entegrasyon 279, e2e 97 (+ prod yığınına karşı)                                                                                                                                                                  |
 
 ### Şu an çalışan özellikler
 
@@ -739,11 +739,11 @@ rapor üreticisinde de ayarla atlanır), diğerleri öldü.
 | U2a   | Ortak sayfa bileşenleri (`components/apc`) ve Files: sayfa başlığı, klasör ağacı, liste, toplu işlem çubuğu, dosya inspector'ı; Files metinleri İngilizce                              | ✅    |
 | U2b   | Issues sayfası (FilterChips, DataList, Inspector) ve metinleri                                                                                                                         | ✅    |
 | U2c   | RFI sayfası ve metinleri                                                                                                                                                               | ✅    |
-| U2d   | Proje yönetim sayfaları: People, proje ayarları (Issue/RFI ayarları, araç yetkileri, konumlar), yetki raporu, işlem kaydı                                                              | ⏳    |
+| U2d   | Proje yönetim sayfaları: People, proje ayarları (Issue/RFI ayarları, araç yetkileri, konumlar), yetki raporu, işlem kaydı                                                              | ✅    |
 | U3    | Görüntüleyici (ViewerDock, IssueMarker)                                                                                                                                                | ⏳    |
 | U4    | Keycloak giriş teması (SignInPage; geliştirme ve üretim realm'i birlikte)                                                                                                              | ⏳    |
 | U5    | CommandPalette (Ctrl K: dosya, Issue, RFI, kişi)                                                                                                                                       | ⏳    |
-| U6    | API hata iletileri ve paylaşılan şema doğrulama iletileri İngilizce (ortak yardımcılar nedeniyle tek dilimde)                                                                          | ⏳    |
+| U6    | API ve paylaşılan şema iletileri, bildirim cümleleri ve e-postalar, ana sayfa (proje listesi, yeni proje) İngilizce                                                                    | ⏳    |
 
 Her dilim kendi sayfalarının metinlerini İngilizceye çevirir, birim ve e2e testlerini günceller.
 
@@ -800,6 +800,18 @@ süzgeci panelden, değeriyle; `rfiChips` saf ve testli), `apc-list`; seçilen R
 öncelik, etki, iş akışı, alan adları, zorunlu alan iletisi), form, yanıtlar, dosya referansları ve
 RFI raporları (XLSX/PDF) İngilizce. RFI ayarları ve araç yetki seviyeleri (`RFI_LEVEL_LABELS`)
 proje ayarlarında: U2d.
+
+**U2d notu:** Başlıklı proje sayfaları (People, Search, Permission report, Activity log, Project
+settings) `ProjectLayout`'ta `PageHeader` + kayan `.apc-page-content` ile çizilir ("Archive project"
+ayarların başlık eylemi). Proje ayarları tek sayfada bölümler (`SettingsSection`: Project,
+Locations, Tool permissions, Issues, File attributes, RFIs; üstte bölümlere bağlantı çipleri),
+içerik gizlenmez. Bu sayfaların metinleri ve paylaşılan etiketleri İngilizce: işlem kaydı eylem ve
+kategori adları, ayrıntılar ("Level: …", "3 files"), CSV başlıkları ve dosya adı
+(`_activity-log_`), araç yetki seviyeleri (`TOOL_LEVEL_LABELS`, `RFI_LEVEL_LABELS`), proje türleri,
+e-posta modu/konu etiketleri, konum içe aktarma hataları, yetki raporu CSV'si. Kök neden kategori
+düğmesi "Add root cause category" (Issue kategorisindeki "Add category" ile çakışmasın). Kalanlar:
+görüntüleyiciler (U3), giriş sayfası (U4), proje listesi/ana sayfa ve bildirim cümleleri + e-posta
+ve API iletileri (U6).
 
 ### Faz 4 – Forms, Meetings, hub yönetimi, mobil, canlıya alma ⏳
 
@@ -1348,6 +1360,17 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      tıklama sırasında düğme değişip tık kaybolabilirdi. → `useMemo` ile yalnızca veri değişince.
 141. **Mutasyon "başka projenin sürümü" denetimini yakalamadı:** test rastgele kimlik kullandığı
      için istek o satıra hiç ulaşmıyordu. → kişinin gerçekten görebildiği başka projedeki PDF ile test.
+
+### 5.56 Dilim U2d'de eklenenler
+
+288. **Çeviride iki farklı düğme aynı adı aldı** ("Add category": Issue kategorisi ve kök neden
+     kategorisi) → kök neden düğmesi "Add root cause category". Ders: aynı sayfada aynı eylem adı
+     iki kez geçmez; e2e katı mod bunu yakalar.
+289. **Özel karakter içermeyen Türkçe metinler (ör. "Yetki ver", "Kaydet", "Otel ve konaklama")
+     Türkçe karakter aramasında görünmedi** → çeviri denetiminde yalnızca sözcükten oluşan JSX
+     satırları ve şablon dizgileri de ayrıca aranır.
+290. **İşlem kaydı CSV'si API'de üretildiği için başlıkları ve tarihi (`tr-TR`) API'de kaldı** →
+     `routes/activity-log.ts` başlıklar İngilizce, tarih `en-GB`, dosya adı `_activity-log_`.
 
 ### 5.55 Dilim U2c'de eklenenler
 

@@ -51,8 +51,8 @@ test('yönetici şablon oluşturur ve bir üyenin görebildiği tipleri sınırl
   const page = await session(browser, 'admin');
   await page.goto(`/projects/${project.id}/settings`);
 
-  await page.getByRole('button', { name: 'Şablon oluştur' }).click();
-  const modal = page.getByRole('dialog', { name: 'Yeni şablon' });
+  await page.getByRole('button', { name: 'Create template' }).click();
+  const modal = page.getByRole('dialog', { name: 'New template' });
   await modal.getByLabel('Template name').fill('Islak hacim');
   await modal.getByLabel('Title').fill('Su yalıtımı eksik');
   // Şablonda durum ve tarih yok
@@ -65,15 +65,15 @@ test('yönetici şablon oluşturur ve bir üyenin görebildiği tipleri sınırl
   await expect(page.getByTestId('issue-template-Islak hacim')).toContainText('Eksik iş');
 
   // Görüntüleyici yalnızca Kalite kategorisini görür
-  await page.getByRole('button', { name: 'Zeynep Görüntüleyici görünen tipler' }).click();
-  const vis = page.getByRole('dialog', { name: /Görünen Issue tipleri/ });
-  await vis.getByLabel('Tüm tipler (yeni eklenenler dahil)').uncheck();
-  await vis.getByLabel('Kalite kategorisi görünür').check();
-  await vis.getByRole('button', { name: 'Kaydet' }).click();
+  await page.getByRole('button', { name: 'Zeynep Görüntüleyici visible types' }).click();
+  const vis = page.getByRole('dialog', { name: /Visible issue types/ });
+  await vis.getByLabel('All types (including new ones)').uncheck();
+  await vis.getByLabel('Kalite category visible').check();
+  await vis.getByRole('button', { name: 'Save' }).click();
   await expect(vis).toBeHidden();
-  await expect(
-    page.getByRole('button', { name: 'Zeynep Görüntüleyici görünen tipler' }),
-  ).toHaveText('3 tip');
+  await expect(page.getByRole('button', { name: 'Zeynep Görüntüleyici visible types' })).toHaveText(
+    '3 types',
+  );
   await page.context().close();
 });
 

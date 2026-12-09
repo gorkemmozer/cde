@@ -17,7 +17,6 @@ import {
   Table,
   Text,
   TextInput,
-  Title,
 } from '@mantine/core';
 import { useState } from 'react';
 import { useOutletContext } from 'react-router';
@@ -48,24 +47,23 @@ export function ActivityLogPage() {
   const people = log.data?.pages[0]?.actors ?? [];
 
   if (!canProject(project, 'project.manage'))
-    return <Text c="dimmed">İşlem kaydını yalnızca proje yöneticisi görür.</Text>;
+    return <Text c="dimmed">Only project admins can see the activity log.</Text>;
 
   return (
     <Stack>
-      <Group justify="space-between">
-        <Title order={4}>İşlem kaydı</Title>
+      <Group justify="flex-end">
         <Button
           size="xs"
           variant="default"
           loading={exporter.isPending}
           onClick={() => exporter.mutate(filter)}
         >
-          Dışa aktar (CSV)
+          Export CSV
         </Button>
       </Group>
       <Group grow align="flex-end">
         <MultiSelect
-          label="Kişi"
+          label="Person"
           data={people.map((p) => ({ value: p.id, label: p.name }))}
           value={actors}
           onChange={setActors}
@@ -73,7 +71,7 @@ export function ActivityLogPage() {
           clearable
         />
         <MultiSelect
-          label="Kategori"
+          label="Category"
           data={CATEGORY_OPTIONS}
           value={categories}
           onChange={(v) => setCategories(v as ActivityCategory[])}
@@ -81,7 +79,7 @@ export function ActivityLogPage() {
           clearable
         />
         <TextInput
-          label="Başlangıç"
+          label="From"
           type="date"
           value={from}
           onChange={(e) => {
@@ -90,7 +88,7 @@ export function ActivityLogPage() {
           }}
         />
         <TextInput
-          label="Bitiş"
+          label="To"
           type="date"
           value={to}
           onChange={(e) => {
@@ -101,16 +99,16 @@ export function ActivityLogPage() {
       </Group>
       <ErrorAlert error={log.error ?? exporter.error} />
       {log.isPending && <Skeleton h={200} />}
-      {log.data && items.length === 0 && <Text c="dimmed">Kayıt yok.</Text>}
+      {log.data && items.length === 0 && <Text c="dimmed">No entries.</Text>}
       {items.length > 0 && (
         <Table striped data-testid="activity-log">
           <Table.Thead>
             <Table.Tr>
-              <Table.Th w={160}>Tarih</Table.Th>
-              <Table.Th>Kişi</Table.Th>
-              <Table.Th>Eylem</Table.Th>
-              <Table.Th>Hedef</Table.Th>
-              <Table.Th>Ayrıntı</Table.Th>
+              <Table.Th w={160}>Date</Table.Th>
+              <Table.Th>Person</Table.Th>
+              <Table.Th>Action</Table.Th>
+              <Table.Th>Target</Table.Th>
+              <Table.Th>Details</Table.Th>
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -148,7 +146,7 @@ export function ActivityLogPage() {
             loading={log.isFetchingNextPage}
             onClick={() => void log.fetchNextPage()}
           >
-            Daha fazla göster
+            Show more
           </Button>
         </Group>
       )}

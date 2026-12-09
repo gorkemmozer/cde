@@ -24,7 +24,7 @@ async function pick(
   label: string,
   option: string,
 ) {
-  await scope.getByRole('combobox', { name: label }).click();
+  await scope.getByRole('combobox', { name: label, exact: true }).click();
   await page.getByRole('option', { name: option, exact: true }).click();
 }
 
@@ -54,22 +54,22 @@ test('yönetici RFI yetkisi verir; sekme yalnızca yetkisi olana görünür', as
 
   const admin = await session(browser, 'admin');
   await admin.goto(`/projects/${project.id}/settings`);
-  const panel = admin.getByRole('region', { name: 'Bilgi talepleri (RFI) yetkileri' });
+  const panel = admin.getByRole('region', { name: 'RFIs permissions' });
   for (const [who, level] of [
-    ['Mehmet Düzenleyici', 'Oluşturan'],
-    ['Zeynep Görüntüleyici', 'İnceleyen'],
+    ['Mehmet Düzenleyici', 'Creator'],
+    ['Zeynep Görüntüleyici', 'Reviewer'],
   ] as const) {
-    await pick(admin, panel, 'Araç yetkisi hedef türü', 'Person');
-    await pick(admin, panel, 'Araç yetkisi hedefi', who);
-    await pick(admin, panel, 'Araç yetkisi seviyesi', level);
-    await panel.getByRole('button', { name: 'Yetki ver' }).click();
+    await pick(admin, panel, 'Tool permission target type', 'Person');
+    await pick(admin, panel, 'Tool permission target', who);
+    await pick(admin, panel, 'Tool permission level', level);
+    await panel.getByRole('button', { name: 'Grant' }).click();
     await expect(panel.getByTestId(`tool-permission-${who}`)).toContainText(level);
   }
   // Issues paneli etkilenmez
   await expect(
     admin
-      .getByRole('region', { name: 'Sorunlar (Issues) yetkileri' })
-      .getByText('Yönetici dışında kimsenin bu araçta yetkisi yok.'),
+      .getByRole('region', { name: 'Issues permissions' })
+      .getByText('No one but the admins has access to this tool.'),
   ).toBeVisible();
 
   await viewer.reload();
@@ -211,17 +211,17 @@ test('yönetici RFI tipi ve ayarı düzenler; yeni RFI tipin varsayılanlarını
 }) => {
   const admin = await session(browser, 'admin');
   await admin.goto(`/projects/${project.id}/settings`);
-  await admin.getByRole('button', { name: 'Yeni tip' }).click();
-  const modal = admin.getByRole('dialog', { name: 'Yeni RFI tipi' });
-  await modal.getByLabel('Ad').fill('Cephe');
-  await pick(admin, modal, 'Varsayılan RFI yöneticisi', 'Ayşe Yönetici');
-  await modal.getByLabel('Termin (gün)').fill('5');
-  await modal.getByRole('button', { name: 'Kaydet' }).click();
+  await admin.getByRole('button', { name: 'New type' }).click();
+  const modal = admin.getByRole('dialog', { name: 'New RFI type' });
+  await modal.getByLabel('Name').fill('Cephe');
+  await pick(admin, modal, 'Default RFI manager', 'Ayşe Yönetici');
+  await modal.getByLabel('Due in (days)').fill('5');
+  await modal.getByRole('button', { name: 'Save' }).click();
   const row = admin.getByTestId('rfi-type-Cephe');
   await expect(row).toContainText('Ayşe Yönetici');
-  await expect(row).toContainText('5 gün');
+  await expect(row).toContainText('5 days');
   // Ayar iyimser değişir ve kaydedilir
-  const reopen = admin.getByRole('switch', { name: 'Kapalı RFI yeniden açılabilir' });
+  const reopen = admin.getByRole('switch', { name: 'Closed RFIs can be reopened' });
   await reopen.click();
   await expect(reopen).toBeChecked();
   await expect
@@ -303,21 +303,21 @@ test('özel ve zorunlu alanlar: tipe eklenir, gönderimde istenir; liste Excel o
 }) => {
   const admin = await session(browser, 'admin');
   await admin.goto(`/projects/${project.id}/settings`);
-  const fields = admin.getByRole('region', { name: 'RFI özel alanları' });
-  await fields.getByLabel('Yeni RFI alanı adı').fill('Paket');
-  await pick(admin, fields, 'Yeni RFI alanı türü', 'Drop-down list');
-  await fields.getByLabel('RFI alanı seçenekleri').fill('A Paketi\nB Paketi');
-  await fields.getByRole('button', { name: 'RFI alanı ekle' }).click();
+  const fields = admin.getByRole('region', { name: 'RFI custom fields' });
+  await fields.getByLabel('New RFI field name').fill('Paket');
+  await pick(admin, fields, 'New RFI field type', 'Drop-down list');
+  await fields.getByLabel('RFI field options').fill('A Paketi\nB Paketi');
+  await fields.getByRole('button', { name: 'Add RFI field' }).click();
   await expect(fields.getByTestId('rfi-field-Paket')).toContainText('A Paketi, B Paketi');
 
-  await admin.getByRole('button', { name: 'Cephe tipini düzenle' }).click();
-  const modal = admin.getByRole('dialog', { name: 'Tip: Cephe' });
-  await modal.getByRole('combobox', { name: 'Tipteki özel alanlar' }).click();
+  await admin.getByRole('button', { name: 'Edit type Cephe' }).click();
+  const modal = admin.getByRole('dialog', { name: 'Type: Cephe' });
+  await modal.getByRole('combobox', { name: 'Custom fields in this type' }).click();
   await admin.getByRole('option', { name: 'Paket', exact: true }).click();
   await admin.keyboard.press('Escape');
-  await modal.getByLabel('Paket zorunlu').check();
+  await modal.getByLabel('Paket required').check();
   await modal.getByLabel('Priority').check();
-  await modal.getByRole('button', { name: 'Kaydet' }).click();
+  await modal.getByRole('button', { name: 'Save' }).click();
   await expect(modal).toBeHidden();
   await admin.context().close();
 

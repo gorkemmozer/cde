@@ -25,9 +25,9 @@ export const EMAIL_MODES = ['immediate', 'daily', 'off'] as const;
 export const emailModeSchema = z.enum(EMAIL_MODES);
 export type EmailMode = z.infer<typeof emailModeSchema>;
 export const EMAIL_MODE_LABELS: Record<EmailMode, string> = {
-  immediate: 'Anında',
-  daily: 'Günlük özet',
-  off: 'Kapalı',
+  immediate: 'Immediately',
+  daily: 'Daily digest',
+  off: 'Off',
 };
 
 /** E-posta konuları: Issue ve RFI bildirimleri, klasör abonelikleri */
@@ -35,8 +35,8 @@ export const NOTIFICATION_TOPICS = ['issues', 'rfis', 'files'] as const;
 export type NotificationTopic = (typeof NOTIFICATION_TOPICS)[number];
 export const NOTIFICATION_TOPIC_LABELS: Record<NotificationTopic, string> = {
   issues: 'Issues',
-  rfis: 'RFI',
-  files: 'Klasör abonelikleri',
+  rfis: 'RFIs',
+  files: 'Folder subscriptions',
 };
 
 export const notificationSettingsSchema = z.object({

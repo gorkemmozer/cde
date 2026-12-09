@@ -713,9 +713,9 @@ describe('RFI işlem kaydı', () => {
   it('eylemler RFI kategorisinde', async () => {
     const log = await call('admin', 'GET', `${base()}/activity?categories=rfis`);
     const labels = (log.body.items as { label: string }[]).map((i) => i.label);
-    expect(labels).toContain('RFI oluşturuldu');
-    expect(labels).toContain('RFI durumu değişti');
-    expect(labels).toContain('RFI yanıtlandı');
-    expect(labels).toContain("RFI'ya dosya bağlandı");
+    expect(labels).toContain('RFI created');
+    expect(labels).toContain('RFI status changed');
+    expect(labels).toContain('RFI response');
+    expect(labels).toContain('File linked to RFI');
   });
 });

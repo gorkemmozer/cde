@@ -1,7 +1,8 @@
 import { canProject } from '@cde/shared';
-import { Anchor, Button, Group, Skeleton, Stack, Title } from '@mantine/core';
+import { Anchor, Button, Skeleton, Stack } from '@mantine/core';
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import { useArchiveProject, useProject } from '../../api/hooks.js';
+import { PageHeader } from '../../components/apc/PageHeader.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
 
 /** Proje sayfalarının başlıkları (Files, Issues ve RFI kendi sayfa başlığını çizer; proje adı kenar çubuğunda) */
@@ -40,13 +41,13 @@ export function ProjectLayout() {
   // Liste sayfaları (Files, Issues, RFI) kendi sayfa başlığını çizer ve sheet'i doldurur
   if (!title) return <Outlet context={p} />;
   return (
-    <Stack>
-      {
-        <Group justify="space-between">
-          <Title order={1}>{title}</Title>
-          {title === 'Project settings' && canProject(p, 'project.manage') && (
+    <div className="apc-page">
+      <PageHeader
+        title={title}
+        actions={
+          title === 'Project settings' &&
+          canProject(p, 'project.manage') && (
             <Button
-              size="xs"
               variant="subtle"
               color="red"
               loading={archive.isPending}
@@ -57,10 +58,12 @@ export function ProjectLayout() {
             >
               Archive project
             </Button>
-          )}
-        </Group>
-      }
-      <Outlet context={p} />
-    </Stack>
+          )
+        }
+      />
+      <div className="apc-page-content">
+        <Outlet context={p} />
+      </div>
+    </div>
   );
 }

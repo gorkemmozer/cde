@@ -55,9 +55,9 @@ describe('konumlar', () => {
       ['B Blok', 'Zemin', 'Lobi'],
     ]);
     expect(parseLocationOutline('A\n      B').errors).toEqual([
-      'Satır 2: girinti bir düzeyden fazla',
+      'Line 2: indented more than one level',
     ]);
-    expect(parseLocationOutline('A >  > C').errors).toEqual(['Satır 1: boş ad']);
+    expect(parseLocationOutline('A >  > C').errors).toEqual(['Line 1: empty name']);
   });
 
   it('ad: boş ya da ">" içeren reddedilir', () => {

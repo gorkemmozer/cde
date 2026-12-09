@@ -3,15 +3,16 @@ import { Badge, Button, Group, Skeleton, Stack, Table, Text } from '@mantine/cor
 import { useOutletContext } from 'react-router';
 import { usePermissionReport } from '../../api/hooks.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
+import { Icon } from '../../components/Icon.js';
 import { toCsv } from './report-csv.js';
 
 const SHORT: Record<FolderLevel, { label: string; color: string }> = {
   none: { label: '—', color: 'gray' },
-  view: { label: 'Görüntüle', color: 'gray' },
-  download: { label: 'İndir', color: 'blue' },
-  upload: { label: 'Yükle', color: 'teal' },
-  edit: { label: 'Düzenle', color: 'orange' },
-  manage: { label: 'Yönet', color: 'red' },
+  view: { label: 'View', color: 'gray' },
+  download: { label: 'Download', color: 'blue' },
+  upload: { label: 'Upload', color: 'teal' },
+  edit: { label: 'Edit', color: 'orange' },
+  manage: { label: 'Manage', color: 'red' },
 };
 
 /** Yetki raporu: kim hangi klasörde hangi seviyede (proje yöneticisi) */
@@ -19,7 +20,7 @@ export function PermissionReportPage() {
   const project = useOutletContext<Project>();
   const report = usePermissionReport(project.id);
   if (!canProject(project, 'member.manage')) {
-    return <Text c="dimmed">Yetki raporunu yalnızca proje yöneticileri görebilir.</Text>;
+    return <Text c="dimmed">Only project admins can see the permission report.</Text>;
   }
 
   const download = (r: PermissionReport) => {
@@ -35,12 +36,12 @@ export function PermissionReportPage() {
     <Stack>
       <Group justify="space-between">
         <Text size="sm" c="dimmed">
-          Her üyenin her klasördeki etkin yetkisi (kişi, rol, şirket ve tüm üyeler girdileri ile üst
-          klasörlerden devralınanlar birlikte).
+          Each member's effective permission in each folder (person, role, company and all-members
+          entries together with what is inherited from parent folders).
         </Text>
         {report.data && (
           <Button size="xs" variant="default" onClick={() => download(report.data)}>
-            CSV indir
+            Download CSV
           </Button>
         )}
       </Group>
@@ -48,17 +49,17 @@ export function PermissionReportPage() {
       {report.isPending && <Skeleton h={160} />}
       {report.data && (
         <Table.ScrollContainer minWidth={400}>
-          <Table striped withColumnBorders aria-label="Yetki raporu">
+          <Table striped withColumnBorders aria-label="Permission report">
             <Table.Thead>
               <Table.Tr>
-                <Table.Th>Klasör</Table.Th>
+                <Table.Th>Folder</Table.Th>
                 {report.data.members.map((m) => (
                   <Table.Th key={m.userId}>
                     <Text size="sm" fw={600}>
                       {m.name}
                     </Text>
                     <Text size="xs" c="dimmed">
-                      {m.isAdmin ? 'Proje yöneticisi' : (m.company ?? '')}
+                      {m.isAdmin ? 'Project admin' : (m.company ?? '')}
                     </Text>
                   </Table.Th>
                 ))}
@@ -68,12 +69,12 @@ export function PermissionReportPage() {
               {report.data.folders.map((f, i) => (
                 <Table.Tr key={f.id} data-testid={`report-${f.name}`}>
                   <Table.Td style={{ paddingLeft: 12 + f.depth * 16, whiteSpace: 'nowrap' }}>
-                    📁 {f.name}
+                    <Icon name="folder" size={14} /> {f.name}
                   </Table.Td>
                   {(report.data.levels[i] ?? []).map((l, j) => (
                     <Table.Td key={report.data.members[j]?.userId ?? j}>
                       {l === 'none' ? (
-                        <Text c="dimmed" size="sm" aria-label="Erişim yok">
+                        <Text c="dimmed" size="sm" aria-label="No access">
                           —
                         </Text>
                       ) : (

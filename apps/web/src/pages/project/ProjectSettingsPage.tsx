@@ -21,9 +21,8 @@ import {
   Table,
   Text,
   TextInput,
-  Title,
 } from '@mantine/core';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useOutletContext } from 'react-router';
 import {
   useCompanies,
@@ -53,77 +52,125 @@ const TYPE_OPTIONS = (Object.keys(PRINCIPAL_TYPE_LABELS) as PrincipalType[]).map
   label: PRINCIPAL_TYPE_LABELS[value],
 }));
 
-/** Proje ayarları (yönetici): araç yetkileri (ADR 0013) */
+const SECTIONS = [
+  { id: 'project', label: 'Project' },
+  { id: 'locations', label: 'Locations' },
+  { id: 'tool-permissions', label: 'Tool permissions' },
+  { id: 'issues', label: 'Issues' },
+  { id: 'file-attributes', label: 'File attributes' },
+  { id: 'rfis', label: 'RFIs' },
+] as const;
+
+/** Ayar bölümü: başlık, kısa açıklama, içerik */
+function SettingsSection({
+  id,
+  title,
+  description,
+  children,
+}: {
+  id: string;
+  title: string;
+  description?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section id={id} className="apc-settings-section" aria-labelledby={`${id}-title`}>
+      <h2 id={`${id}-title`} className="apc-settings-title">
+        {title}
+      </h2>
+      {description && <p className="apc-settings-text">{description}</p>}
+      <Stack gap="md">{children}</Stack>
+    </section>
+  );
+}
+
+/** Proje ayarları (yönetici; görünüm U2d): bölümler tek sayfada, üstte bölümlere bağlantılar */
 export function ProjectSettingsPage() {
   const project = useOutletContext<Project>();
   if (!canProject(project, 'member.manage')) {
-    return <Text c="dimmed">Proje ayarlarını yalnızca proje yöneticileri görebilir.</Text>;
+    return <Text c="dimmed">Only project admins can see project settings.</Text>;
   }
   return (
-    <Stack>
-      <Title order={4}>Proje bilgileri</Title>
-      <ProjectInfoSettings key={project.id} project={project} />
-      <Title order={4} mt="lg">
-        Konumlar
-      </Title>
-      <Text size="sm" c="dimmed">
-        Issue'lar bir konuma bağlanır (ör. A Blok › 1. Kat › Daire 3); süzgeç alt konumları da
-        kapsar. Issue ya da RFI'da kullanılan konum silinemez.
-      </Text>
-      <LocationSettings projectId={project.id} />
-      <Title order={4} mt="lg">
-        Araç yetkileri
-      </Title>
-      <Text size="sm" c="dimmed">
-        Yeni üyeler bir aracı yetki verilene kadar görmez. Yetki kişiye, role, şirkete veya tüm
-        üyelere verilir; kişinin seviyesi bunların en yükseğidir. Proje yöneticileri her araçta
-        yöneticidir.
-      </Text>
-      <ToolPermissionsPanel projectId={project.id} tool="issues" />
-      <ToolPermissionsPanel projectId={project.id} tool="rfis" />
-      <Title order={4} mt="lg">
-        Issue kategorileri ve tipleri
-      </Title>
-      <IssueTypesSettings projectId={project.id} />
-      <Title order={4} mt="lg">
-        Issue durumları
-      </Title>
-      <Text size="sm" c="dimmed">
-        Pasif duruma geçilemez; o durumdaki Issue'lar durumunu korur. Taslak, Açık ve Kapalı
-        kapatılamaz.
-      </Text>
-      <IssueStatusSettings projectId={project.id} />
-      <Title order={4} mt="lg">
-        Kök nedenler
-      </Title>
-      <RootCauseSettings projectId={project.id} />
-      <Title order={4} mt="lg">
-        Özel alanlar
-      </Title>
-      <Text size="sm" c="dimmed">
-        Alanlar tiplere "Alanlar" düğmesiyle eklenir. Kullanılan alan silinemez, pasife alınır.
-      </Text>
-      <CustomFieldSettings projectId={project.id} />
-      <Title order={4} mt="lg">
-        Dosya öznitelikleri
-      </Title>
-      <Text size="sm" c="dimmed">
-        Öznitelikler klasörlere "Öznitelikler" düğmesiyle eklenir; değer girilmiş öznitelik
-        silinemez.
-      </Text>
-      <FileAttributeSettings projectId={project.id} />
-      <Title order={4} mt="lg">
-        Issue şablonları
-      </Title>
-      <Text size="sm" c="dimmed">
-        Etkin şablonlar "Yeni Issue"da seçilir ve alanları doldurur; kişi yalnızca görebildiği
-        tiplerin şablonlarını görür.
-      </Text>
-      <IssueTemplateSettings projectId={project.id} />
-      <Title order={4} mt="lg">
-        RFI
-      </Title>
-      <RfiSettings projectId={project.id} />
+    <Stack gap="xl">
+      <nav className="apc-chips" aria-label="Settings sections">
+        {SECTIONS.map((s) => (
+          <a key={s.id} className="apc-chip" href={`#${s.id}`}>
+            {s.label}
+          </a>
+        ))}
+      </nav>
+      <SettingsSection id="project" title="Project">
+        <ProjectInfoSettings key={project.id} project={project} />
+      </SettingsSection>
+      <SettingsSection
+        id="locations"
+        title="Locations"
+        description="Issues and RFIs are linked to a location (for example A Blok › 1. Kat › Daire 3); a location filter includes the sub-locations. A location in use cannot be deleted."
+      >
+        <LocationSettings projectId={project.id} />
+      </SettingsSection>
+      <SettingsSection
+        id="tool-permissions"
+        title="Tool permissions"
+        description="New members don't see a tool until they are given a level. A level is given to a person, role, company or all members; a person's level is the highest of these. Project admins are admins in every tool."
+      >
+        <ToolPermissionsPanel projectId={project.id} tool="issues" />
+        <ToolPermissionsPanel projectId={project.id} tool="rfis" />
+      </SettingsSection>
+      <SettingsSection id="issues" title="Issues">
+        <Subsection title="Categories and types">
+          <IssueTypesSettings projectId={project.id} />
+        </Subsection>
+        <Subsection
+          title="Statuses"
+          description="Issues can't move to an inactive status; issues already in it keep it. Draft, Open and Closed can't be turned off."
+        >
+          <IssueStatusSettings projectId={project.id} />
+        </Subsection>
+        <Subsection title="Root causes">
+          <RootCauseSettings projectId={project.id} />
+        </Subsection>
+        <Subsection
+          title="Custom fields"
+          description="Fields are added to types with the Fields button. A field in use can't be deleted; turn it off instead."
+        >
+          <CustomFieldSettings projectId={project.id} />
+        </Subsection>
+        <Subsection
+          title="Templates"
+          description="Active templates can be chosen in Create issue and fill in its fields; people only see templates for the types they can see."
+        >
+          <IssueTemplateSettings projectId={project.id} />
+        </Subsection>
+      </SettingsSection>
+      <SettingsSection
+        id="file-attributes"
+        title="File attributes"
+        description="Attributes are added to folders from Folder actions › Attributes; an attribute with values can't be deleted."
+      >
+        <FileAttributeSettings projectId={project.id} />
+      </SettingsSection>
+      <SettingsSection id="rfis" title="RFIs">
+        <RfiSettings projectId={project.id} />
+      </SettingsSection>
+    </Stack>
+  );
+}
+
+function Subsection({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Stack gap="xs">
+      <h3 className="apc-settings-subtitle">{title}</h3>
+      {description && <p className="apc-settings-text">{description}</p>}
+      {children}
     </Stack>
   );
 }
@@ -135,7 +182,7 @@ function IssueTypesSettings({ projectId }: { projectId: string }) {
   const [typeName, setTypeName] = useState<Record<string, string>>({});
   const [fieldsOf, setFieldsOf] = useState<IssueType | null>(null);
   return (
-    <Stack aria-label="Issue tipleri">
+    <Stack aria-label="Issue types">
       <TypeFieldsModal projectId={projectId} type={fieldsOf} onClose={() => setFieldsOf(null)} />
       <ErrorAlert error={types.error ?? m.addCategory.error ?? m.addType.error ?? m.update.error} />
       {types.isPending && <Skeleton h={80} />}
@@ -145,7 +192,7 @@ function IssueTypesSettings({ projectId }: { projectId: string }) {
             <Text fw={600}>{c.name}</Text>
             <Switch
               size="xs"
-              aria-label={`${c.name} kategorisi etkin`}
+              aria-label={`${c.name} category active`}
               checked={c.active}
               onChange={(e) => {
                 const active = e.currentTarget.checked;
@@ -159,7 +206,7 @@ function IssueTypesSettings({ projectId }: { projectId: string }) {
                 <Switch
                   size="xs"
                   label={t.name}
-                  aria-label={`${t.name} tipi etkin`}
+                  aria-label={`${t.name} type active`}
                   checked={t.active}
                   onChange={(e) => {
                     const active = e.currentTarget.checked;
@@ -169,17 +216,17 @@ function IssueTypesSettings({ projectId }: { projectId: string }) {
                 <Button
                   size="compact-xs"
                   variant="subtle"
-                  aria-label={`${t.name} alanları`}
+                  aria-label={`${t.name} fields`}
                   onClick={() => setFieldsOf(t)}
                 >
-                  Alanlar
+                  Fields
                 </Button>
               </Group>
             ))}
             <TextInput
               size="xs"
-              aria-label={`${c.name} için yeni tip`}
-              placeholder="Yeni tip"
+              aria-label={`New type for ${c.name}`}
+              placeholder="New type"
               value={typeName[c.id] ?? ''}
               onChange={(e) => {
                 const value = e.currentTarget.value;
@@ -198,15 +245,15 @@ function IssueTypesSettings({ projectId }: { projectId: string }) {
                 )
               }
             >
-              Tip ekle
+              Add type
             </Button>
           </Group>
         </Stack>
       ))}
       <Group>
         <TextInput
-          aria-label="Yeni kategori"
-          placeholder="Yeni kategori"
+          aria-label="New category"
+          placeholder="New category"
           value={category}
           onChange={(e) => {
             const value = e.currentTarget.value;
@@ -222,7 +269,7 @@ function IssueTypesSettings({ projectId }: { projectId: string }) {
             m.addCategory.mutate(category.trim(), { onSuccess: () => setCategory('') })
           }
         >
-          Kategori ekle
+          Add category
         </Button>
       </Group>
     </Stack>
@@ -258,7 +305,7 @@ function ToolPermissionsPanel({ projectId, tool }: { projectId: string; tool: To
   const label = (l: string) => (TOOL_LEVEL_LABELS[tool] as Record<string, string>)[l] ?? l;
 
   return (
-    <Stack component="section" aria-label={`${TOOL_LABELS[tool]} yetkileri`}>
+    <Stack component="section" aria-label={`${TOOL_LABELS[tool]} permissions`}>
       <Text fw={600}>{TOOL_LABELS[tool]}</Text>
       {tool === 'issues' && (
         <TypeVisibilityModal
@@ -283,8 +330,8 @@ function ToolPermissionsPanel({ projectId, tool }: { projectId: string; tool: To
       <ErrorAlert error={panel.error ?? m.set.error ?? m.remove.error} />
       <Group align="flex-end">
         <Select
-          label="Hedef türü"
-          aria-label="Araç yetkisi hedef türü"
+          label="Target type"
+          aria-label="Tool permission target type"
           data={TYPE_OPTIONS}
           value={type}
           allowDeselect={false}
@@ -298,19 +345,19 @@ function ToolPermissionsPanel({ projectId, tool }: { projectId: string; tool: To
         {type !== 'all' && (
           <Select
             label={PRINCIPAL_TYPE_LABELS[type]}
-            aria-label="Araç yetkisi hedefi"
+            aria-label="Tool permission target"
             data={targets}
             value={target}
             onChange={setTarget}
             searchable
-            placeholder="Seçin"
-            nothingFoundMessage="Bulunamadı"
+            placeholder="Select"
+            nothingFoundMessage="Nothing found"
             w={220}
           />
         )}
         <Select
-          label="Seviye"
-          aria-label="Araç yetkisi seviyesi"
+          label="Level"
+          aria-label="Tool permission level"
           data={levels}
           value={level}
           allowDeselect={false}
@@ -329,22 +376,22 @@ function ToolPermissionsPanel({ projectId, tool }: { projectId: string; tool: To
             );
           }}
         >
-          Yetki ver
+          Grant
         </Button>
       </Group>
       {panel.isPending && <Skeleton h={80} />}
       {panel.data && panel.data.rows.length === 0 && (
         <Text c="dimmed" size="sm">
-          Yönetici dışında kimsenin bu araçta yetkisi yok.
+          No one but the admins has access to this tool.
         </Text>
       )}
       {panel.data && panel.data.rows.length > 0 && (
         <Table>
           <Table.Thead>
             <Table.Tr>
-              <Table.Th>Hedef</Table.Th>
-              <Table.Th>Seviye</Table.Th>
-              {tool === 'issues' && <Table.Th>Görünen tipler</Table.Th>}
+              <Table.Th>Target</Table.Th>
+              <Table.Th>Level</Table.Th>
+              {tool === 'issues' && <Table.Th>Visible types</Table.Th>}
               <Table.Th />
             </Table.Tr>
           </Table.Thead>
@@ -364,7 +411,7 @@ function ToolPermissionsPanel({ projectId, tool }: { projectId: string; tool: To
                 </Table.Td>
                 <Table.Td>
                   <Select
-                    aria-label={`${r.name} araç yetkisi`}
+                    aria-label={`${r.name} tool level`}
                     data={levels}
                     value={r.level}
                     allowDeselect={false}
@@ -388,10 +435,12 @@ function ToolPermissionsPanel({ projectId, tool }: { projectId: string; tool: To
                     <Button
                       size="compact-xs"
                       variant="default"
-                      aria-label={`${r.name} görünen tipler`}
+                      aria-label={`${r.name} visible types`}
                       onClick={() => setVisibilityOf(r)}
                     >
-                      {r.issueTypes === null ? 'Tüm tipler' : `${r.issueTypes.length} tip`}
+                      {r.issueTypes === null
+                        ? 'All types'
+                        : `${r.issueTypes.length} type${r.issueTypes.length === 1 ? '' : 's'}`}
                     </Button>
                   </Table.Td>
                 )}
@@ -400,7 +449,7 @@ function ToolPermissionsPanel({ projectId, tool }: { projectId: string; tool: To
                     size="xs"
                     variant="subtle"
                     color="red"
-                    aria-label={`${r.name} araç yetkisini kaldır`}
+                    aria-label={`Remove tool permission for ${r.name}`}
                     onClick={() => {
                       m.set.reset();
                       m.remove.mutate({
@@ -409,7 +458,7 @@ function ToolPermissionsPanel({ projectId, tool }: { projectId: string; tool: To
                       });
                     }}
                   >
-                    Kaldır
+                    Remove
                   </Button>
                 </Table.Td>
               </Table.Tr>

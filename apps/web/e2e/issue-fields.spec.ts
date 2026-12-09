@@ -45,39 +45,39 @@ test('yönetici özel alan ekler, tipte zorunlu/gizli alanları ve durumları ay
   const page = await session(browser, 'admin');
   await page.goto(`/projects/${project.id}/settings`);
 
-  await page.getByLabel('Yeni alan adı').fill('Blok');
-  await pick(page, 'Yeni alan türü', 'Drop-down list');
-  await page.getByLabel('Seçenekler').fill('A Blok\nB Blok');
-  await page.getByRole('button', { name: 'Alan ekle' }).click();
+  await page.getByLabel('New field name').fill('Blok');
+  await pick(page, 'New field type', 'Drop-down list');
+  await page.getByLabel('Options').fill('A Blok\nB Blok');
+  await page.getByRole('button', { name: 'Add field' }).click();
   await expect(page.getByTestId('custom-field-Blok')).toContainText('A Blok, B Blok');
 
-  await page.getByRole('button', { name: 'Eksik iş alanları' }).click();
-  const modal = page.getByRole('dialog', { name: 'Alanlar: Eksik iş' });
-  await modal.getByLabel('Due date zorunlu').check();
-  await modal.getByLabel('Priority gizli').check();
+  await page.getByRole('button', { name: 'Eksik iş fields' }).click();
+  const modal = page.getByRole('dialog', { name: 'Fields: Eksik iş' });
+  await modal.getByLabel('Due date required').check();
+  await modal.getByLabel('Priority hidden').check();
   // Gizli alan zorunlu yapılamaz
-  await expect(modal.getByLabel('Priority zorunlu')).toBeDisabled();
-  await expect(modal.getByLabel('Blok zorunlu')).toBeDisabled();
-  await modal.getByLabel('Blok bu tipte').check();
-  await modal.getByLabel('Blok zorunlu').check();
-  await modal.getByRole('button', { name: 'Kaydet' }).click();
+  await expect(modal.getByLabel('Priority required')).toBeDisabled();
+  await expect(modal.getByLabel('Blok required')).toBeDisabled();
+  await modal.getByLabel('Blok in this type').check();
+  await modal.getByLabel('Blok required').check();
+  await modal.getByRole('button', { name: 'Save' }).click();
   await expect(modal).toBeHidden();
 
   // Durum: "Devam ediyor" etkinleşir; Açık kapatılamaz
-  await expect(page.getByLabel('Open durumu etkin')).toBeDisabled();
-  await page.getByLabel('In progress durumu etkin').click({ force: true });
-  await expect(page.getByLabel('In progress durumu etkin')).toBeChecked();
+  await expect(page.getByLabel('Open status active')).toBeDisabled();
+  await page.getByLabel('In progress status active').click({ force: true });
+  await expect(page.getByLabel('In progress status active')).toBeChecked();
 
   // Kök neden pasife alınır
   const tasarim = page.getByTestId('root-cause-category-Tasarım');
-  await tasarim.getByLabel('Eksik detay kök nedeni etkin').click({ force: true });
-  await expect(tasarim.getByLabel('Eksik detay kök nedeni etkin')).not.toBeChecked();
+  await tasarim.getByLabel('Eksik detay root cause active').click({ force: true });
+  await expect(tasarim.getByLabel('Eksik detay root cause active')).not.toBeChecked();
 
   // Sayfa yenilenince ayarlar kalıcı
   await page.reload();
-  await expect(page.getByLabel('In progress durumu etkin')).toBeChecked();
+  await expect(page.getByLabel('In progress status active')).toBeChecked();
   await expect(
-    page.getByTestId('root-cause-category-Tasarım').getByLabel('Eksik detay kök nedeni etkin'),
+    page.getByTestId('root-cause-category-Tasarım').getByLabel('Eksik detay root cause active'),
   ).not.toBeChecked();
   await page.context().close();
 });

@@ -17,16 +17,16 @@ export const PROJECT_TYPES = [
 export const projectTypeSchema = z.enum(PROJECT_TYPES);
 export type ProjectType = z.infer<typeof projectTypeSchema>;
 export const PROJECT_TYPE_LABELS: Record<ProjectType, string> = {
-  commercial: 'Ticari',
-  residential: 'Konut',
-  hospitality: 'Otel ve konaklama',
-  healthcare: 'Sağlık',
-  education: 'Eğitim',
-  infrastructure: 'Altyapı',
-  industrial: 'Endüstriyel',
-  public: 'Kamu',
-  mixed: 'Karma kullanım',
-  other: 'Diğer',
+  commercial: 'Commercial',
+  residential: 'Residential',
+  hospitality: 'Hotel and hospitality',
+  healthcare: 'Healthcare',
+  education: 'Education',
+  infrastructure: 'Infrastructure',
+  industrial: 'Industrial',
+  public: 'Public',
+  mixed: 'Mixed use',
+  other: 'Other',
 };
 
 export const DEFAULT_TIME_ZONE = 'Europe/Istanbul';

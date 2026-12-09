@@ -46,16 +46,16 @@ test('yönetici "Tüm üyeler"e Issues yetkisi verir, değiştirir ve kaldırır
   const page = await session(browser, 'admin');
   await page.goto(`/projects/${project.id}`);
   await sidebarLink(page, 'Project settings').click();
-  const panel = page.getByRole('region', { name: 'Sorunlar (Issues) yetkileri' });
-  await expect(panel.getByText('Yönetici dışında kimsenin bu araçta yetkisi yok.')).toBeVisible();
+  const panel = page.getByRole('region', { name: 'Issues permissions' });
+  await expect(panel.getByText('No one but the admins has access to this tool.')).toBeVisible();
 
-  await panel.getByRole('combobox', { name: 'Araç yetkisi hedef türü' }).click();
+  await panel.getByRole('combobox', { name: 'Tool permission target type' }).click();
   await page.getByRole('option', { name: 'All members' }).click();
-  await panel.getByRole('combobox', { name: 'Araç yetkisi seviyesi' }).click();
-  await page.getByRole('option', { name: 'Tüm görünürlük' }).click();
-  await panel.getByRole('button', { name: 'Yetki ver' }).click();
+  await panel.getByRole('combobox', { name: 'Tool permission level' }).click();
+  await page.getByRole('option', { name: 'Full visibility' }).click();
+  await panel.getByRole('button', { name: 'Grant' }).click();
   const row = panel.getByTestId('tool-permission-All members');
-  await expect(row).toContainText('Tüm görünürlük');
+  await expect(row).toContainText('Full visibility');
 
   const editor = await session(browser, 'editor');
   expect(await api(editor, 'GET', `/projects/${project.id}/tools/me`)).toEqual({
@@ -63,16 +63,16 @@ test('yönetici "Tüm üyeler"e Issues yetkisi verir, değiştirir ve kaldırır
     rfis: 'none',
   });
 
-  await row.getByRole('combobox', { name: 'All members araç yetkisi' }).click();
-  await page.getByRole('option', { name: 'Sorunları yönet' }).click();
-  await expect(row).toContainText('Sorunları yönet');
+  await row.getByRole('combobox', { name: 'All members tool level' }).click();
+  await page.getByRole('option', { name: 'Manage issues' }).click();
+  await expect(row).toContainText('Manage issues');
   expect(await api(editor, 'GET', `/projects/${project.id}/tools/me`)).toEqual({
     issues: 'manage',
     rfis: 'none',
   });
 
-  await panel.getByRole('button', { name: 'All members araç yetkisini kaldır' }).click();
-  await expect(panel.getByText('Yönetici dışında kimsenin bu araçta yetkisi yok.')).toBeVisible();
+  await panel.getByRole('button', { name: 'Remove tool permission for All members' }).click();
+  await expect(panel.getByText('No one but the admins has access to this tool.')).toBeVisible();
   expect(await api(editor, 'GET', `/projects/${project.id}/tools/me`)).toEqual({
     issues: 'none',
     rfis: 'none',
@@ -86,8 +86,8 @@ test('bildirim zili açılır, e-posta ayarları kaydedilir', async ({ browser }
   await page.getByRole('button', { name: /^Notifications/ }).click();
   await page.getByRole('button', { name: 'Email settings' }).click();
   const modal = page.getByRole('dialog', { name: 'Email settings' });
-  await modal.getByRole('combobox', { name: 'Klasör abonelikleri' }).click();
-  await page.getByRole('option', { name: 'Günlük özet', exact: true }).click();
+  await modal.getByRole('combobox', { name: 'Folder subscriptions' }).click();
+  await page.getByRole('option', { name: 'Daily digest', exact: true }).click();
   await modal.getByRole('combobox', { name: 'Digest time' }).click();
   await page.getByRole('option', { name: '18:00', exact: true }).click();
   await expect(modal.getByRole('combobox', { name: 'Digest time' })).toHaveValue('18:00');

@@ -23,6 +23,7 @@ import { useState, type FormEvent } from 'react';
 import { useLocations } from '../../api/hooks.js';
 import { saveBlob } from '../../api/client.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
+import { Icon } from '../../components/Icon.js';
 
 /** Konum seçenekleri: değer kimlik, etiket tam yol ("A Blok > 1. Kat") */
 export function locationOptions(items: readonly Location[]) {
@@ -53,10 +54,10 @@ export function LocationSettings({ projectId }: { projectId: string }) {
     m.update.mutate({ id: l.id, position: Math.max(0, l.position + delta) });
 
   return (
-    <Stack gap="xs" aria-label="Konumlar">
+    <Stack gap="xs" aria-label="Locations">
       {items.length === 0 ? (
         <Text size="sm" c="dimmed">
-          Henüz konum yok.
+          No locations yet.
         </Text>
       ) : (
         <Stack gap={0}>
@@ -77,7 +78,7 @@ export function LocationSettings({ projectId }: { projectId: string }) {
                   <ActionIcon
                     size="xs"
                     variant="subtle"
-                    aria-label={`${l.name} yukarı`}
+                    aria-label={`Move ${l.name} up`}
                     disabled={sib[0]?.id === l.id}
                     onClick={() => move(l, -1)}
                   >
@@ -86,7 +87,7 @@ export function LocationSettings({ projectId }: { projectId: string }) {
                   <ActionIcon
                     size="xs"
                     variant="subtle"
-                    aria-label={`${l.name} aşağı`}
+                    aria-label={`Move ${l.name} down`}
                     disabled={sib.at(-1)?.id === l.id}
                     onClick={() => move(l, 1)}
                   >
@@ -97,23 +98,23 @@ export function LocationSettings({ projectId }: { projectId: string }) {
                     variant="subtle"
                     onClick={() => setEditing({ kind: 'add', parentId: l.id })}
                   >
-                    Alt konum
+                    Sub-location
                   </Button>
                   <Button
                     size="compact-xs"
                     variant="subtle"
                     onClick={() => setEditing({ kind: 'edit', location: l })}
                   >
-                    Düzenle
+                    Edit
                   </Button>
                   <ActionIcon
                     size="xs"
                     variant="subtle"
                     color="red"
-                    aria-label={`${l.name} konumunu sil`}
+                    aria-label={`Delete location ${l.name}`}
                     onClick={() => m.remove.mutate(l.id)}
                   >
-                    ×
+                    <Icon name="close" size={12} />
                   </ActionIcon>
                 </Group>
               </Group>
@@ -124,10 +125,10 @@ export function LocationSettings({ projectId }: { projectId: string }) {
       <ErrorAlert error={m.remove.error ?? m.update.error} />
       <Group>
         <Button variant="default" onClick={() => setEditing({ kind: 'add', parentId: null })}>
-          Konum ekle
+          Add location
         </Button>
         <Button variant="default" onClick={() => setImporting(true)}>
-          İçe aktar
+          Import
         </Button>
         <Button
           variant="subtle"
@@ -139,13 +140,13 @@ export function LocationSettings({ projectId }: { projectId: string }) {
             )
           }
         >
-          Dışa aktar
+          Export
         </Button>
       </Group>
       <Modal
         opened={!!editing}
         onClose={() => setEditing(null)}
-        title={editing?.kind === 'edit' ? 'Konumu düzenle' : 'Konum ekle'}
+        title={editing?.kind === 'edit' ? 'Edit location' : 'Add location'}
       >
         {editing && (
           <LocationForm
@@ -156,7 +157,7 @@ export function LocationSettings({ projectId }: { projectId: string }) {
           />
         )}
       </Modal>
-      <Modal opened={importing} onClose={() => setImporting(false)} title="Konumları içe aktar">
+      <Modal opened={importing} onClose={() => setImporting(false)} title="Import locations">
         <ImportForm projectId={projectId} onDone={() => setImporting(false)} />
       </Modal>
     </Stack>
@@ -202,7 +203,7 @@ function LocationForm({
     <form onSubmit={submit}>
       <Stack>
         <TextInput
-          label="Ad"
+          label="Name"
           required
           data-autofocus
           value={name}
@@ -212,21 +213,21 @@ function LocationForm({
           }}
         />
         <Select
-          label="Üst konum"
+          label="Parent location"
           data={parents}
           value={parentId}
           onChange={setParentId}
           searchable
           clearable
-          placeholder="Yok (en üst düzey)"
+          placeholder="None (top level)"
         />
         <ErrorAlert error={mutation.error} />
         <Group justify="flex-end">
           <Button variant="default" onClick={onDone}>
-            Vazgeç
+            Cancel
           </Button>
           <Button type="submit" loading={mutation.isPending} disabled={!name.trim()}>
-            Kaydet
+            Save
           </Button>
         </Group>
       </Stack>
@@ -240,11 +241,11 @@ function ImportForm({ projectId, onDone }: { projectId: string; onDone: () => vo
   return (
     <Stack>
       <Text size="sm" c="dimmed">
-        Her satıra bir konum yazın; alt konumu sekme ya da iki boşlukla girintileyin veya yolu "A
-        Blok {'>'} 1. Kat" biçiminde verin. Var olan konumlar korunur, eksikler eklenir.
+        Write one location per line; indent a sub-location with a tab or two spaces, or give the
+        path as "A Blok {'>'} 1. Kat". Existing locations are kept and missing ones are added.
       </Text>
       <Textarea
-        label="Konumlar"
+        label="Locations"
         rows={10}
         value={text}
         onChange={(e) => {
@@ -256,19 +257,19 @@ function ImportForm({ projectId, onDone }: { projectId: string; onDone: () => vo
       <ErrorAlert error={m.importText.error} />
       {m.importText.data && (
         <Text size="sm" data-testid="location-import-result">
-          {m.importText.data.created} konum eklendi, {m.importText.data.existing} konum zaten vardı.
+          {m.importText.data.created} added, {m.importText.data.existing} already existed.
         </Text>
       )}
       <Group justify="flex-end">
         <Button variant="default" onClick={onDone}>
-          Kapat
+          Close
         </Button>
         <Button
           loading={m.importText.isPending}
           disabled={!text.trim()}
           onClick={() => m.importText.mutate(text, { onSuccess: () => setText('') })}
         >
-          İçe aktar
+          Import
         </Button>
       </Group>
     </Stack>

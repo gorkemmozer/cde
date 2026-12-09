@@ -77,11 +77,11 @@ export function MembersPage() {
         <Table>
           <Table.Thead>
             <Table.Tr>
-              <Table.Th>Ad</Table.Th>
-              <Table.Th>E-posta</Table.Th>
-              <Table.Th>Şirket</Table.Th>
-              <Table.Th>Roller</Table.Th>
-              <Table.Th>Proje yöneticisi</Table.Th>
+              <Table.Th>Name</Table.Th>
+              <Table.Th>Email</Table.Th>
+              <Table.Th>Company</Table.Th>
+              <Table.Th>Roles</Table.Th>
+              <Table.Th>Project admin</Table.Th>
               {canManage && <Table.Th />}
             </Table.Tr>
           </Table.Thead>
@@ -93,7 +93,7 @@ export function MembersPage() {
                   {u.userId === me.data?.id && (
                     <Text span c="dimmed" size="sm">
                       {' '}
-                      (siz)
+                      (you)
                     </Text>
                   )}
                 </Table.Td>
@@ -101,10 +101,10 @@ export function MembersPage() {
                 <Table.Td>
                   {canManage ? (
                     <Select
-                      aria-label={`${u.username} şirketi`}
+                      aria-label={`${u.username} company`}
                       data={companyOptions}
                       value={u.company?.id ?? null}
-                      placeholder="Şirket yok"
+                      placeholder="No company"
                       clearable
                       searchable
                       w={180}
@@ -132,7 +132,7 @@ export function MembersPage() {
                 <Table.Td>
                   {canManage ? (
                     <Switch
-                      aria-label={`${u.username} proje yöneticisi`}
+                      aria-label={`${u.username} project admin`}
                       checked={u.isAdmin}
                       onChange={(e) => {
                         const isAdmin = e.currentTarget.checked;
@@ -152,11 +152,11 @@ export function MembersPage() {
                       variant="subtle"
                       color="red"
                       onClick={() => {
-                        if (window.confirm(`${u.name ?? u.username} projeden çıkarılsın mı?`))
+                        if (window.confirm(`Remove ${u.name ?? u.username} from the project?`))
                           fireAndForget(() => m.remove.mutateAsync(u.userId));
                       }}
                     >
-                      Çıkar
+                      Remove
                     </Button>
                   </Table.Td>
                 )}
@@ -197,7 +197,7 @@ function AddMemberForm({
       roleIds,
       ...(rootLevel !== 'none' && !isAdmin && { rootLevel }),
     });
-    if (!parsed.success) return setError('Geçerli bir e-posta girin');
+    if (!parsed.success) return setError('Enter a valid email address');
     setError(undefined);
     await onAdd(parsed.data)
       .then(() => {
@@ -211,27 +211,27 @@ function AddMemberForm({
     <form onSubmit={(e) => void submit(e)} noValidate>
       <Group align="flex-end">
         <TextInput
-          label="E-posta"
-          aria-label="Üye e-postası"
+          label="Email"
+          aria-label="Member email"
           value={email}
           error={error}
           onChange={(e) => setEmail(e.currentTarget.value)}
           w={240}
         />
         <Select
-          label="Şirket"
-          aria-label="Yeni üyenin şirketi"
+          label="Company"
+          aria-label="New member company"
           data={companyOptions}
           value={companyId}
           onChange={setCompanyId}
-          placeholder="Seçilmedi"
+          placeholder="Not selected"
           clearable
           searchable
           w={180}
         />
         <MultiSelect
-          label="Roller"
-          aria-label="Yeni üyenin rolleri"
+          label="Roles"
+          aria-label="New member roles"
           data={roleOptions}
           value={roleIds}
           onChange={setRoleIds}
@@ -239,8 +239,8 @@ function AddMemberForm({
           w={220}
         />
         <Select
-          label="Kök klasör yetkisi"
-          aria-label="Kök klasör yetkisi"
+          label="Root folder permission"
+          aria-label="Root folder permission"
           data={FOLDER_LEVEL_OPTIONS}
           value={isAdmin ? 'manage' : rootLevel}
           disabled={isAdmin}
@@ -249,7 +249,7 @@ function AddMemberForm({
           w={180}
         />
         <Switch
-          label="Proje yöneticisi"
+          label="Project admin"
           checked={isAdmin}
           onChange={(e) => {
             const checked = e.currentTarget.checked;
@@ -258,7 +258,7 @@ function AddMemberForm({
           mb={8}
         />
         <Button type="submit" loading={pending}>
-          Üye ekle
+          Add member
         </Button>
       </Group>
     </form>
@@ -278,7 +278,7 @@ function DirectoryForm({ onError }: { onError: (e: unknown) => void }) {
   return (
     <Group align="flex-end">
       <TextInput
-        label="Yeni şirket"
+        label="New company"
         value={company}
         onChange={(e) => setCompany(e.currentTarget.value)}
         w={200}
@@ -288,10 +288,10 @@ function DirectoryForm({ onError }: { onError: (e: unknown) => void }) {
         loading={d.addCompany.isPending}
         onClick={() => add(d.addCompany.mutateAsync, company, () => setCompany(''))}
       >
-        Şirket ekle
+        Add company
       </Button>
       <TextInput
-        label="Yeni rol"
+        label="New role"
         value={role}
         onChange={(e) => setRole(e.currentTarget.value)}
         w={200}
@@ -301,7 +301,7 @@ function DirectoryForm({ onError }: { onError: (e: unknown) => void }) {
         loading={d.addRole.isPending}
         onClick={() => add(d.addRole.mutateAsync, role, () => setRole(''))}
       >
-        Rol ekle
+        Add role
       </Button>
     </Group>
   );

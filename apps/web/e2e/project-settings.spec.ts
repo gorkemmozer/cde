@@ -33,20 +33,20 @@ test('yönetici proje bilgilerini, görseli ve e-posta anahtarını değiştirir
 }) => {
   const page = await session(browser, 'admin');
   await page.goto(`/projects/${project.id}/settings`);
-  const form = page.getByLabel('Proje bilgileri');
-  await form.getByRole('combobox', { name: 'Proje türü' }).click();
-  await page.getByRole('option', { name: 'Otel ve konaklama', exact: true }).click();
-  await form.getByLabel('Şehir').fill('Bodrum');
-  await form.getByLabel('Başlangıç tarihi').fill('2026-01-15');
-  await form.getByLabel('Bitiş tarihi').fill('2025-01-01');
-  await expect(form.getByText('Bitiş başlangıçtan önce olamaz')).toBeVisible();
-  await expect(form.getByRole('button', { name: 'Proje bilgilerini kaydet' })).toBeDisabled();
-  await form.getByLabel('Bitiş tarihi').fill('2027-06-30');
-  await form.getByRole('button', { name: 'Proje bilgilerini kaydet' }).click();
-  await expect(form.getByRole('button', { name: 'Proje bilgilerini kaydet' })).toBeDisabled();
+  const form = page.getByLabel('Project details');
+  await form.getByRole('combobox', { name: 'Project type' }).click();
+  await page.getByRole('option', { name: 'Hotel and hospitality', exact: true }).click();
+  await form.getByLabel('City').fill('Bodrum');
+  await form.getByLabel('Start date').fill('2026-01-15');
+  await form.getByLabel('End date').fill('2025-01-01');
+  await expect(form.getByText("The end date can't be before the start date")).toBeVisible();
+  await expect(form.getByRole('button', { name: 'Save project details' })).toBeDisabled();
+  await form.getByLabel('End date').fill('2027-06-30');
+  await form.getByRole('button', { name: 'Save project details' }).click();
+  await expect(form.getByRole('button', { name: 'Save project details' })).toBeDisabled();
 
   await page.reload();
-  await expect(page.getByLabel('Proje bilgileri').getByLabel('Şehir')).toHaveValue('Bodrum');
+  await expect(page.getByLabel('Project details').getByLabel('City')).toHaveValue('Bodrum');
   const saved = await api<Record<string, unknown>>(page, 'GET', `/projects/${project.id}`);
   expect(saved).toMatchObject({
     type: 'hospitality',
@@ -61,11 +61,11 @@ test('yönetici proje bilgilerini, görseli ve e-posta anahtarını değiştirir
     mimeType: 'image/png',
     buffer: PNG,
   });
-  const avatar = page.getByRole('img', { name: `${saved.name} görseli` }).first();
+  const avatar = page.getByRole('img', { name: `${saved.name} image` }).first();
   await expect(avatar).toHaveAttribute('src', /\.png|image|X-Amz/);
-  await expect(page.getByRole('button', { name: 'Görseli kaldır' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove image' })).toBeVisible();
 
-  await page.getByRole('switch', { name: 'Bu projede e-posta bildirimleri' }).click();
+  await page.getByRole('switch', { name: 'Email notifications in this project' }).click();
   await expect
     .poll(
       async () =>

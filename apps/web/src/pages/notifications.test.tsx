@@ -99,7 +99,7 @@ describe('araç yetkileri ekranı', () => {
     expect(screen.queryByRole('link', { name: 'Project settings' })).not.toBeInTheDocument();
   });
 
-  it('girdiler listelenir; seviyeler "Erişim yok" ve "Yönetici" içermez', async () => {
+  it('girdiler listelenir; seviyeler "No access" ve "Admin" içermez', async () => {
     mockApi({
       'GET /api/me': [200, ME],
       [`GET /api/projects/${P}`]: [200, project(true)],
@@ -127,21 +127,22 @@ describe('araç yetkileri ekranı', () => {
     renderWithProviders(<AppRoutes />, { route: `/projects/${P}/settings` });
     // Ayarlar sayfası birçok bölüm çiziyor; yavaş CI çalıştırıcısında 1 sn yetmiyor
     const row = await screen.findByTestId('tool-permission-Yapı Çelik', {}, { timeout: 5000 });
-    expect(row).toHaveTextContent('Tüm görünürlük');
-    expect(row).toHaveTextContent('Tüm tipler');
-    const select = within(
-      screen.getByRole('region', { name: 'Sorunlar (Issues) yetkileri' }),
-    ).getByRole('combobox', { name: 'Araç yetkisi seviyesi' });
+    expect(row).toHaveTextContent('Full visibility');
+    expect(row).toHaveTextContent('All types');
+    const select = within(screen.getByRole('region', { name: 'Issues permissions' })).getByRole(
+      'combobox',
+      { name: 'Tool permission level' },
+    );
     await userEvent.click(select);
     const listbox = document.getElementById(select.getAttribute('aria-controls') ?? '');
     const options = within(listbox as HTMLElement)
       .getAllByRole('option', { hidden: true })
       .map((o) => o.textContent);
     expect(options).toEqual([
-      'Görüntüle, düzenle, ata (kendi şirketi)',
-      'Görüntüle ve düzenle (kendi şirketi), herkese ata',
-      'Tüm görünürlük',
-      'Sorunları yönet',
+      'View, edit and assign (own company)',
+      'View and edit (own company), assign to anyone',
+      'Full visibility',
+      'Manage issues',
     ]);
   });
 });

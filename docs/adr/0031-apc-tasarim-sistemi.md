@@ -61,7 +61,7 @@ kalır.
 | U3    | Görüntüleyici (ViewerDock, IssueMarker)                                                                                                                              |
 | U4    | Keycloak giriş teması (SignInPage; geliştirme ve üretim realm'i birlikte)                                                                                            |
 | U5    | CommandPalette (Ctrl K: dosya, Issue, RFI, kişi)                                                                                                                     |
-| U6    | API ve paylaşılan şema iletileri İngilizce                                                                                                                           |
+| U6    | API ve paylaşılan şema iletileri, bildirim cümleleri ve e-postalar, ana sayfa (proje listesi, yeni proje) İngilizce                                                  |
 
 API hata iletileri (`HttpError`) arayüzde gösterildiği için arayüz metnidir. `notFound`/`forbidden`
 gibi yardımcılar tüm modüllerde ortak olduğundan sayfa sayfa değil, ayrı bir dilimde (**U6 – API

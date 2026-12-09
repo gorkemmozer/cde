@@ -111,7 +111,7 @@ export function parseLocationOutline(text: string): { paths: string[][]; errors:
     if (!raw.trim()) return;
     if (raw.includes('>')) {
       const parts = raw.split('>').map((p) => p.trim());
-      if (parts.some((p) => !p)) return errors.push(`Satır ${i + 1}: boş ad`);
+      if (parts.some((p) => !p)) return errors.push(`Line ${i + 1}: empty name`);
       paths.push(parts);
       stack.length = 0;
       stack.push(...parts);
@@ -119,17 +119,17 @@ export function parseLocationOutline(text: string): { paths: string[][]; errors:
     }
     const indent = /^[\t ]*/.exec(raw)?.[0] ?? '';
     const level = [...indent].reduce((n, c) => n + (c === '\t' ? 2 : 1), 0) >> 1;
-    if (level > stack.length) return errors.push(`Satır ${i + 1}: girinti bir düzeyden fazla`);
+    if (level > stack.length) return errors.push(`Line ${i + 1}: indented more than one level`);
     stack.length = level;
     stack.push(raw.trim());
     paths.push([...stack]);
   });
   for (const p of paths)
     if (p.length > LOCATION_LIMITS.depth)
-      errors.push(`"${p.join(LOCATION_PATH_SEPARATOR)}": en çok ${LOCATION_LIMITS.depth} düzey`);
+      errors.push(`"${p.join(LOCATION_PATH_SEPARATOR)}": at most ${LOCATION_LIMITS.depth} levels`);
     else if (p.some((n) => n.length > LOCATION_LIMITS.name))
       errors.push(
-        `"${p.join(LOCATION_PATH_SEPARATOR)}": ad en çok ${LOCATION_LIMITS.name} karakter`,
+        `"${p.join(LOCATION_PATH_SEPARATOR)}": names are at most ${LOCATION_LIMITS.name} characters`,
       );
   return { paths, errors };
 }

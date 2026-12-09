@@ -19,15 +19,15 @@ export const activityCategorySchema = z.enum(ACTIVITY_CATEGORIES);
 export type ActivityCategory = z.infer<typeof activityCategorySchema>;
 
 export const ACTIVITY_CATEGORY_LABELS: Record<ActivityCategory, string> = {
-  files: 'Dosyalar',
-  folders: 'Klasörler',
-  permissions: 'Yetkiler',
-  members: 'Üyeler',
+  files: 'Files',
+  folders: 'Folders',
+  permissions: 'Permissions',
+  members: 'People',
   issues: 'Issues',
-  rfis: 'RFI',
-  markups: 'İşaretlemeler',
-  downloads: 'İndirme ve dışa aktarma',
-  settings: 'Proje ayarları',
+  rfis: 'RFIs',
+  markups: 'Markups',
+  downloads: 'Downloads and exports',
+  settings: 'Project settings',
 };
 
 /**
@@ -74,91 +74,92 @@ export function activityCategory(action: string): ActivityCategory | null {
   return null;
 }
 
-/** Bilinen eylemlerin Türkçe adı; bilinmeyen eylem olduğu gibi gösterilir */
+/** Bilinen eylemlerin adı; bilinmeyen eylem olduğu gibi gösterilir */
 export const ACTIVITY_ACTION_LABELS: Record<string, string> = {
-  'project.create': 'Proje oluşturuldu',
-  'project.archive': 'Proje arşivlendi',
-  'project.update': 'Proje ayarları değişti',
-  'member.add': 'Üye eklendi',
-  'member.update': 'Üye güncellendi',
-  'member.remove': 'Üye çıkarıldı',
-  'company.create': 'Şirket oluşturuldu',
-  'role.create': 'Rol oluşturuldu',
-  'folder.create': 'Klasör oluşturuldu',
-  'folder.rename': 'Klasör yeniden adlandırıldı',
-  'folder.move': 'Klasör taşındı',
-  'folder.delete': 'Klasör silindi',
-  'folder.restore': 'Klasör geri yüklendi',
-  'folder.attributes': 'Klasör öznitelikleri değişti',
-  'folder.subscribe': 'Klasöre abone olundu',
-  'folder.unsubscribe': 'Klasör aboneliği bırakıldı',
-  'folder.permission.set': 'Klasör yetkisi verildi',
-  'folder.permission.remove': 'Klasör yetkisi kaldırıldı',
-  'tool.permission.set': 'Araç yetkisi verildi',
-  'tool.permission.remove': 'Araç yetkisi kaldırıldı',
-  'upload.start': 'Yükleme başladı',
-  'upload.abort': 'Yükleme iptal edildi',
-  'upload.reject': 'Yükleme reddedildi',
-  'upload.expire': 'Yükleme zaman aşımına uğradı',
-  'version.create': 'Sürüm yüklendi',
-  'version.restore': 'Önceki sürüm güncel yapıldı',
-  'version.view': 'Görüntülendi',
-  'version.download': 'İndirildi',
-  'version.export': 'Dışa aktarıldı',
-  'document.copy': 'Dosya kopyalandı',
-  'document.rename': 'Dosya yeniden adlandırıldı',
-  'document.move': 'Dosya taşındı',
-  'document.lock': 'Dosya kilitlendi',
-  'document.unlock': 'Dosya kilidi açıldı',
-  'document.delete': 'Dosya silindi',
-  'document.restore': 'Dosya geri yüklendi',
-  'document.attributes': 'Dosya öznitelikleri değişti',
-  'file_attribute.create': 'Öznitelik oluşturuldu',
-  'file_attribute.update': 'Öznitelik güncellendi',
-  'file_attribute.delete': 'Öznitelik silindi',
-  'download.ticket': 'İndirme hazırlandı',
-  'download.zip': 'ZIP indirildi',
-  'download.pdf_export': 'PDF dışa aktarıldı',
-  'markup.create': 'İşaretleme eklendi',
-  'markup.update': 'İşaretleme değişti',
-  'markup.delete': 'İşaretleme silindi',
-  'markup.publish': 'İşaretleme yayımlandı',
-  'markup.unpublish': 'İşaretleme yayımdan kaldırıldı',
-  'stamp_template.create': 'Damga şablonu oluşturuldu',
-  'stamp_template.update': 'Damga şablonu değişti',
-  'stamp_template.delete': 'Damga şablonu silindi',
-  'issue.create': 'Issue oluşturuldu',
-  'issue.update': 'Issue güncellendi',
-  'issue.comment': 'Issue yorumu',
-  'issue.delete': 'Issue silindi',
-  'issue.restore': 'Issue geri yüklendi',
-  'issue.export': 'Issue raporu alındı',
-  'issue.bcf.import': 'BCF içe aktarıldı',
-  'rfi.create': 'RFI oluşturuldu',
-  'rfi.update': 'RFI güncellendi',
-  'rfi.transition': 'RFI durumu değişti',
-  'rfi.respond': 'RFI yanıtlandı',
-  'rfi.skip': 'RFI inceleyeni atlandı',
-  'rfi.comment': 'RFI yorumu',
-  'rfi.reference': "RFI'ya dosya bağlandı",
-  'rfi.unreference': "RFI'dan dosya bağı kaldırıldı",
-  'rfi.settings': 'RFI ayarları değişti',
-  'rfi.export': 'RFI raporu alındı',
-  'rfi_field.create': 'RFI özel alanı eklendi',
-  'rfi_field.update': 'RFI özel alanı değişti',
-  'rfi_type.create': 'RFI tipi oluşturuldu',
-  'rfi_type.update': 'RFI tipi değişti',
-  'attachment.create': 'Ek eklendi',
-  'attachment.delete': 'Ek silindi',
-  'notification.preference': 'Bildirim tercihi değişti',
-  'activity.export': 'İşlem kaydı dışa aktarıldı',
-  'location.create': 'Konum eklendi',
-  'location.update': 'Konum değişti',
-  'location.delete': 'Konum silindi',
-  'location.import': 'Konumlar içe aktarıldı',
+  'project.create': 'Project created',
+  'project.archive': 'Project archived',
+  'project.update': 'Project settings changed',
+  'member.add': 'Member added',
+  'member.update': 'Member updated',
+  'member.remove': 'Member removed',
+  'company.create': 'Company created',
+  'role.create': 'Role created',
+  'folder.create': 'Folder created',
+  'folder.rename': 'Folder renamed',
+  'folder.move': 'Folder moved',
+  'folder.delete': 'Folder deleted',
+  'folder.restore': 'Folder restored',
+  'folder.attributes': 'Folder attributes changed',
+  'folder.subscribe': 'Folder subscribed',
+  'folder.unsubscribe': 'Folder unsubscribed',
+  'folder.permission.set': 'Folder permission granted',
+  'folder.permission.remove': 'Folder permission removed',
+  'tool.permission.set': 'Tool permission granted',
+  'tool.permission.remove': 'Tool permission removed',
+  'upload.start': 'Upload started',
+  'upload.abort': 'Upload cancelled',
+  'upload.reject': 'Upload rejected',
+  'upload.expire': 'Upload expired',
+  'version.create': 'Version uploaded',
+  'version.restore': 'Earlier version made current',
+  'version.view': 'Viewed',
+  'version.download': 'Downloaded',
+  'version.export': 'Exported',
+  'document.copy': 'File copied',
+  'document.rename': 'File renamed',
+  'document.move': 'File moved',
+  'document.lock': 'File locked',
+  'document.unlock': 'File unlocked',
+  'document.delete': 'File deleted',
+  'document.restore': 'File restored',
+  'document.attributes': 'File attributes changed',
+  'file_attribute.create': 'Attribute created',
+  'file_attribute.update': 'Attribute updated',
+  'file_attribute.delete': 'Attribute deleted',
+  'download.ticket': 'Download prepared',
+  'download.zip': 'ZIP downloaded',
+  'download.pdf_export': 'PDF exported',
+  'markup.create': 'Markup added',
+  'markup.update': 'Markup changed',
+  'markup.delete': 'Markup deleted',
+  'markup.publish': 'Markup published',
+  'markup.unpublish': 'Markup unpublished',
+  'stamp_template.create': 'Stamp template created',
+  'stamp_template.update': 'Stamp template changed',
+  'stamp_template.delete': 'Stamp template deleted',
+  'issue.create': 'Issue created',
+  'issue.update': 'Issue updated',
+  'issue.comment': 'Issue comment',
+  'issue.delete': 'Issue deleted',
+  'issue.restore': 'Issue restored',
+  'issue.export': 'Issue report exported',
+  'issue.bcf.import': 'BCF imported',
+  'rfi.create': 'RFI created',
+  'rfi.update': 'RFI updated',
+  'rfi.transition': 'RFI status changed',
+  'rfi.respond': 'RFI response',
+  'rfi.skip': 'RFI reviewer skipped',
+  'rfi.comment': 'RFI comment',
+  'rfi.reference': 'File linked to RFI',
+  'rfi.unreference': 'File unlinked from RFI',
+  'rfi.settings': 'RFI settings changed',
+  'rfi.export': 'RFI report exported',
+  'rfi_field.create': 'RFI custom field added',
+  'rfi_field.update': 'RFI custom field changed',
+  'rfi_type.create': 'RFI type created',
+  'rfi_type.update': 'RFI type changed',
+  'attachment.create': 'Attachment added',
+  'attachment.delete': 'Attachment deleted',
+  'notification.preference': 'Notification preference changed',
+  'activity.export': 'Activity log exported',
+  'location.create': 'Location added',
+  'location.update': 'Location changed',
+  'location.delete': 'Location deleted',
+  'location.import': 'Locations imported',
 };
 export const activityLabel = (action: string) =>
-  ACTIVITY_ACTION_LABELS[action] ?? (action.startsWith('issue.') ? 'Issue ayarı değişti' : action);
+  ACTIVITY_ACTION_LABELS[action] ??
+  (action.startsWith('issue.') ? 'Issue settings changed' : action);
 
 /** Ekran sayfası ve CSV sınırı */
 export const ACTIVITY_PAGE_SIZE = 100;
@@ -222,14 +223,15 @@ export function activityDetails(action: string, data: unknown): string | null {
     return `v${num(d.from)} → v${num(d.number)}`;
   const level = str(d.level);
   if (action === 'folder.permission.set' && level)
-    return `Seviye: ${(FOLDER_LEVEL_LABELS as Record<string, string>)[level] ?? level}`;
+    return `Level: ${(FOLDER_LEVEL_LABELS as Record<string, string>)[level] ?? level}`;
   if (action === 'tool.permission.set' && level)
-    return `Seviye: ${(TOOL_LEVEL_LABELS.issues as Record<string, string>)[level] ?? level}`;
+    return `Level: ${(TOOL_LEVEL_LABELS.issues as Record<string, string>)[level] ?? level}`;
   if (action === 'document.unlock' && d.reason === 'member_removed')
-    return 'Üye projeden çıkarıldığı için';
+    return 'Member removed from the project';
   if ((action === 'download.zip' || action === 'download.pdf_export') && num(d.files) !== null)
-    return `${num(d.files)} dosya`;
-  if (action === 'member.remove' && num(d.unlocked)) return `${num(d.unlocked)} kilit açıldı`;
-  if (action === 'issue.delete' && str(d.reason)) return `Neden: ${str(d.reason)}`;
+    return `${num(d.files)} file${num(d.files) === 1 ? '' : 's'}`;
+  if (action === 'member.remove' && num(d.unlocked))
+    return `${num(d.unlocked)} file${num(d.unlocked) === 1 ? '' : 's'} unlocked`;
+  if (action === 'issue.delete' && str(d.reason)) return `Reason: ${str(d.reason)}`;
   return null;
 }
