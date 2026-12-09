@@ -15,10 +15,10 @@ const base = {
 };
 
 describe('composeNotificationMail', () => {
-  it('Türkçe konu, kayıt numarası ve projeye bağlantı', () => {
+  it('İngilizce konu, kayıt numarası ve projeye bağlantı', () => {
     const m = composeNotificationMail(base, 'https://cde.ornek.com/');
-    expect(m.subject).toBe('[CDE] Bulgari · Issue #12 Sızıntı: size atandı');
-    expect(m.text).toContain('Ali Veli – Issue #12 "Sızıntı" size atandı.');
+    expect(m.subject).toBe('[APC] Bulgari · Issue #12 Sızıntı: assigned to you');
+    expect(m.text).toContain('Ali Veli assigned Issue #12 “Sızıntı” to you.');
     expect(m.text).toContain(
       `https://cde.ornek.com/projects/${base.projectId}/issues/${base.recordId}`,
     );
@@ -36,7 +36,8 @@ describe('composeNotificationMail', () => {
 
   it('bilinmeyen tür ve eksik veride çökmeden genel metin', () => {
     const m = composeNotificationMail({ ...base, kind: 'x', data: {} }, 'https://cde.ornek.com');
-    expect(m.subject).toContain('güncellendi');
+    expect(m.subject).toContain('updated');
+    expect(m.text).toContain('updated Record #');
   });
 
   it('klasör aboneliği: dosya listesi (fazlası sayıyla), klasöre bağlantı, kaçışlı ad', () => {
@@ -63,9 +64,9 @@ describe('composeNotificationMail', () => {
       },
       'https://cde.ornek.com/',
     );
-    expect(m.subject).toBe('[CDE] Bulgari · Paftalar: 3 dosya eklendi');
-    expect(m.text).toContain('Ali Veli – Paftalar klasörüne 3 dosya eklendi.');
-    expect(m.text).toContain('- A.pdf\n- <b>.pdf (v2)\n… ve 1 dosya daha');
+    expect(m.subject).toBe('[APC] Bulgari · Paftalar: 3 files added');
+    expect(m.text).toContain('Ali Veli added 3 files to Paftalar.');
+    expect(m.text).toContain('- A.pdf\n- <b>.pdf (v2)\n… and 1 more file');
     expect(m.text).toContain(
       `https://cde.ornek.com/projects/${base.projectId}/folders/${folderId}`,
     );

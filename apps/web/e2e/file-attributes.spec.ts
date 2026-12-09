@@ -67,7 +67,7 @@ test('yönetici öznitelik tanımlar, klasöre ekler; zorunlu boş değer "Eksik
 
   await page.goto(`/projects/${project.id}`);
   await folderAction(page, 'Attributes');
-  const modal = page.getByRole('dialog', { name: 'Attributes: Proje Dosyaları' });
+  const modal = page.getByRole('dialog', { name: 'Attributes: Project Files' });
   await modal.getByRole('switch', { name: 'Inherit from parent folder' }).click();
   await modal.getByLabel('Disiplin in folder').check();
   await modal.getByLabel('Disiplin required').check();
@@ -88,7 +88,7 @@ test('yönetici öznitelik tanımlar, klasöre ekler; zorunlu boş değer "Eksik
   await expect(
     page
       .getByRole('dialog', { name: 'Attributes: Çizimler' })
-      .getByText('Inherit from parent folder (Proje Dosyaları)'),
+      .getByText('Inherit from parent folder (Project Files)'),
   ).toBeVisible();
   await page.context().close();
 });
@@ -100,7 +100,7 @@ test('editor ayrıntılar panelinden ve toplu düzenlemeyle değer girer', async
   await page.getByRole('button', { name: `Actions for ${A}` }).click();
   await page.getByRole('menuitem', { name: 'Details' }).click();
   const drawer = page.getByRole('region', { name: `File: ${A}` });
-  await expect(drawer.getByTestId('document-details')).toContainText('Proje Dosyaları');
+  await expect(drawer.getByTestId('document-details')).toContainText('Project Files');
   await pick(drawer, 'Disiplin', 'Mimari');
   await drawer.getByLabel('Onay tarihi').fill('2026-03-15');
   await drawer.getByRole('button', { name: 'Save attributes' }).click();

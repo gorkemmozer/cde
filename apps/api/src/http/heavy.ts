@@ -21,10 +21,10 @@ export function createHeavyGate(opts: { perUser?: number; total?: number } = {})
         throw new HttpError(
           429,
           'busy',
-          'Süren bir dışa aktarma ya da içe aktarma var; bittiğinde tekrar deneyin',
+          'An export or import is already running; try again when it finishes',
         );
       if (all >= total)
-        throw new HttpError(429, 'busy', 'Sunucu şu an meşgul; biraz sonra tekrar deneyin');
+        throw new HttpError(429, 'busy', 'The server is busy; please try again shortly');
       active.set(userId, mine + 1);
       all++;
       let released = false;

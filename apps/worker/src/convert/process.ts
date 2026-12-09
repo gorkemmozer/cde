@@ -44,11 +44,11 @@ export async function processConvert(
     include: { version: { select: { storageKey: true } } },
   });
   if (!derivative) {
-    deps.log?.(`türev yok (sürüm silinmiş olabilir): ${job.kind} ${job.versionId}`);
+    deps.log?.(`no derivative (the version may be deleted): ${job.kind} ${job.versionId}`);
     return { skipped: true as const };
   }
   const converter = deps.converters[job.kind];
-  if (!converter) throw new Error(`Bu tür için dönüştürücü yok: ${job.kind}`);
+  if (!converter) throw new Error(`no converter for this kind: ${job.kind}`);
 
   await db.derivative.update({
     where,
@@ -71,7 +71,7 @@ export async function processConvert(
       },
     });
     deps.log?.(
-      `hazır: ${job.kind} ${job.versionId} (${source.length} → ${output.length} bayt, ${Math.round(performance.now() - t0)} ms)`,
+      `ready: ${job.kind} ${job.versionId} (${source.length} → ${output.length} bytes, ${Math.round(performance.now() - t0)} ms)`,
     );
     return { skipped: false as const, key, bytes: output.length };
   } catch (err) {
@@ -111,7 +111,7 @@ export async function backfillDerivativeMeta(deps: ProcessDeps, limit = 5) {
       done++;
     } catch (err) {
       deps.log?.(
-        `yan bilgi hesaplanamadı: ${row.id}: ${err instanceof Error ? err.message : String(err)}`,
+        `could not compute metadata: ${row.id}: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
   }

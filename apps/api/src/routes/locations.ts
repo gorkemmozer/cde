@@ -45,9 +45,9 @@ export function locationRoutes({ db, users }: { db: PrismaClient; users: UserSto
 
     const loadOne = async (actor: Actor, id: string) => {
       const row = await db.location.findUnique({ where: { id } });
-      if (!row) throw notFound('Konum');
+      if (!row) throw notFound('Location');
       await requireProjectAccess(db, actor, row.projectId, 'project.read').catch(() => {
-        throw notFound('Konum');
+        throw notFound('Location');
       });
       await requireProjectAccess(db, actor, row.projectId, 'project.manage');
       return row;
@@ -86,16 +86,16 @@ export function locationRoutes({ db, users }: { db: PrismaClient; users: UserSto
           await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`locations:${projectId}`}))`;
           const items = await loadLocations(tx, projectId);
           if (items.length >= LOCATION_LIMITS.nodes)
-            throw badRequest('too_many_locations', `En çok ${LOCATION_LIMITS.nodes} konum`);
+            throw badRequest('too_many_locations', `At most ${LOCATION_LIMITS.nodes} locations`);
           if (parentId) {
             if (!items.some((l) => l.id === parentId))
-              throw badRequest('invalid_parent', 'Üst konum bulunamadı');
+              throw badRequest('invalid_parent', 'Parent location not found');
             if (locationDepth(parentId, items) >= LOCATION_LIMITS.depth)
-              throw badRequest('too_deep', `En çok ${LOCATION_LIMITS.depth} düzey`);
+              throw badRequest('too_deep', `At most ${LOCATION_LIMITS.depth} levels`);
           }
           const siblings = items.filter((l) => l.parentId === parentId);
           if (siblings.some((l) => searchKey(l.name) === searchKey(name)))
-            throw conflict(`"${name}" adlı bir konum zaten var`);
+            throw conflict(`A location named "${name}" already exists`);
           const row = await tx.location.create({
             data: {
               projectId,
@@ -135,19 +135,19 @@ export function locationRoutes({ db, users }: { db: PrismaClient; users: UserSto
           const parentId = b.parentId === undefined ? row.parentId : b.parentId;
           if (b.parentId !== undefined && b.parentId !== null) {
             if (!items.some((l) => l.id === b.parentId))
-              throw badRequest('invalid_parent', 'Üst konum bulunamadı');
+              throw badRequest('invalid_parent', 'Parent location not found');
             if (locationSubtree(row.id, items).has(b.parentId))
-              throw badRequest('invalid_parent', 'Konum kendi altına taşınamaz');
+              throw badRequest('invalid_parent', 'A location cannot be moved under itself');
             if (
               locationDepth(b.parentId, items) + subtreeHeight(row.id, items) >
               LOCATION_LIMITS.depth
             )
-              throw badRequest('too_deep', `En çok ${LOCATION_LIMITS.depth} düzey`);
+              throw badRequest('too_deep', `At most ${LOCATION_LIMITS.depth} levels`);
           }
           const name = b.name ?? row.name;
           const siblings = items.filter((l) => l.parentId === parentId && l.id !== row.id);
           if (siblings.some((l) => searchKey(l.name) === searchKey(name)))
-            throw conflict(`"${name}" adlı bir konum zaten var`);
+            throw conflict(`A location named "${name}" already exists`);
           // Kardeşleri yeniden numarala: istenen sıraya (yoksa sona / yerinde) yerleştir
           const ordered = [...siblings].sort((a, c) => a.position - c.position);
           const at =
@@ -187,9 +187,14 @@ export function locationRoutes({ db, users }: { db: PrismaClient; users: UserSto
         // Silinmemiş ya da silinmiş Issue/RFI'lar konumu kullanıyorsa silinmez (kayıt bozulmasın)
         const used = await tx.issue.count({ where: { locationId: { in: ids } } });
         if (used)
-          throw conflict(`Konum (ya da alt konumu) ${used} Issue'da kullanılıyor; silinemez`);
+          throw conflict(
+            `The location (or a sub-location) is used in ${used} Issues; it cannot be deleted`,
+          );
         const rfis = await tx.rfi.count({ where: { locationId: { in: ids } } });
-        if (rfis) throw conflict(`Konum (ya da alt konumu) ${rfis} RFI'da kullanılıyor; silinemez`);
+        if (rfis)
+          throw conflict(
+            `The location (or a sub-location) is used in ${rfis} RFIs; it cannot be deleted`,
+          );
         await tx.location.delete({ where: { id: row.id } });
         await audit(tx, {
           projectId: row.projectId,
@@ -219,7 +224,7 @@ export function locationRoutes({ db, users }: { db: PrismaClient; users: UserSto
         await requireProjectAccess(db, actor, projectId, 'project.manage');
         const { paths, errors } = parseLocationOutline(request.body.text);
         if (errors.length) throw badRequest('invalid_import', errors.slice(0, 10).join('; '));
-        if (!paths.length) throw badRequest('invalid_import', 'İçe aktarılacak konum yok');
+        if (!paths.length) throw badRequest('invalid_import', 'There are no locations to import');
         return db.$transaction(async (tx) => {
           await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`locations:${projectId}`}))`;
           const items = await loadLocations(tx, projectId);
@@ -237,7 +242,10 @@ export function locationRoutes({ db, users }: { db: PrismaClient; users: UserSto
               let node = index.get(k);
               if (!node) {
                 if (items.length + created >= LOCATION_LIMITS.nodes)
-                  throw badRequest('too_many_locations', `En çok ${LOCATION_LIMITS.nodes} konum`);
+                  throw badRequest(
+                    'too_many_locations',
+                    `At most ${LOCATION_LIMITS.nodes} locations`,
+                  );
                 const position: number = nextPos.get(parentId) ?? 0;
                 nextPos.set(parentId, position + 1);
                 node = await tx.location.create({

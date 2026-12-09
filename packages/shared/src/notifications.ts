@@ -56,16 +56,43 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
 /** Verilmeyen alan değişmez (varsayılansız) */
 export const updateNotificationSettingsSchema = notificationSettingsSchema
   .partial()
-  .refine((b) => Object.values(b).some((v) => v !== undefined), 'Değişiklik yok');
+  .refine((b) => Object.values(b).some((v) => v !== undefined), 'No changes');
 export type UpdateNotificationSettingsInput = z.infer<typeof updateNotificationSettingsSchema>;
 
-/** Bildirim türlerinin Türkçe metni (e-posta konusu ve zil listesi) */
+/** Bildirim türlerinin metni (e-posta konusu ve zil listesi) */
 export const NOTIFICATION_TEXT: Record<string, string> = {
-  'record.created': 'oluşturuldu',
-  'record.assigned': 'size atandı',
-  'record.updated': 'güncellendi',
-  'record.comment': 'yeni yorum',
-  'record.watcher': 'izleyici olarak eklendiniz',
-  'record.published': 'yayımlandı',
-  'file.added': 'klasöre dosya eklendi',
+  'record.created': 'created',
+  'record.assigned': 'assigned to you',
+  'record.updated': 'updated',
+  'record.comment': 'new comment',
+  'record.watcher': 'you were added as a watcher',
+  'record.published': 'published',
+  'file.added': 'files added to folder',
 };
+
+const TOOL_PREFIX: Record<string, string> = { issues: 'Issue', rfis: 'RFI' };
+const str = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '');
+
+/** Kayıt bildiriminin cümlesi: "Ali assigned Issue #12 “Leak” to you" (zil, e-posta, özet ortak) */
+export function recordNotificationText(kind: string, data: Record<string, unknown>): string {
+  const actor = str(data.actorName);
+  const subject = `${TOOL_PREFIX[str(data.tool)] ?? 'Record'} #${str(data.number)} “${str(data.title)}”`;
+  switch (kind) {
+    case 'record.created':
+      return `${actor} created ${subject}`;
+    case 'record.assigned':
+      return `${actor} assigned ${subject} to you`;
+    case 'record.comment':
+      return `${actor} commented on ${subject}`;
+    case 'record.watcher':
+      return `${actor} added you as a watcher on ${subject}`;
+    case 'record.published':
+      return `${actor} published ${subject}`;
+    default:
+      return `${actor} updated ${subject}`;
+  }
+}
+
+/** Kaydın kısa başvurusu: "Issue #12" */
+export const recordRef = (data: Record<string, unknown>) =>
+  `${TOOL_PREFIX[str(data.tool)] ?? 'Record'} #${str(data.number)}`;

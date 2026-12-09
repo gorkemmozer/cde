@@ -86,7 +86,7 @@ kodu `spikes/`'ten içe aktarmaz.
 - Veri değiştiren her işlem aynı transaction içinde `audit()` ile kaydedilir (yükleme oturumları
   dahil: `upload.start/abort/reject/expire`); 403'ler API günlüğüne `access denied` yazılır
 - Beklenen hatalar `HttpError` (`apps/api/src/http/errors.ts`) ile fırlatılır; mesaj arayüzde
-  gösterilir, arayüz dilini izler (geçişte Türkçe kalanlar ilgili sayfanın diliminde İngilizceye)
+  gösterilir, İngilizcedir (`notFound('File')` → "File not found"); Zod iletileri de İngilizce
 - Dosyalar API üzerinden değil, S3 presigned multipart ile yüklenir (bkz. docs/adr/0009); S3 işlemleri
   `FileStorage`, kuyruk `JobQueue` arayüzüyle (`apps/api/src/infra`) — rotalar S3/BullMQ'yu doğrudan kullanmaz
 - Presigned URL'ler `S3_PUBLIC_ENDPOINT` ile imzalanır (tarayıcının gördüğü adres)
@@ -95,9 +95,9 @@ kodu `spikes/`'ten içe aktarmaz.
   oluşturulur; yoksa presigned yüklemeler `400 BadDigest` verir
 - Dönüştürme işleri idempotent olmalı; aynı sürüm iki kez işlenebilir
 - Arayüz dili İngilizce (İngiliz yazımı, cümle düzeni, tarih gün/ay/yıl `08/12/2026 14:20`), kod ve
-  commit mesajları İngilizce; kullanıcı verisi (ad, klasör, dosya) Türkçe kalır. Geçiş dilim dilim
-  (ADR 0031): henüz çevrilmemiş sayfa Türkçe; sayfa çevrilirken birim ve e2e testleri de çevrilir.
-  Belgeler (ADR, roadmap) Türkçe kalır
+  commit mesajları İngilizce; kullanıcı verisi (ad, klasör, dosya) Türkçe kalır. Geçiş U6'da
+  tamamlandı (ADR 0031): yeni arayüz metni, API/Zod iletisi ve e-posta İngilizce yazılır; metin
+  değişince birim ve e2e testleri de güncellenir. Belgeler (ADR, roadmap) Türkçe kalır
 - Arayüz Tasarım Sistemi 2'ye göre (ADR 0031): renk/ölçü token'dan (`apps/web/src/theme/tokens.css`,
   açık ve koyu), Mantine `apcTheme` (`apps/web/src/theme/theme.ts`), IBM Plex yerel (`@fontsource`,
   Google Fonts yok). **Büyük harfe çevirme yok** (`text-transform: uppercase` Türkçede İ'yi bozar).
@@ -261,6 +261,9 @@ kodu `spikes/`'ten içe aktarmaz.
   kullanır, worker'a kopyalanmaz. Ağır işlemler (rapor, BCF, işaretlemeli PDF) `http/heavy.ts`
   kapısından geçer (kişi 1, toplam 3; 429). Hız sınırı kovası yalnızca imzası doğrulanmış token'da
   `sub`, aksi halde IP (`verifyRequest`); `TRUST_PROXY` vekil sayısıdır (üretimde `1`)
+- Bildirim cümlesi `recordNotificationText` / `fileNotificationText` (`@cde/shared`): zil, e-posta
+  ve günlük özet ortak kullanır; yeni bildirim türü oraya eklenir. Ürünün oluşturduğu varsayılanlar
+  (kök klasör "Project Files", Issue tipleri, kök nedenler, RFI tipi "General") İngilizce
 - Bildirim e-postası worker'da (`email` kuyruğu, `processEmail` idempotent, gönderimden önce
   `canStillReceive`); `SMTP_HOST` boşsa kapalı. Geliştirmede Mailpit: SMTP `localhost:1025`, gelen
   kutusu http://localhost:8025

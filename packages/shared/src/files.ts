@@ -21,12 +21,12 @@ export function partCountFor(sizeBytes: number): number {
 export const fileNameSchema = z
   .string()
   .trim()
-  .min(1, 'Dosya adı boş olamaz')
-  .max(255, 'Dosya adı en fazla 255 karakter')
+  .min(1, 'File name cannot be empty')
+  .max(255, 'File name can be at most 255 characters')
   // Kontrol karakterleri (NUL, satır sonu…) bilerek reddedilir: S3 anahtarı ve indirme başlığında sorun çıkarır
   // eslint-disable-next-line no-control-regex
-  .regex(/^[^/\\:*?"<>|\u0000-\u001f]+$/, 'Dosya adında / \\ : * ? " < > | olamaz')
-  .refine((n) => n !== '.' && n !== '..', 'Geçersiz dosya adı');
+  .regex(/^[^/\\:*?"<>|\u0000-\u001f]+$/, 'A file name cannot contain / \\ : * ? " < > |')
+  .refine((n) => n !== '.' && n !== '..', 'Invalid file name');
 
 /** Dosya adının küçük harf uzantısı (yoksa '') */
 export function fileExtension(fileName: string): string {
@@ -90,7 +90,7 @@ export function derivativeKindsFor(fileName: string): DerivativeKind[] {
 
 export const startUploadSchema = z.object({
   fileName: fileNameSchema,
-  sizeBytes: z.number().int().positive().max(MAX_UPLOAD_BYTES, 'Dosya en fazla 20 GB olabilir'),
+  sizeBytes: z.number().int().positive().max(MAX_UPLOAD_BYTES, 'A file can be at most 20 GB'),
   /** Yok sayılır: tür sunucuda uzantıdan belirlenir (`contentTypeFor`). Eski istemciler için kabul edilir. */
   contentType: z.string().trim().max(200).optional(),
 });

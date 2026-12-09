@@ -149,7 +149,7 @@ test('toplu silme yetkili olanları siler, diğerlerini nedeniyle listeler', asy
   await confirm.getByRole('button', { name: 'Delete', exact: true }).click();
   const result = page.getByTestId('bulk-result');
   await expect(result).toContainText('2 issues deleted.');
-  await expect(result).toContainText('#1: Bu işlem için yetkiniz yok');
+  await expect(result).toContainText('#1: You do not have permission to do this');
   await expect(page.getByTestId('issue-2')).toHaveCount(0);
   await expect(page.getByTestId('issue-1')).toBeVisible();
   await page.context().close();

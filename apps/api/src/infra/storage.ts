@@ -68,7 +68,7 @@ export function createS3Storage(s3: S3Client, publicS3: S3Client, bucket: string
       const r = await s3.send(
         new CreateMultipartUploadCommand({ Bucket: bucket, Key: key, ContentType: contentType }),
       );
-      if (!r.UploadId) throw new Error('S3 UploadId dönmedi');
+      if (!r.UploadId) throw new Error('S3 returned no UploadId');
       return r.UploadId;
     },
     presignPart: (key, s3UploadId, partNumber) =>

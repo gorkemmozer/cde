@@ -138,7 +138,7 @@ export function zipDownloadRoutes({
         const single = plan.files.length === 1 ? plan.files[0] : undefined;
         return reply.code(201).send({
           path: `/downloads/${token}`,
-          fileName: single ? single.path : `Dışa aktarılan_${stamp(now)}.zip`,
+          fileName: single ? single.path : `Export_${stamp(now)}.zip`,
           fileCount: plan.files.length,
           totalBytes: plan.totalBytes,
           expiresInSeconds: ZIP_TICKET_TTL_SECONDS,
@@ -171,7 +171,7 @@ export function zipDownloadRoutes({
                 data: { usedAt: now },
               })
             : { count: 0 };
-          if (!ticket || claimed.count !== 1) throw notFound('İndirme bağlantısı');
+          if (!ticket || claimed.count !== 1) throw notFound('Download link');
 
           // Bilet alındıktan sonra yetki değişmiş olabilir: plan yeniden yapılır
           const actor = { id: ticket.userId, roles: [] };
@@ -204,7 +204,7 @@ export function zipDownloadRoutes({
             /** Dosyayı işler; PDF okunamazsa (parola, bozuk) hata nedeni döner */
             const render = async (f: (typeof plan.files)[number]) => {
               const bytes = await storage.read(f.storageKey, PDF_EXPORT_LIMITS.fileBytes);
-              if (!bytes) throw new Error(`S3 nesnesi okunamadı: ${f.storageKey}`);
+              if (!bytes) throw new Error(`Could not read S3 object: ${f.storageKey}`);
               const { markups, pins } = await overlays(f, plan.folderOf.get(f.documentId) ?? '');
               return exportPdf(new Uint8Array(bytes), markups, pins);
             };
@@ -248,8 +248,8 @@ export function zipDownloadRoutes({
                 await done;
               }
               if (failed.length)
-                archive.append(`Dışa aktarılamayan dosyalar:\r\n${failed.join('\r\n')}\r\n`, {
-                  name: 'Dışa aktarma hataları.txt',
+                archive.append(`Files that could not be exported:\r\n${failed.join('\r\n')}\r\n`, {
+                  name: 'Export errors.txt',
                 });
               if (!stopped) await archive.finalize();
             };
@@ -262,7 +262,7 @@ export function zipDownloadRoutes({
             reply.raw.once('close', release);
             return reply
               .header('content-type', 'application/zip')
-              .header('content-disposition', contentDisposition(`Dışa aktarılan_${stamp(now)}.zip`))
+              .header('content-disposition', contentDisposition(`Export_${stamp(now)}.zip`))
               .header('cache-control', 'no-store')
               .header('x-content-type-options', 'nosniff')
               .send(archive);
@@ -314,7 +314,7 @@ export function zipDownloadRoutes({
               if (stopped) return;
               // S3 akışı sırası gelince açılır (aynı anda tek bağlantı)
               current = await storage.stream(f.storageKey);
-              if (!current) throw new Error(`S3 nesnesi yok: ${f.storageKey}`);
+              if (!current) throw new Error(`S3 object missing: ${f.storageKey}`);
               const done = once(archive, 'entry');
               archive.append(current, { name: f.path, date: f.date });
               await done;

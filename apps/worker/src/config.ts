@@ -49,6 +49,6 @@ export type WorkerConfig = z.infer<typeof schema>;
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): WorkerConfig {
   const merged = env.NODE_ENV === 'production' ? env : { ...DEV_DEFAULTS, ...env };
   const r = schema.safeParse(merged);
-  if (!r.success) throw new Error(`Geçersiz worker yapılandırması:\n${z.prettifyError(r.error)}`);
+  if (!r.success) throw new Error(`Invalid worker configuration:\n${z.prettifyError(r.error)}`);
   return r.data;
 }

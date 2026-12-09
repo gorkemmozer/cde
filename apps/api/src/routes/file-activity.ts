@@ -104,12 +104,12 @@ export function fileActivityRoutes({ db, users }: { db: PrismaClient; users: Use
         const actor = await getActor(request, users);
         // Yetkisi kalkmış klasörde de bırakılabilsin: yalnızca kendi satırı silinir
         const folder = await db.folder.findUnique({ where: { id: request.params.id } });
-        if (!folder) throw notFound('Klasör');
+        if (!folder) throw notFound('Folder');
         await db.$transaction(async (tx) => {
           const { count } = await tx.folderSubscription.deleteMany({
             where: { folderId: folder.id, userId: actor.id },
           });
-          if (!count) throw notFound('Abonelik');
+          if (!count) throw notFound('Subscription');
           await audit(tx, {
             projectId: folder.projectId,
             actorId: actor.id,
@@ -130,7 +130,7 @@ export function fileActivityRoutes({ db, users }: { db: PrismaClient; users: Use
       async (request) => {
         const actor = await getActor(request, users);
         const doc = await db.document.findUnique({ where: { id: request.params.id } });
-        if (!doc || doc.deletedAt) throw notFound('Dosya');
+        if (!doc || doc.deletedAt) throw notFound('File');
         const access = await requireDocumentAccess(db, actor, doc.folderId, 'document.edit');
 
         const versions = await db.version.findMany({

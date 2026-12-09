@@ -120,7 +120,7 @@ export function MembersPage() {
                       aria-label={`${u.username} rolleri`}
                       data={roleOptions}
                       value={u.roles.map((r) => r.id)}
-                      placeholder={u.roles.length ? undefined : 'Rol yok'}
+                      placeholder={u.roles.length ? undefined : 'No roles'}
                       searchable
                       w={240}
                       onChange={(roleIds) => update(u, { roleIds })}

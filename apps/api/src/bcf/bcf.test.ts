@@ -102,7 +102,7 @@ describe('BCF yazma ve okuma', () => {
 
   it('desteklenmeyen sürüm, zip olmayan dosya ve DOCTYPE reddedilir', () => {
     const v1 = zipSync({ 'bcf.version': strToU8('<Version VersionId="1.0"/>') });
-    expect(() => readBcf(v1)).toThrow(/Desteklenmeyen BCF sürümü/);
+    expect(() => readBcf(v1)).toThrow(/Unsupported BCF version/);
     expect(() => readBcf(strToU8('düz metin'))).toThrow(BcfFormatError);
     const evil = zipSync({
       'bcf.version': strToU8('<!DOCTYPE a [<!ENTITY x "y">]><Version VersionId="2.1"/>'),
@@ -144,7 +144,7 @@ describe('BCF yazma ve okuma', () => {
       err = e;
     }
     expect(err).toBeInstanceOf(BcfFormatError);
-    expect((err as BcfFormatError).message).toContain('çok büyük');
+    expect((err as BcfFormatError).message).toContain('too large');
     // Durana kadar açılan: girdi sınırı + en çok bir parçanın çıktısı (~16 MB)
     expect((err as BcfFormatError).unzippedBytes).toBeLessThanOrEqual(
       BCF_UNZIP_LIMITS.entryBytes + 20 * 1024 * 1024,

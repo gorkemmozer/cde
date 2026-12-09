@@ -80,11 +80,11 @@ afterAll(async () => {
 });
 
 describe('RFI yapılandırması', () => {
-  it('varsayılan "Genel" tipi kurulur; erişimi olmayana 403; tip ve ayarı yalnızca proje yöneticisi', async () => {
+  it('varsayılan "General" tipi kurulur; erişimi olmayana 403; tip ve ayarı yalnızca proje yöneticisi', async () => {
     const cfg = (await call('ali', 'GET', `${base()}/rfi-config`)).body as RfiConfig;
     expect(cfg.level).toBe('creator');
     expect(cfg.types.map((t) => [t.name, t.workflow, t.isDefault])).toEqual([
-      ['Genel', 'default', true],
+      ['General', 'default', true],
     ]);
     expect((await call('yok', 'GET', `${base()}/rfi-config`)).status).toBe(403);
     expect(
@@ -118,7 +118,7 @@ describe('RFI yapılandırması', () => {
     const koord = cfg.types.find((t) => t.workflow === 'coordinator');
     const k = await call('admin', 'PATCH', `/rfi-types/${koord?.id}`, { name: 'Koordinatörlü' });
     expect(k.body.defaults.coordinatorId).toBe(id('koord'));
-    await call('admin', 'PATCH', `/rfi-types/${genel?.id}`, { name: 'Genel' });
+    await call('admin', 'PATCH', `/rfi-types/${genel?.id}`, { name: 'General' });
   });
 });
 

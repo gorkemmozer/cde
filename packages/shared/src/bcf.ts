@@ -168,8 +168,8 @@ export type BcfPreview = z.infer<typeof bcfPreviewSchema>;
 
 const base64 = z
   .string()
-  .max(Math.ceil((BCF_MAX_BYTES * 4) / 3) + 4, 'BCF dosyası çok büyük')
-  .regex(/^[A-Za-z0-9+/]*={0,2}$/, 'Geçersiz dosya içeriği');
+  .max(Math.ceil((BCF_MAX_BYTES * 4) / 3) + 4, 'BCF file is too large')
+  .regex(/^[A-Za-z0-9+/]*={0,2}$/, 'Invalid file content');
 export const bcfPreviewRequestSchema = z.object({ file: base64 });
 
 /** Konunun görüntüleyicide hesaplanan yerleşimi (görüntüleyici koordinatı) */

@@ -69,10 +69,10 @@ export function stampRoutes({ db, users }: { db: PrismaClient; users: UserStore 
         where: { id },
         include: { createdBy: userName },
       });
-      if (!row) throw notFound('Damga şablonu');
+      if (!row) throw notFound('Stamp template');
       const subject = await requireProjectAccess(db, actor, row.projectId, 'project.read').catch(
         () => {
-          throw notFound('Damga şablonu');
+          throw notFound('Stamp template');
         },
       );
       return { row, subject };
@@ -210,15 +210,15 @@ export function stampRoutes({ db, users }: { db: PrismaClient; users: UserStore 
             },
           },
         });
-        if (!version || version.document.deletedAt) throw notFound('Sürüm');
+        if (!version || version.document.deletedAt) throw notFound('Version');
         const { level } = await requireDocumentAccess(db, actor, version.document.folderId);
         if (!canPlaceStamp(level)) throw forbidden();
         if (!isBrowserViewable(version.document.name))
-          throw new HttpError(400, 'not_markable', 'Bu dosya türünde işaretleme yapılamaz');
+          throw new HttpError(400, 'not_markable', 'This file type cannot be marked up');
         const body = request.body;
         const template = await db.stampTemplate.findUnique({ where: { id: body.templateId } });
         if (!template || template.projectId !== version.document.projectId)
-          throw new HttpError(400, 'invalid_template', 'Damga şablonu bulunamadı');
+          throw new HttpError(400, 'invalid_template', 'Stamp template not found');
         const elements = stampElementsSchema.parse(template.elements);
 
         const [member, user, project] = await Promise.all([
@@ -247,7 +247,11 @@ export function stampRoutes({ db, users }: { db: PrismaClient; users: UserStore 
               return { type: e.type, value: e.text };
             case 'status': {
               if (body.status !== null && !e.options.includes(body.status))
-                throw new HttpError(400, 'invalid_status', 'Onay durumu şablonda yok');
+                throw new HttpError(
+                  400,
+                  'invalid_status',
+                  'The approval status is not in the template',
+                );
               return { type: e.type, value: body.status ?? '' };
             }
             case 'comments':

@@ -92,7 +92,7 @@ function ExportForm({
           />
         ))}
       </Stack>
-      <NameFormatFields format={format} sample={documents[0]?.name ?? 'Dosya.pdf'} />
+      <NameFormatFields format={format} sample={documents[0]?.name ?? 'File.pdf'} />
       {tooMany && (
         <Text size="sm" c="red">
           You can export up to {PDF_EXPORT_LIMITS.files} files at a time.

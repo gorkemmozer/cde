@@ -48,7 +48,7 @@ export function markupRoutes(db: PrismaClient, users: UserStore) {
         },
       },
     });
-    if (!version || version.document.deletedAt) throw notFound('Sürüm');
+    if (!version || version.document.deletedAt) throw notFound('Version');
     const access = await requireDocumentAccess(db, actor, version.document.folderId);
     return { version, document: version.document, level: access.level };
   }
@@ -63,10 +63,10 @@ export function markupRoutes(db: PrismaClient, users: UserStore) {
       },
     });
     // Silinen Issue'nun işaretlemesi Issue ile birlikte gizlenir, geri yüklenince döner (2.6b)
-    if (!row || row.document.deletedAt || row.issue?.deletedAt) throw notFound('İşaretleme');
+    if (!row || row.document.deletedAt || row.issue?.deletedAt) throw notFound('Markup');
     const access = await requireDocumentAccess(db, actor, row.document.folderId);
     const state = markupState(row, actor.id);
-    if (!canMarkup(access.level, state, 'view')) throw notFound('İşaretleme');
+    if (!canMarkup(access.level, state, 'view')) throw notFound('Markup');
     if (!canMarkup(access.level, state, action)) throw forbidden();
     return { row, level: access.level, projectId: row.document.projectId };
   }
@@ -107,11 +107,11 @@ export function markupRoutes(db: PrismaClient, users: UserStore) {
         const { version, document, level } = await loadVersion(actor, request.params.id);
         if (!canCreateMarkup(level)) throw forbidden();
         if (!isBrowserViewable(document.name))
-          throw new HttpError(400, 'not_markable', 'Bu dosya türünde işaretleme yapılamaz');
+          throw new HttpError(400, 'not_markable', 'This file type cannot be marked up');
         const { page, shape, style } = request.body;
         // Damga yalnızca şablondan, sunucuda çözülerek oluşur (`POST /versions/:id/stamps`)
         if (shape.kind === 'stamp')
-          throw new HttpError(400, 'stamp_via_template', 'Damga şablondan yerleştirilir');
+          throw new HttpError(400, 'stamp_via_template', 'Stamps are placed from a template');
         const row = await db.$transaction(async (tx) => {
           const created = await tx.markup.create({
             data: {
@@ -154,7 +154,7 @@ export function markupRoutes(db: PrismaClient, users: UserStore) {
         if (toggles && !canMarkup(level, state, published ? 'publish' : 'unpublish'))
           throw forbidden();
         if (shape && shape.kind !== row.kind)
-          throw new HttpError(400, 'kind_mismatch', 'İşaretlemenin türü değiştirilemez');
+          throw new HttpError(400, 'kind_mismatch', 'The markup type cannot be changed');
         // Damga (2.10e): içerik ve stil değişmez, yayımdan kaldırılmaz; yalnızca taşınır
         if (row.kind === 'stamp') {
           const prev = markupShapeSchema.parse(row.shape);
@@ -162,7 +162,7 @@ export function markupRoutes(db: PrismaClient, users: UserStore) {
             throw new HttpError(
               400,
               'stamp_immutable',
-              'Damganın içeriği değiştirilemez; yalnızca taşınabilir',
+              'A stamp’s content cannot be changed; it can only be moved',
             );
         }
         const updated = await db.$transaction(async (tx) => {

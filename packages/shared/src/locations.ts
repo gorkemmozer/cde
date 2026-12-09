@@ -9,9 +9,9 @@ export const LOCATION_PATH_SEPARATOR = ' > ';
 const name = z
   .string()
   .trim()
-  .min(1, 'Konum adı boş olamaz')
+  .min(1, 'Location name cannot be empty')
   .max(LOCATION_LIMITS.name)
-  .refine((s) => !s.includes('>'), 'Konum adında ">" kullanılamaz');
+  .refine((s) => !s.includes('>'), 'A location name cannot contain ">"');
 
 export const locationSchema = z.object({
   id: z.uuid(),
@@ -38,7 +38,7 @@ export const updateLocationSchema = z
     position: z.number().int().min(0).max(LOCATION_LIMITS.nodes),
   })
   .partial()
-  .refine((b) => Object.values(b).some((v) => v !== undefined), 'Değişiklik yok');
+  .refine((b) => Object.values(b).some((v) => v !== undefined), 'No changes');
 export type UpdateLocationInput = z.infer<typeof updateLocationSchema>;
 
 export const importLocationsSchema = z.object({

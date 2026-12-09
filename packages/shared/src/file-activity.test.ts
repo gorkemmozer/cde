@@ -31,14 +31,12 @@ describe('dosya bildirimi metni', () => {
     ],
   };
   it('tek dosya adıyla, yeni sürüm numarasıyla; birden çoksa sayıyla', () => {
-    expect(fileNotificationText(data)).toBe('Ali – Paftalar klasörüne A.pdf eklendi');
+    expect(fileNotificationText(data)).toBe('Ali added A.pdf to Paftalar');
     expect(fileNotificationText({ ...data, files: [{ ...data.files[0], versionNumber: 3 }] })).toBe(
-      'Ali – Paftalar klasörüne A.pdf (v3) eklendi',
+      'Ali added A.pdf (v3) to Paftalar',
     );
-    expect(fileNotificationText({ ...data, count: 12 })).toBe(
-      'Ali – Paftalar klasörüne 12 dosya eklendi',
-    );
-    expect(fileNotificationText({})).toBe('Klasöre dosya eklendi');
+    expect(fileNotificationText({ ...data, count: 12 })).toBe('Ali added 12 files to Paftalar');
+    expect(fileNotificationText({})).toBe('Files added to a folder');
   });
 });
 

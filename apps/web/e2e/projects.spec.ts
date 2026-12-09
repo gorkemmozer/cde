@@ -18,9 +18,9 @@ async function session(browser: Browser, user: string): Promise<Page> {
 test('editor ve viewer bir kez giriş yapar (üye olarak eklenebilmek için)', async ({ browser }) => {
   for (const user of ['editor', 'viewer']) {
     const page = await session(browser, user);
-    await expect(page.getByRole('heading', { name: 'Projeler' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
     // Proje açma yetkisi yok
-    await expect(page.getByRole('button', { name: 'Yeni proje' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'New project' })).toHaveCount(0);
     await page.context().close();
   }
 });
@@ -29,21 +29,21 @@ test('admin proje açar, klasör oluşturur ve üye ekler', async ({ browser }) 
   const page = await session(browser, 'admin');
 
   // Geçersiz kod istemcide reddedilir
-  await page.getByRole('button', { name: 'Yeni proje' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Yeni proje' });
-  await dialog.getByLabel('Proje adı').fill(projectName);
-  await dialog.getByLabel('Proje kodu').fill('a b');
-  await dialog.getByRole('button', { name: 'Oluştur' }).click();
-  await expect(dialog.getByText(/Kod 2–20 karakter/)).toBeVisible();
+  await page.getByRole('button', { name: 'New project' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New project' });
+  await dialog.getByLabel('Project name').fill(projectName);
+  await dialog.getByLabel('Project code').fill('a b');
+  await dialog.getByRole('button', { name: 'Create project' }).click();
+  await expect(dialog.getByText(/Code: 2–20 characters/)).toBeVisible();
 
-  await dialog.getByLabel('Proje kodu').fill(code.toLowerCase());
-  await dialog.getByRole('button', { name: 'Oluştur' }).click();
+  await dialog.getByLabel('Project code').fill(code.toLowerCase());
+  await dialog.getByRole('button', { name: 'Create project' }).click();
 
   // Proje sayfasına yönlenir; kök klasör boş
   // Proje adı ve kodu kenar çubuğundaki kartta; sayfa başlığı kök klasör
   await expect(page.getByTestId('project-card')).toContainText(projectName);
   await expect(page.getByTestId('project-card')).toContainText(code);
-  await expect(page.getByRole('heading', { name: 'Proje Dosyaları' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Project Files' })).toBeVisible();
   await expect(page.getByText('This folder is empty')).toBeVisible();
   projectUrl = new URL(page.url()).pathname;
 
@@ -122,14 +122,14 @@ test('editor projeyi görür, alt klasör açar ama üye yönetemez', async ({ b
 
   await page.getByRole('link', { name: /Mimari/ }).click();
   await expect(page.getByRole('heading', { name: 'Mimari' })).toBeVisible();
-  await expect(page.getByTestId('breadcrumb')).toContainText('Proje Dosyaları');
+  await expect(page.getByTestId('breadcrumb')).toContainText('Project Files');
   await page.getByRole('button', { name: 'New folder' }).click();
   await page.getByRole('dialog').getByLabel('Folder name').fill('Paftalar');
   await page.getByRole('dialog').getByRole('button', { name: 'Create' }).click();
   await expect(page.getByRole('link', { name: /Paftalar/ })).toBeVisible();
 
   // Breadcrumb ile köke dönüş
-  await page.getByRole('link', { name: 'Proje Dosyaları' }).click();
+  await page.getByRole('link', { name: 'Project Files' }).click();
   await expect(page.getByRole('link', { name: /Mimari/ })).toBeVisible();
 
   await sidebarLink(page, 'People').click();
@@ -151,12 +151,12 @@ test('admin projeyi arşivler; proje listeden ve erişimden kalkar', async ({ br
   await page.goto(`${projectUrl}/settings`);
   page.once('dialog', (d) => void d.accept());
   await page.getByRole('button', { name: 'Archive project' }).click();
-  await expect(page.getByRole('heading', { name: 'Projeler' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: projectName })).toHaveCount(0);
   await page.context().close();
 
   const viewer = await session(browser, 'viewer');
   await viewer.goto(projectUrl);
-  await expect(viewer.getByRole('alert')).toHaveText('Proje bulunamadı');
+  await expect(viewer.getByRole('alert')).toHaveText('Project not found');
   await viewer.context().close();
 });

@@ -52,7 +52,7 @@ test('"Search or jump to" (Ctrl K) Türkçe büyük harfle arama klasörü bulur
 test('pafta numarasıyla dosya bulunur, yolu gösterilir ve açılır', async () => {
   await page.goto(`/projects/${project.id}/search?q=s108`);
   const row = page.getByTestId(`result-${PDF}`);
-  await expect(row).toContainText('Proje Dosyaları');
+  await expect(row).toContainText('Project Files');
   await expect(row).toContainText('Çelik Detaylar');
   await row.getByRole('link', { name: `View ${PDF}` }).click();
   await expect(page.getByTestId('pdf-page')).toHaveText('Page 1 of 1', { timeout: 30_000 });

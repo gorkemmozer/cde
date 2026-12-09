@@ -70,8 +70,7 @@ const point = (name: string, p: Vec3) =>
   `<${name}><X>${num(p.x)}</X><Y>${num(p.y)}</Y><Z>${num(p.z)}</Z></${name}>`;
 /** Topic klasöründe ek dosyası için güvenli, çakışmayan ad */
 export function safeFileName(name: string, taken: Set<string>) {
-  const base =
-    (name.split(/[\\/]/).pop() ?? 'dosya').replace(/[^\p{L}\p{N}._ -]+/gu, '_') || 'dosya';
+  const base = (name.split(/[\\/]/).pop() ?? 'file').replace(/[^\p{L}\p{N}._ -]+/gu, '_') || 'file';
   let out = base;
   for (let i = 1; taken.has(out.toLowerCase()); i++) {
     const dot = base.lastIndexOf('.');
@@ -231,13 +230,13 @@ function unzipLimited(bytes: Uint8Array): Record<string, Uint8Array> {
     file.ondata = (err, data, final) => {
       if (stop) return;
       if (err) {
-        stop = new BcfFormatError('Dosya BCF (zip) değil ya da bozuk');
+        stop = new BcfFormatError('The file is not a BCF (zip) file or is corrupt');
         return;
       }
       size += data.length;
       total += data.length;
       if (size > max || total > L.totalBytes) {
-        stop = new BcfFormatError('BCF dosyası açıldığında çok büyük');
+        stop = new BcfFormatError('The BCF file is too large when unpacked');
         stop.unzippedBytes = total;
         file.terminate();
         return;
@@ -298,11 +297,12 @@ type Node = Record<string, unknown>;
 function parseXml(bytes: Uint8Array, what: string): Node {
   const text = strFromU8(bytes).replace(/^\uFEFF/, '');
   // DOCTYPE/ENTITY ile varlık genişletme (XXE, "billion laughs") baştan reddedilir
-  if (/<!DOCTYPE|<!ENTITY/i.test(text)) throw new BcfFormatError(`${what}: DOCTYPE desteklenmiyor`);
+  if (/<!DOCTYPE|<!ENTITY/i.test(text))
+    throw new BcfFormatError(`${what}: DOCTYPE is not supported`);
   try {
     return parser.parse(text) as Node;
   } catch {
-    throw new BcfFormatError(`${what} okunamadı`);
+    throw new BcfFormatError(`Could not read ${what}`);
   }
 }
 const obj = (v: unknown): Node =>
@@ -347,16 +347,16 @@ export function readBcf(bytes: Uint8Array): ParsedBcf {
     entries = unzipLimited(bytes);
   } catch (err) {
     if (err instanceof BcfFormatError) throw err;
-    throw new BcfFormatError('Dosya BCF (zip) değil ya da bozuk');
+    throw new BcfFormatError('The file is not a BCF (zip) file or is corrupt');
   }
   const get = (path: string) => entries[path];
   const versionFile = get('bcf.version');
-  if (!versionFile) throw new BcfFormatError('bcf.version yok; dosya BCF değil');
+  if (!versionFile) throw new BcfFormatError('bcf.version is missing; the file is not BCF');
   const version = attr(obj(parseXml(versionFile, 'bcf.version').Version), 'VersionId') ?? '';
   const v3 = version.startsWith('3.');
   if (!v3 && !version.startsWith('2.'))
     throw new BcfFormatError(
-      `Desteklenmeyen BCF sürümü (${version || '?'}); 2.1 ve 3.0 desteklenir`,
+      `Unsupported BCF version (${version || '?'}); 2.1 and 3.0 are supported`,
     );
 
   // 3.0 belge listesi: Guid → dosya
@@ -381,7 +381,7 @@ export function readBcf(bytes: Uint8Array): ParsedBcf {
       const t = obj(markup.Topic);
       const guid = attr(t, 'Guid') ?? '';
       if (!GUID.test(guid)) {
-        problems.push(`Kimliği (Guid) eksik ya da geçersiz konu atlandı: ${dir}`);
+        problems.push(`Skipped a topic with a missing or invalid Guid: ${dir}`);
         continue;
       }
       const comments = arr(v3 ? obj(t.Comments).Comment : markup.Comment).flatMap((c) => {

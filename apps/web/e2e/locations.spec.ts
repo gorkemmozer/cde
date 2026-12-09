@@ -71,7 +71,7 @@ test('Issue konuma bağlanır, yol gösterilir ve üst konumla süzülür', asyn
   const dialog = page.getByRole('dialog', { name: 'Create issue' });
   await dialog.getByLabel('Title').fill('Daire 3 banyo sızıntısı');
   await page.getByRole('combobox', { name: 'Issue type' }).click();
-  await page.getByRole('option', { name: 'Eksik iş', exact: true }).click();
+  await page.getByRole('option', { name: 'Incomplete work', exact: true }).click();
   await dialog.getByRole('combobox', { name: 'Location' }).fill('Daire');
   await page.getByRole('option', { name: 'A Blok > 1. Kat > Daire 3', exact: true }).click();
   await dialog.getByRole('button', { name: 'Create' }).click();

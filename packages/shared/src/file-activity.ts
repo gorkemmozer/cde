@@ -36,17 +36,17 @@ export const fileNotificationDataSchema = z.object({
 });
 export type FileNotificationData = z.infer<typeof fileNotificationDataSchema>;
 
-/** "Ali – Paftalar klasörüne A-101.pdf (v2) eklendi" / "… 12 dosya eklendi" */
+/** "Ali added A-101.pdf (v2) to Paftalar" / "Ali added 12 files to Paftalar" */
 export function fileNotificationText(data: unknown): string {
   const d = fileNotificationDataSchema.safeParse(data);
-  if (!d.success) return 'Klasöre dosya eklendi';
+  if (!d.success) return 'Files added to a folder';
   const { actorName, folderName, count, files } = d.data;
   const first = files[0];
   const what =
     count === 1 && first
       ? `${first.name}${first.versionNumber > 1 ? ` (v${first.versionNumber})` : ''}`
-      : `${count} dosya`;
-  return `${actorName} – ${folderName} klasörüne ${what} eklendi`;
+      : `${count} files`;
+  return `${actorName} added ${what} to ${folderName}`;
 }
 
 // --- Dosya etkinlikleri ---

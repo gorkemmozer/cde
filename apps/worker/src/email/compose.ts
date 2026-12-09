@@ -3,6 +3,8 @@ import {
   fileNotificationDataSchema,
   fileNotificationText,
   NOTIFICATION_TEXT,
+  recordNotificationText,
+  recordRef,
 } from '@cde/shared';
 
 export interface NotificationMail {
@@ -12,7 +14,6 @@ export interface NotificationMail {
   data: Record<string, unknown>;
 }
 
-const TOOL_PREFIX: Record<string, string> = { issues: 'Issue', rfis: 'RFI' };
 const str = (v: unknown) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
 /** Başlıkta satır sonu, e-posta başlığına (header) sızmasın */
 const oneLine = (s: string) => s.replace(/[\r\n\t]+/g, ' ').trim();
@@ -22,7 +23,12 @@ const escapeHtml = (s: string) =>
     (c) => `&${{ '&': 'amp', '<': 'lt', '>': 'gt', '"': 'quot', "'": '#39' }[c]};`,
   );
 
-const FOOTER = 'Bu e-postayı bildirim tercihlerinizden kapatabilirsiniz.';
+/** "1 more file" / "3 more files" */
+const plural = (n: number, word: string) => `${n} more ${word}${n === 1 ? '' : 's'}`;
+
+const DIGEST_FOOTER =
+  'You can change the summary time and your email preferences in notification settings.';
+const FOOTER = 'You can turn these emails off in your notification preferences.';
 
 /** Klasör aboneliği (2.10b): birleştirilmiş dosya listesi ve klasöre bağlantı */
 function composeFileMail(n: NotificationMail, root: string) {
@@ -41,18 +47,18 @@ function composeFileMail(n: NotificationMail, root: string) {
   );
   const more = d && d.count > names.length ? d.count - names.length : 0;
   const listText =
-    names.map((x) => `- ${x}`).join('\n') + (more ? `\n… ve ${more} dosya daha` : '');
+    names.map((x) => `- ${x}`).join('\n') + (more ? `\n… and ${plural(more, 'file')}` : '');
   const subject = oneLine(
-    `[CDE] ${project} · ${d ? d.folderName : 'Klasör'}: ${d && d.count > 1 ? `${d.count} dosya eklendi` : 'dosya eklendi'}`,
+    `[APC] ${project} · ${d ? d.folderName : 'Folder'}: ${d && d.count > 1 ? `${d.count} files added` : 'file added'}`,
   );
-  const unsubscribe = 'Bu e-postaları klasörün aboneliğini bırakarak durdurabilirsiniz.';
-  const text = `${line}.\n\n${listText}\n\nProje: ${project}\n${link}\n\n${unsubscribe}`;
+  const unsubscribe = 'You can stop these emails by unsubscribing from the folder.';
+  const text = `${line}.\n\n${listText}\n\nProject: ${project}\n${link}\n\n${unsubscribe}`;
   const html =
     `<p>${escapeHtml(line)}.</p>` +
     (names.length ? `<ul>${names.map((x) => `<li>${escapeHtml(x)}</li>`).join('')}</ul>` : '') +
-    (more ? `<p>… ve ${more} dosya daha</p>` : '') +
-    `<p>Proje: ${escapeHtml(project)}</p>` +
-    `<p><a href="${escapeHtml(link)}">Klasörü aç</a></p>` +
+    (more ? `<p>… and ${plural(more, 'file')}</p>` : '') +
+    `<p>Project: ${escapeHtml(project)}</p>` +
+    `<p><a href="${escapeHtml(link)}">Open folder</a></p>` +
     `<p style="color:#888">${unsubscribe}</p>`;
   return { subject, text, html };
 }
@@ -68,24 +74,23 @@ function recordLink(root: string, n: NotificationMail) {
     : `${root}/projects/${n.projectId}`;
 }
 
-/** Bildirimden e-posta konusu ve gövdesi (Türkçe; düz metin + basit HTML) */
+/** Bildirimden e-posta konusu ve gövdesi (İngilizce; düz metin + basit HTML) */
 export function composeNotificationMail(n: NotificationMail, appUrl: string) {
   if (n.kind === FILE_NOTIFICATION_KIND) return composeFileMail(n, appUrl.replace(/\/$/, ''));
   const d = n.data;
-  const ref = `${TOOL_PREFIX[str(d.tool)] ?? 'Kayıt'} #${str(d.number)}`;
-  const what = NOTIFICATION_TEXT[n.kind] ?? 'güncellendi';
+  const ref = recordRef(d);
+  const what = NOTIFICATION_TEXT[n.kind] ?? 'updated';
   const title = oneLine(str(d.title));
   const project = oneLine(str(d.projectName));
-  const actor = oneLine(str(d.actorName));
   const root = appUrl.replace(/\/$/, '');
   // Kayıt bildirimi doğrudan kaydı açar
   const link = recordLink(root, n);
-  const subject = oneLine(`[CDE] ${project} · ${ref} ${title}: ${what}`);
-  const line = `${actor} – ${ref} "${title}" ${what}.`;
-  const text = `${line}\n\nProje: ${project}\n${link}\n\n${FOOTER}`;
+  const subject = oneLine(`[APC] ${project} · ${ref} ${title}: ${what}`);
+  const line = `${oneLine(recordNotificationText(n.kind, d))}.`;
+  const text = `${line}\n\nProject: ${project}\n${link}\n\n${FOOTER}`;
   const html =
-    `<p>${escapeHtml(line)}</p><p>Proje: ${escapeHtml(project)}</p>` +
-    `<p><a href="${escapeHtml(link)}">Projede aç</a></p>` +
+    `<p>${escapeHtml(line)}</p><p>Project: ${escapeHtml(project)}</p>` +
+    `<p><a href="${escapeHtml(link)}">Open in APC</a></p>` +
     `<p style="color:#888">${FOOTER}</p>`;
   return { subject, text, html };
 }
@@ -107,10 +112,8 @@ export function notificationLine(n: NotificationMail, appUrl: string) {
     };
   }
   const d = n.data;
-  const ref = `${TOOL_PREFIX[str(d.tool)] ?? 'Kayıt'} #${str(d.number)}`;
-  const what = NOTIFICATION_TEXT[n.kind] ?? 'güncellendi';
   return {
-    text: oneLine(`${str(d.actorName)} – ${ref} "${str(d.title)}" ${what}`),
+    text: oneLine(recordNotificationText(n.kind, d)),
     link: recordLink(root, n),
     project: oneLine(str(d.projectName)),
   };
@@ -122,13 +125,15 @@ export function composeDigestMail(items: NotificationMail[], appUrl: string, max
   const more = items.length - lines.length;
   const groups = new Map<string, typeof lines>();
   for (const l of lines) groups.set(l.project, [...(groups.get(l.project) ?? []), l]);
-  const subject = oneLine(`[CDE] Günlük özet: ${items.length} bildirim`);
+  const subject = oneLine(
+    `[APC] Daily summary: ${items.length} ${items.length === 1 ? 'notification' : 'notifications'}`,
+  );
   const text =
     [...groups]
       .map(([p, ls]) => `${p}\n${ls.map((l) => `- ${l.text}\n  ${l.link}`).join('\n')}`)
       .join('\n\n') +
-    (more > 0 ? `\n\n… ve ${more} bildirim daha` : '') +
-    `\n\nÖzet saatini ve e-posta tercihlerinizi bildirim ayarlarından değiştirebilirsiniz.`;
+    (more > 0 ? `\n\n… and ${plural(more, 'notification')}` : '') +
+    `\n\n${DIGEST_FOOTER}`;
   const html =
     [...groups]
       .map(
@@ -138,7 +143,7 @@ export function composeDigestMail(items: NotificationMail[], appUrl: string, max
             .join('')}</ul>`,
       )
       .join('') +
-    (more > 0 ? `<p>… ve ${more} bildirim daha</p>` : '') +
-    `<p style="color:#888">Özet saatini ve e-posta tercihlerinizi bildirim ayarlarından değiştirebilirsiniz.</p>`;
+    (more > 0 ? `<p>… and ${plural(more, 'notification')}</p>` : '') +
+    `<p style="color:#888">${DIGEST_FOOTER}</p>`;
   return { subject, text, html };
 }

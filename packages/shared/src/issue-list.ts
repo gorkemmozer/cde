@@ -28,7 +28,7 @@ const day = z.iso.date().optional();
 /** Atanan süzgeci değeri: `none` ya da `member:<id>`, `role:<id>`, `company:<id>` */
 export const assigneeFilterSchema = z
   .string()
-  .regex(/^(none|(member|role|company):[0-9a-f-]{36})$/, 'Geçersiz atanan süzgeci');
+  .regex(/^(none|(member|role|company):[0-9a-f-]{36})$/, 'Invalid assignee filter');
 
 export const ISSUE_SORT_FIELDS = [
   'number',
@@ -52,7 +52,7 @@ const customFilterSchema = z
     try {
       return JSON.parse(v) as unknown;
     } catch {
-      ctx.addIssue({ code: 'custom', message: 'Geçersiz özel alan süzgeci' });
+      ctx.addIssue({ code: 'custom', message: 'Invalid custom field filter' });
       return z.NEVER;
     }
   })
@@ -178,9 +178,9 @@ export function sortIssues(
 export const savedQuerySchema = z
   .record(z.string(), z.string().max(20_000))
   .refine((r) => Object.keys(r).every((k) => (ISSUE_QUERY_KEYS as readonly string[]).includes(k)), {
-    message: 'Bilinmeyen süzgeç alanı',
+    message: 'Unknown filter field',
   })
-  .refine((r) => issueListQuerySchema.safeParse(r).success, { message: 'Geçersiz süzgeç' });
+  .refine((r) => issueListQuerySchema.safeParse(r).success, { message: 'Invalid filter' });
 
 export const issueSavedFilterSchema = z.object({
   id: z.uuid(),
@@ -193,19 +193,19 @@ export const issueSavedFilterSchema = z.object({
 });
 export type IssueSavedFilter = z.infer<typeof issueSavedFilterSchema>;
 export const createSavedFilterSchema = z.object({
-  name: z.string().trim().min(1, 'Ad boş olamaz').max(100),
+  name: z.string().trim().min(1, 'Name cannot be empty').max(100),
   shared: z.boolean().default(false),
   query: savedQuerySchema,
 });
 export type CreateSavedFilterInput = z.input<typeof createSavedFilterSchema>;
 export const updateSavedFilterSchema = z
   .object({
-    name: z.string().trim().min(1, 'Ad boş olamaz').max(100),
+    name: z.string().trim().min(1, 'Name cannot be empty').max(100),
     shared: z.boolean(),
     query: savedQuerySchema,
   })
   .partial()
-  .refine((v) => Object.keys(v).length > 0, 'Değişiklik yok');
+  .refine((v) => Object.keys(v).length > 0, 'No changes');
 export type UpdateSavedFilterInput = z.infer<typeof updateSavedFilterSchema>;
 
 // --- Toplu işlemler ---
@@ -233,7 +233,7 @@ export const issueExportSchema = z
     bcfVersion: bcfVersionSchema.default('2.1'),
     /** Özet (tablo) ya da ayrıntılı (Issue başına sayfa bölümü; yalnızca PDF) */
     layout: z.enum(['summary', 'detail']).default('summary'),
-    title: z.string().trim().min(1, 'Başlık boş olamaz').max(200).default('Issue report'),
+    title: z.string().trim().min(1, 'Title cannot be empty').max(200).default('Issue report'),
     /** Seçilen Issue'lar; verilmezse `query` (yoksa tüm görünürler) */
     ids: z.array(z.uuid()).max(ISSUE_EXPORT_LIMITS.xlsx).optional(),
     query: savedQuerySchema.optional(),
@@ -247,7 +247,7 @@ export const issueExportSchema = z
       .prefault({}),
   })
   .refine((e) => e.format === 'pdf' || e.layout === 'summary', {
-    message: 'Ayrıntılı rapor yalnızca PDF olarak alınır',
+    message: 'The detailed report is only available as PDF',
     path: ['layout'],
   });
 export type IssueExportInput = z.input<typeof issueExportSchema>;

@@ -28,8 +28,8 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     return (
       <Center h="100vh">
         <Stack align="center">
-          <Text c="red">Oturum açılamadı: {auth.error.message}</Text>
-          <Button onClick={() => void auth.signinRedirect()}>Tekrar dene</Button>
+          <Text c="red">Could not sign in: {auth.error.message}</Text>
+          <Button onClick={() => void auth.signinRedirect()}>Try again</Button>
         </Stack>
       </Center>
     );
@@ -38,7 +38,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   if (!auth.isAuthenticated) {
     return (
       <Center h="100vh">
-        <Loader aria-label="Oturum açılıyor" />
+        <Loader aria-label="Signing in" />
       </Center>
     );
   }

@@ -142,7 +142,7 @@ describe('silinmiş dosyayı geri getirme (ADR 0011 daraltıldı; bulgu 5)', () 
       sizeBytes: 3,
     });
     expect(res).toMatchObject({ status: 409, body: { error: 'conflict' } });
-    expect(res.body.message).toContain('silinenlerde');
+    expect(res.body.message).toContain('in deleted items');
     // Düzenle seviyesi getirebilir (silinmişi geri yükleyebildiği için)
     const back = await upload('editor', folderB, 'rapor.pdf');
     expect(back).toMatchObject({ status: 201, body: { id: theirs.id, versionCount: 2 } });

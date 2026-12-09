@@ -88,7 +88,7 @@ test('bulut çizilir ve ondan Issue açılır; işaretleme bağlanır ve yayıml
   await expect(dialog).toContainText('The selected markup is linked to the issue');
   await dialog.getByLabel('Title').fill(ISSUE);
   await page.getByRole('combobox', { name: 'Issue type' }).click();
-  await page.getByRole('option', { name: 'Tasarım hatası', exact: true }).click();
+  await page.getByRole('option', { name: 'Design error', exact: true }).click();
   await dialog.getByRole('button', { name: 'Create' }).click();
 
   const drawer = page.getByRole('region', { name: 'Issue #1' });

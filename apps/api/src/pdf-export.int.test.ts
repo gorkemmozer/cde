@@ -258,13 +258,13 @@ describe('dışa aktarma uç noktaları', () => {
   it('birden çok dosya ZIP iner; okunamayan PDF hata listesine yazılır', async () => {
     const res = await exportReq('ali', [a.id, broken.id, b.id]);
     expect(res.status).toBe(201);
-    expect(res.body.fileName).toMatch(/^Dışa aktarılan_\d{8}_\d{2}\.\d{2}\.zip$/);
+    expect(res.body.fileName).toMatch(/^Export_\d{8}_\d{2}\.\d{2}\.zip$/);
     const got = await open(res.body.path);
     expect(got.statusCode).toBe(200);
     const files = unzipSync(new Uint8Array(got.rawPayload));
-    expect(Object.keys(files).sort()).toEqual(['A.pdf', 'B.pdf', 'Dışa aktarma hataları.txt']);
-    expect(strFromU8(files['Dışa aktarma hataları.txt'] ?? new Uint8Array())).toContain(
-      'bozuk.pdf: PDF okunamadı',
+    expect(Object.keys(files).sort()).toEqual(['A.pdf', 'B.pdf', 'Export errors.txt']);
+    expect(strFromU8(files['Export errors.txt'] ?? new Uint8Array())).toContain(
+      'bozuk.pdf: Could not read the PDF',
     );
     // İşaretlemesi olmayan PDF olduğu gibi kalır
     expect(files['B.pdf']?.length).toBe(b.latestVersion.sizeBytes);

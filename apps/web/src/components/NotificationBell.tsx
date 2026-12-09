@@ -6,7 +6,7 @@ import {
   type EmailMode,
   FILE_NOTIFICATION_KIND,
   fileNotificationText,
-  NOTIFICATION_TEXT,
+  recordNotificationText,
   type NotificationItem,
 } from '@cde/shared';
 import {
@@ -35,14 +35,11 @@ import { ErrorAlert } from './ErrorAlert.js';
 import { Icon } from './Icon.js';
 
 const str = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '');
-const TOOL_PREFIX: Record<string, string> = { issues: 'Issue', rfis: 'RFI' };
 
-/** "Ali Veli – Issue #12 "Sızıntı" size atandı" */
+/** "Ali Veli assigned Issue #12 “Sızıntı” to you" */
 export function notificationText(n: NotificationItem) {
   if (n.kind === FILE_NOTIFICATION_KIND) return fileNotificationText(n.data);
-  const d = n.data;
-  const ref = `${TOOL_PREFIX[str(d.tool)] ?? 'Kayıt'} #${str(d.number)}`;
-  return `${str(d.actorName)} – ${ref} "${str(d.title)}" ${NOTIFICATION_TEXT[n.kind] ?? 'güncellendi'}`;
+  return recordNotificationText(n.kind, n.data);
 }
 
 /** Bildirimin açtığı sayfa: Issue/RFI, abone olunan klasör ya da proje */

@@ -121,7 +121,7 @@ test('görüntüleyicide içe aktarılır: elemana yerleşir; tekrar alınca gü
   await expect(first.row).toContainText('On element');
   await expect(first.row).toContainText('New');
   await page.getByRole('combobox', { name: 'BCF issue type' }).click();
-  await page.getByRole('option', { name: 'Eksik iş', exact: true }).click();
+  await page.getByRole('option', { name: 'Incomplete work', exact: true }).click();
   await first.dialog.getByRole('button', { name: 'Import (1)' }).click();
   await expect(first.dialog.getByTestId('bcf-result')).toContainText('1 created, 0 updated.');
   await first.dialog.getByRole('button', { name: 'Kapat' }).click();

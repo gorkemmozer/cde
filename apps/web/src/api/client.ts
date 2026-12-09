@@ -43,7 +43,7 @@ export async function apiFetch<T>(
     throw new ApiError(
       res.status,
       err?.error ?? 'unknown',
-      err?.message ?? `İstek başarısız (${res.status})`,
+      err?.message ?? `Request failed (${res.status})`,
     );
   }
   return parse(res.status === 204 ? undefined : await res.json());
@@ -79,12 +79,12 @@ export async function apiDownload(
     throw new ApiError(
       res.status,
       err?.error ?? 'unknown',
-      err?.message ?? `İstek başarısız (${res.status})`,
+      err?.message ?? `Request failed (${res.status})`,
     );
   }
   return {
     blob: await res.blob(),
-    fileName: fileNameFrom(res.headers.get('content-disposition'), 'rapor'),
+    fileName: fileNameFrom(res.headers.get('content-disposition'), 'report'),
   };
 }
 

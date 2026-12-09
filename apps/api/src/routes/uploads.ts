@@ -42,7 +42,7 @@ export interface UploadDeps {
   jobs: JobQueue;
 }
 
-const alreadyDone = () => conflict('Yükleme zaten tamamlandı veya iptal edildi');
+const alreadyDone = () => conflict('The upload has already been completed or cancelled');
 
 /**
  * Yüklemeyi transaction içinde sahiplenir: yalnızca hâlâ bekleyen satır tamamlanmış sayılır. Satır
@@ -65,10 +65,10 @@ async function pendingUpload(db: PrismaClient, actor: Actor, uploadId: string) {
       record: { select: { projectId: true } },
     },
   });
-  if (!upload || upload.createdById !== actor.id) throw notFound('Yükleme');
+  if (!upload || upload.createdById !== actor.id) throw notFound('Upload');
   if (upload.status !== 'pending') throw alreadyDone();
   const projectId = upload.folder?.projectId ?? upload.record?.projectId;
-  if (!projectId) throw notFound('Yükleme');
+  if (!projectId) throw notFound('Upload');
   return { ...upload, projectId };
 }
 
@@ -85,7 +85,7 @@ async function authorizeTarget(
     await requireAttachmentTarget(db, actor, upload.recordId);
     return { level: null };
   }
-  if (!upload.folderId) throw notFound('Yükleme');
+  if (!upload.folderId) throw notFound('Upload');
   const { level } = await requireFolderAccess(db, actor, upload.folderId, 'document.upload');
   return { level };
 }
@@ -174,7 +174,7 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
         const max = partCountFor(Number(upload.sizeBytes));
         const bad = request.body.partNumbers.find((n) => n > max);
         if (bad)
-          throw new HttpError(400, 'validation', `Parça numarası ${bad}, en fazla ${max} olabilir`);
+          throw new HttpError(400, 'validation', `Part number ${bad} is invalid; at most ${max}`);
         const parts = await Promise.all(
           request.body.partNumbers.map(async (partNumber) => ({
             partNumber,
@@ -231,7 +231,7 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
           throw new HttpError(
             400,
             'size_mismatch',
-            `Yüklenen boyut (${actual ?? 0} bayt) beklenenle (${upload.sizeBytes} bayt) uyuşmuyor`,
+            `The uploaded size (${actual ?? 0} bytes) does not match the expected size (${upload.sizeBytes} bytes)`,
           );
         }
 
@@ -243,7 +243,7 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
           });
           return reply.code(201).send(attachment);
         }
-        if (!folderId || !level) throw notFound('Yükleme');
+        if (!folderId || !level) throw notFound('Upload');
         const kinds = derivativeKindsFor(upload.fileName);
         // Sürüm numarası tamamlanırken verilir; eşzamanlı tamamlanmada benzersizlik ihlali → tekrar dene
         let created: { documentId: string; versionId: string; emails: string[] } | undefined;
@@ -350,7 +350,7 @@ export function uploadRoutes({ db, users, storage, jobs }: UploadDeps) {
           include: documentInclude,
         });
         const item = toDocument(doc);
-        if (!item) throw new Error('Tamamlanan yüklemenin sürümü yok');
+        if (!item) throw new Error('The completed upload has no version');
         return reply.code(201).send(item);
       },
     );

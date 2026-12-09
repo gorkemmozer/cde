@@ -46,7 +46,7 @@ const configSchema = z.object({
    */
   TRUST_PROXY: z
     .string()
-    .regex(/^(true|false|[0-9])$/, 'TRUST_PROXY: true, false ya da vekil sayısı (0–9)')
+    .regex(/^(true|false|[0-9])$/, 'TRUST_PROXY: true, false or the number of proxies (0–9)')
     .default('false')
     .transform((v) => (v === 'true' ? true : v === 'false' ? false : Number(v))),
   /** Kişi (token'daki sub) veya IP başına dakikada en fazla istek */
@@ -61,19 +61,19 @@ function productionProblems(c: z.infer<typeof configSchema>): string[] {
   const problems: string[] = [];
   if (c.TRUST_PROXY === true)
     problems.push(
-      'TRUST_PROXY=true tüm vekil zincirine güvenir; üretimde vekil sayısı verin (ör. 1)',
+      'TRUST_PROXY=true trusts the whole proxy chain; in production give the number of proxies (e.g. 1)',
     );
   if (
     DEV_SECRETS.includes(c.S3_ACCESS_KEY as never) ||
     DEV_SECRETS.includes(c.S3_SECRET_KEY as never)
   )
-    problems.push('S3 anahtarları geliştirme varsayılanı');
+    problems.push('S3 keys are the development defaults');
   const db = new URL(c.DATABASE_URL);
   if (!db.password || db.password === 'cde')
-    problems.push('DATABASE_URL parolası boş veya varsayılan');
-  if (!new URL(c.REDIS_URL).password) problems.push('REDIS_URL parolası yok');
+    problems.push('DATABASE_URL password is empty or the default');
+  if (!new URL(c.REDIS_URL).password) problems.push('REDIS_URL has no password');
   for (const key of ['OIDC_ISSUER', 'S3_PUBLIC_ENDPOINT'] as const)
-    if (new URL(c[key]).protocol !== 'https:') problems.push(`${key} https değil`);
+    if (new URL(c[key]).protocol !== 'https:') problems.push(`${key} is not https`);
   return problems;
 }
 
@@ -84,12 +84,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const merged = isProd ? env : { ...DEV_DEFAULTS, ...env };
   const result = configSchema.safeParse(merged);
   if (!result.success) {
-    throw new Error(`Geçersiz yapılandırma:\n${z.prettifyError(result.error)}`);
+    throw new Error(`Invalid configuration:\n${z.prettifyError(result.error)}`);
   }
   if (isProd) {
     const problems = productionProblems(result.data);
     if (problems.length)
-      throw new Error(`Güvensiz üretim yapılandırması:\n- ${problems.join('\n- ')}`);
+      throw new Error(`Unsafe production configuration:\n- ${problems.join('\n- ')}`);
   }
   return result.data;
 }

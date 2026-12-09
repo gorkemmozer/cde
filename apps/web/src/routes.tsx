@@ -30,7 +30,7 @@ const lazyPage = (page: ReactNode) => (
   <Suspense
     fallback={
       <Center h={300}>
-        <Loader aria-label="Görüntüleyici yükleniyor" />
+        <Loader aria-label="Loading viewer" />
       </Center>
     }
   >

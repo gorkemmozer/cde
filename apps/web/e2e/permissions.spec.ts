@@ -78,7 +78,7 @@ test('yetki raporu etkin seviyeleri gösterir ve CSV indirilir', async ({ browse
   const statik = page.getByTestId('report-Statik');
   await expect(statik).toContainText('Download');
   await expect(statik).toContainText('Manage');
-  await expect(page.getByTestId('report-Proje Dosyaları')).toContainText('—');
+  await expect(page.getByTestId('report-Project Files')).toContainText('—');
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Download CSV' }).click(),

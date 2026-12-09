@@ -40,7 +40,7 @@ export function isTimeZone(tz: string): boolean {
     return false;
   }
 }
-export const timeZoneSchema = z.string().max(64).refine(isTimeZone, 'Geçersiz saat dilimi');
+export const timeZoneSchema = z.string().max(64).refine(isTimeZone, 'Invalid time zone');
 
 /** Seçim listesi: ortamın bildiği saat dilimleri (Türkiye başta) */
 export function timeZoneOptions(): string[] {
@@ -86,7 +86,7 @@ export function zonedDayStart(day: string, timeZone: string): Date {
 
 const text = (max: number) => z.string().trim().max(max);
 const optionalText = (max: number) => text(max).nullable();
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Tarih YYYY-AA-GG biçiminde olmalı');
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format');
 
 export const projectAddressSchema = z.object({
   line: optionalText(300),
@@ -107,12 +107,12 @@ export const EMPTY_ADDRESS: ProjectAddress = {
 /** Ayar güncellemesi: verilmeyen alan değişmez (varsayılansız) */
 export const updateProjectSchema = z
   .object({
-    name: text(200).min(1, 'Proje adı zorunlu'),
+    name: text(200).min(1, 'Project name is required'),
     code: z
       .string()
       .trim()
       .toUpperCase()
-      .regex(/^[A-Z0-9][A-Z0-9-]{1,29}$/, 'Kod 2–30 karakter: harf, rakam ve tire'),
+      .regex(/^[A-Z0-9][A-Z0-9-]{1,29}$/, 'Code: 2–30 characters, letters, digits and hyphens'),
     description: optionalText(2000),
     type: projectTypeSchema.nullable(),
     address: projectAddressSchema,
@@ -123,7 +123,7 @@ export const updateProjectSchema = z
     emailNotifications: z.boolean(),
   })
   .partial()
-  .refine((b) => Object.values(b).some((v) => v !== undefined), 'Değişiklik yok');
+  .refine((b) => Object.values(b).some((v) => v !== undefined), 'No changes');
 export type UpdateProjectInput = z.infer<typeof updateProjectSchema>;
 
 /** Başlangıç bitişten sonra olamaz (biri yoksa denetlenmez) */

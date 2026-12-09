@@ -104,7 +104,7 @@ export function RootCauseSettings({ projectId }: { projectId: string }) {
               }}
             />
             <DeleteButton
-              label={`${c.name} kategorisini sil`}
+              label={`Delete category ${c.name}`}
               onClick={() => m.removeRootCause.mutate({ kind: 'category', id: c.id })}
             />
           </Group>
@@ -211,7 +211,7 @@ export function CustomFieldSettings({ projectId }: { projectId: string }) {
         <Table>
           <Table.Thead>
             <Table.Tr>
-              <Table.Th>Ad</Table.Th>
+              <Table.Th>Name</Table.Th>
               <Table.Th>Type</Table.Th>
               <Table.Th>Options</Table.Th>
               <Table.Th>Etkin</Table.Th>
@@ -458,7 +458,7 @@ export function IssueTemplateSettings({ projectId }: { projectId: string }) {
         <Table>
           <Table.Thead>
             <Table.Tr>
-              <Table.Th>Ad</Table.Th>
+              <Table.Th>Name</Table.Th>
               <Table.Th>Tip</Table.Th>
               <Table.Th>Etkin</Table.Th>
               <Table.Th />
@@ -524,7 +524,7 @@ export function IssueTemplateSettings({ projectId }: { projectId: string }) {
             projectId={projectId}
             mode="template"
             initial={t && templateValues(t)}
-            initialName={t ? (editing.copy ? `${t.name} (kopya)` : t.name) : ''}
+            initialName={t ? (editing.copy ? `${t.name} (copy)` : t.name) : ''}
             pending={save.isPending}
             error={save.error}
             onCancel={() => setEditing(null)}

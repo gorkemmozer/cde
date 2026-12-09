@@ -46,7 +46,7 @@ export async function requireProjectAccess(
   action: ProjectAction,
 ): Promise<Subject> {
   const subject = await loadSubject(db, actor, projectId);
-  if (!subject) throw notFound('Proje');
+  if (!subject) throw notFound('Project');
   if (!canProject(subject, action)) throw forbidden();
   return subject;
 }
@@ -76,18 +76,18 @@ export async function requireFolderAccess(
   opts: { deleted?: boolean } = {},
 ): Promise<FolderAccess> {
   const folder = await db.folder.findUnique({ where: { id: folderId } });
-  if (!folder) throw notFound('Klasör');
+  if (!folder) throw notFound('Folder');
   const subject = await loadSubject(db, actor, folder.projectId);
-  if (!subject) throw notFound('Klasör');
+  if (!subject) throw notFound('Folder');
 
   const access = await projectFolderLevels(db, folder.projectId, subject);
   const level = access.levels.get(folder.id) ?? 'none';
   if (opts.deleted) {
     const parentVisible = !!folder.parentId && access.traversable.has(folder.parentId);
-    if (!folder.deletedAt || !parentVisible || level === 'none') throw notFound('Klasör');
+    if (!folder.deletedAt || !parentVisible || level === 'none') throw notFound('Folder');
     if (!canFolder(level, action)) throw forbidden();
   } else {
-    if (!access.traversable.has(folder.id)) throw notFound('Klasör');
+    if (!access.traversable.has(folder.id)) throw notFound('Folder');
     if (!(action === 'folder.read' || canFolder(level, action))) throw forbidden();
   }
 
@@ -120,7 +120,7 @@ export async function requireDocumentAccess(
 ): Promise<FolderAccess> {
   const access = await requireFolderAccess(db, actor, folderId, 'document.read').catch(
     (err: unknown) => {
-      if (err instanceof HttpError && err.statusCode === 403) throw notFound('Dosya');
+      if (err instanceof HttpError && err.statusCode === 403) throw notFound('File');
       throw err;
     },
   );

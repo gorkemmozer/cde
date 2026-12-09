@@ -4,14 +4,14 @@ import { effectiveAttributeSchema } from './file-attributes.js';
 import { documentSchema } from './files.js';
 import { folderLevelSchema } from './permissions.js';
 
-const name = z.string().trim().min(1, 'Ad boş olamaz').max(200);
+const name = z.string().trim().min(1, 'Name cannot be empty').max(200);
 
 /** Proje kodu: kısa, benzersiz, dosya adlarında kullanılabilir (ör. BLG-01). */
 export const projectCodeSchema = z
   .string()
   .trim()
   .toUpperCase()
-  .regex(/^[A-Z0-9][A-Z0-9-]{1,19}$/, 'Kod 2–20 karakter: harf, rakam ve tire');
+  .regex(/^[A-Z0-9][A-Z0-9-]{1,19}$/, 'Code: 2–20 characters, letters, digits and hyphens');
 
 export const createProjectSchema = z.object({
   name,
@@ -67,7 +67,7 @@ export type AddMemberInput = z.input<typeof addMemberSchema>;
 export const updateMemberSchema = z
   .object({ isAdmin: z.boolean(), companyId: z.uuid().nullable(), roleIds })
   .partial()
-  .refine((v) => Object.keys(v).length > 0, 'Değişiklik yok');
+  .refine((v) => Object.keys(v).length > 0, 'No changes');
 export type UpdateMemberInput = z.infer<typeof updateMemberSchema>;
 
 /** Kurum düzeyi şirket kaydı (ADR 0010) */
@@ -93,8 +93,8 @@ export const createRoleSchema = z.object({ name: name.max(100) });
 export const folderNameSchema = name
   // Kontrol karakterleri (NUL PostgreSQL'de hata verir, satır sonu…) dosya adındaki gibi reddedilir
   // eslint-disable-next-line no-control-regex
-  .regex(/^[^/\\:*?"<>|\u0000-\u001f]+$/, 'Klasör adında / \\ : * ? " < > | olamaz')
-  .refine((n) => n !== '.' && n !== '..', 'Geçersiz klasör adı');
+  .regex(/^[^/\\:*?"<>|\u0000-\u001f]+$/, 'A folder name cannot contain / \\ : * ? " < > |')
+  .refine((n) => n !== '.' && n !== '..', 'Invalid folder name');
 
 export const createFolderSchema = z.object({ parentId: z.uuid(), name: folderNameSchema });
 export const renameFolderSchema = z.object({ name: folderNameSchema });
@@ -141,11 +141,11 @@ export const folderTreeSchema = z.object({
   paths: z
     .array(z.array(folderNameSchema).min(1).max(30))
     .min(1)
-    .max(MAX_TREE_FOLDERS, 'Tek seferde en fazla 2000 klasör')
+    .max(MAX_TREE_FOLDERS, 'At most 2,000 folders at a time')
     // Yol sayısı değil klasör sayısı sınırlanır: 2000 yol × 30 derinlik 60.000 klasör olurdu
     .refine(
       (paths) => treePrefixes(paths).length <= MAX_TREE_FOLDERS,
-      'Tek seferde en fazla 2000 klasör',
+      'At most 2,000 folders at a time',
     ),
 });
 export type FolderTreeInput = z.infer<typeof folderTreeSchema>;

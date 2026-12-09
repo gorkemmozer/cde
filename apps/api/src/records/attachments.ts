@@ -27,7 +27,7 @@ export async function attachmentAccess(
   expectedTool?: Tool,
 ): Promise<AttachmentAccess> {
   const rec = await db.record.findUnique({ where: { id: recordId }, select: { tool: true } });
-  if (!rec || (expectedTool && rec.tool !== expectedTool)) throw notFound('Kayıt');
+  if (!rec || (expectedTool && rec.tool !== expectedTool)) throw notFound('Record');
   if (rec.tool === 'rfis') {
     const v = await loadVisibleRfi(db, actor, recordId);
     return {

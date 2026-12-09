@@ -59,12 +59,12 @@ export const ISSUE_PRIORITY_LABELS: Record<IssuePriority, string> = {
   critical: 'Critical',
 };
 
-/** Yeni projede kurulan Türkçe kategori ve tipler (yönetici değiştirebilir) */
+/** Yeni projede kurulan kategori ve tipler (İngilizce, ADR 0031 U6; yönetici değiştirebilir) */
 export const DEFAULT_ISSUE_TYPES: readonly { category: string; types: readonly string[] }[] = [
-  { category: 'Kalite', types: ['Eksik iş', 'Hatalı uygulama', 'Hasar'] },
-  { category: 'İSG', types: ['Tehlikeli durum', 'Kural ihlali'] },
-  { category: 'Tasarım', types: ['Koordinasyon/çakışma', 'Tasarım hatası', 'Bilgi eksikliği'] },
-  { category: 'Saha', types: ['Gözlem', 'Eksikler listesi'] },
+  { category: 'Quality', types: ['Incomplete work', 'Defective work', 'Damage'] },
+  { category: 'Health and safety', types: ['Hazard', 'Rule violation'] },
+  { category: 'Design', types: ['Coordination/clash', 'Design error', 'Missing information'] },
+  { category: 'Site', types: ['Observation', 'Snag list'] },
 ];
 
 /**
@@ -119,7 +119,7 @@ export const issueTypeNameSchema = folderNameSchema.max(100);
 export const updateIssueTypeSchema = z
   .object({ name: issueTypeNameSchema, active: z.boolean(), fields: issueTypeFieldsSchema })
   .partial()
-  .refine((v) => Object.keys(v).length > 0, 'Değişiklik yok');
+  .refine((v) => Object.keys(v).length > 0, 'No changes');
 
 /**
  * Yerleşim (dilim 2.4): Issue başına bir dosya sürümünde bir nokta. PDF'te sayfa + sayfa oranı
@@ -159,7 +159,7 @@ export const placementSchema = z.discriminatedUnion('kind', [
 export type Placement = z.infer<typeof placementSchema>;
 
 export const createIssueSchema = z.object({
-  title: text(300).min(1, 'Başlık boş olamaz'),
+  title: text(300).min(1, 'Title cannot be empty'),
   description: text(10_000).optional(),
   typeId: z.uuid(),
   /** Taslak olarak kaydet; değilse `status` (varsayılan Açık) ile yayımlanır */
@@ -184,7 +184,7 @@ export type CreateIssueInput = z.input<typeof createIssueSchema>;
 
 export const updateIssueSchema = z
   .object({
-    title: text(300).min(1, 'Başlık boş olamaz'),
+    title: text(300).min(1, 'Title cannot be empty'),
     description: text(10_000).nullable(),
     typeId: z.uuid(),
     status: issueStatusSchema,
@@ -201,7 +201,7 @@ export const updateIssueSchema = z
     custom: customValuesInputSchema,
   })
   .partial()
-  .refine((v) => Object.keys(v).length > 0, 'Değişiklik yok');
+  .refine((v) => Object.keys(v).length > 0, 'No changes');
 export type UpdateIssueInput = z.infer<typeof updateIssueSchema>;
 
 const principalOut = principalRef.extend({ name: z.string() });
@@ -257,7 +257,9 @@ export const issueListSchema = z.object({
 /** Silme (2.6b); isteğe bağlı neden etkinliğe yazılır */
 export const deleteIssueSchema = z.object({ reason: text(2000).optional() });
 
-export const createCommentSchema = z.object({ body: text(10_000).min(1, 'Yorum boş olamaz') });
+export const createCommentSchema = z.object({
+  body: text(10_000).min(1, 'Comment cannot be empty'),
+});
 
 export { attachmentSchema, type Attachment } from './attachments.js';
 
@@ -318,7 +320,7 @@ const templateBase = issueTemplateFieldsSchema.extend({
 /** Güncelleme: verilen alanlar değişir (varsayılan yok; PATCH diğerlerini ezmez) */
 export const updateIssueTemplateSchema = templateBase
   .partial()
-  .refine((v) => Object.keys(v).length > 0, 'Değişiklik yok');
+  .refine((v) => Object.keys(v).length > 0, 'No changes');
 export type UpdateIssueTemplateInput = z.infer<typeof updateIssueTemplateSchema>;
 const f = issueTemplateFieldsSchema.shape;
 export const createIssueTemplateSchema = templateBase.extend({

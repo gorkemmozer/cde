@@ -76,7 +76,8 @@ export async function applyAttributeValues(
   const changed: string[] = [];
   for (const [attributeId, raw] of Object.entries(values)) {
     const attr = effective.find((a) => a.id === attributeId);
-    if (!attr) throw new HttpError(400, 'invalid_attribute', 'Öznitelik bu klasörde yok');
+    if (!attr)
+      throw new HttpError(400, 'invalid_attribute', 'The attribute is not used in this folder');
     const value = raw?.trim() ? raw.trim() : null;
     if (value !== null) {
       const err = validateAttributeValue(attr, value);

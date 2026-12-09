@@ -396,10 +396,10 @@ export async function exportPdf(
     pageCount = doc.getPageCount();
   } catch (err) {
     const encrypted = err instanceof Error && /encrypt/i.test(err.message);
-    throw new PdfExportError(encrypted ? 'Parola korumalı PDF' : 'PDF okunamadı');
+    throw new PdfExportError(encrypted ? 'Password-protected PDF' : 'Could not read the PDF');
   }
   // İşaretlemeler sessizce kaybolmasın
-  if (pageCount === 0) throw new PdfExportError('PDF okunamadı');
+  if (pageCount === 0) throw new PdfExportError('Could not read the PDF');
   if (markups.length === 0 && pins.length === 0) return bytes;
   doc.registerFontkit(fontkit);
   const [regular, bold] = await loadFonts();

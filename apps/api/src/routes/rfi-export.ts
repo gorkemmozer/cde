@@ -138,7 +138,8 @@ export function rfiExportRoutes({
               : detail
                 ? await rfisDetailPdf(data)
                 : await rfisSummaryPdf(data);
-          if (!file.length) throw new HttpError(500, 'report_failed', 'Rapor üretilemedi');
+          if (!file.length)
+            throw new HttpError(500, 'report_failed', 'The report could not be generated');
 
           await audit(db, {
             projectId,
@@ -154,7 +155,7 @@ export function rfiExportRoutes({
               selected: b.ids?.length ?? null,
             },
           });
-          const safeTitle = b.title.replace(/[\\/:*?"<>|\r\n]+/g, ' ').trim() || 'RFI raporu';
+          const safeTitle = b.title.replace(/[\\/:*?"<>|\r\n]+/g, ' ').trim() || 'RFI report';
           return reply
             .header('content-type', CONTENT_TYPES[b.format])
             .header('content-disposition', contentDisposition(`${safeTitle}.${b.format}`))

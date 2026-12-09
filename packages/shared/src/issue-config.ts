@@ -14,15 +14,21 @@ export const ALWAYS_ACTIVE_STATUSES = ['draft', 'open', 'closed'] as const;
 
 // --- Kök nedenler ---
 
-/** Yeni projede kurulan Türkçe kök neden kategorileri (Forma: Coordination, Design, Quality, Safety) */
+/** Yeni projede kurulan kök neden kategorileri (İngilizce, ADR 0031 U6; Forma: Coordination, Design, Quality, Safety) */
 export const DEFAULT_ROOT_CAUSES: readonly { category: string; causes: readonly string[] }[] = [
   {
-    category: 'Koordinasyon',
-    causes: ['Disiplinler arası çakışma', 'Bilgi akışı gecikmesi', 'Eksik koordinasyon toplantısı'],
+    category: 'Coordination',
+    causes: ['Clash between disciplines', 'Delayed information', 'Missed coordination meeting'],
   },
-  { category: 'Tasarım', causes: ['Tasarım hatası', 'Eksik detay', 'Tasarım değişikliği'] },
-  { category: 'Kalite', causes: ['İşçilik hatası', 'Malzeme kusuru', 'Kontrol eksikliği'] },
-  { category: 'Güvenlik', causes: ['Eğitim eksikliği', 'Ekipman kusuru', 'Prosedüre uyulmaması'] },
+  { category: 'Design', causes: ['Design error', 'Missing detail', 'Design change'] },
+  {
+    category: 'Quality',
+    causes: ['Workmanship error', 'Material defect', 'Insufficient inspection'],
+  },
+  {
+    category: 'Safety',
+    causes: ['Lack of training', 'Equipment defect', 'Procedure not followed'],
+  },
 ];
 
 const nameSchema = folderNameSchema.max(100);
@@ -40,7 +46,7 @@ export type RootCauseCategory = z.infer<typeof rootCauseCategorySchema>;
 export const updateConfigItemSchema = z
   .object({ name: nameSchema, active: z.boolean() })
   .partial()
-  .refine((v) => Object.keys(v).length > 0, 'Değişiklik yok');
+  .refine((v) => Object.keys(v).length > 0, 'No changes');
 
 // --- Özel alanlar ---
 
@@ -64,11 +70,11 @@ export const CUSTOM_FIELD_KIND_LABELS: Record<CustomFieldKind, string> = {
 };
 export const isListKind = (k: CustomFieldKind) => k === 'list' || k === 'multilist';
 
-const optionSchema = z.string().trim().min(1, 'Seçenek boş olamaz').max(64);
+const optionSchema = z.string().trim().min(1, 'Option cannot be empty').max(64);
 const optionsSchema = z
   .array(optionSchema)
   .max(400)
-  .refine((o) => new Set(o).size === o.length, 'Seçenekler benzersiz olmalı');
+  .refine((o) => new Set(o).size === o.length, 'Options must be unique');
 
 export const customFieldSchema = z.object({
   id: z.uuid(),
@@ -82,14 +88,14 @@ export type CustomField = z.infer<typeof customFieldSchema>;
 export const createCustomFieldSchema = z
   .object({ name: nameSchema, kind: customFieldKindSchema, options: optionsSchema.default([]) })
   .refine((f) => !isListKind(f.kind) || f.options.length > 0, {
-    message: 'Liste alanı en az bir seçenek ister',
+    message: 'A list field needs at least one option',
     path: ['options'],
   });
 export type CreateCustomFieldInput = z.input<typeof createCustomFieldSchema>;
 export const updateCustomFieldSchema = z
   .object({ name: nameSchema, options: optionsSchema, active: z.boolean() })
   .partial()
-  .refine((v) => Object.keys(v).length > 0, 'Değişiklik yok');
+  .refine((v) => Object.keys(v).length > 0, 'No changes');
 export type UpdateCustomFieldInput = z.infer<typeof updateCustomFieldSchema>;
 
 /** Özel alan değeri: metin/tarih/liste → string, sayı → number, çoklu liste → string[] */
@@ -100,7 +106,7 @@ export const customValuesInputSchema = z.record(z.uuid(), customValueSchema.null
 
 /** Değeri alanın türüne göre doğrular; geçersizse Türkçe hata iletisi döner */
 export function validateCustomValue(field: CustomField, value: CustomValue): string | null {
-  const bad = `"${field.name}" alanı için geçersiz değer`;
+  const bad = `Invalid value for the "${field.name}" field`;
   switch (field.kind) {
     case 'text':
       return typeof value === 'string' && value.length <= 255 ? null : bad;
@@ -167,14 +173,14 @@ export const issueTypeFieldsSchema = z
     custom: z.array(z.uuid()).max(100).default([]),
   })
   .refine((f) => f.required.every((k) => !f.hidden.includes(k as IssueStandardField)), {
-    message: 'Gizli alan zorunlu olamaz',
+    message: 'A hidden field cannot be required',
   })
   .refine(
     (f) =>
       f.required.every(
         (k) => (ISSUE_STANDARD_FIELDS as readonly string[]).includes(k) || f.custom.includes(k),
       ),
-    { message: 'Zorunlu alan tipte yok' },
+    { message: 'A required field is not in the type' },
   );
 export type IssueTypeFields = z.infer<typeof issueTypeFieldsSchema>;
 export const EMPTY_TYPE_FIELDS: IssueTypeFields = { required: [], hidden: [], custom: [] };

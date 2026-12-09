@@ -34,7 +34,7 @@ export const customValues = (v: unknown): Record<string, CustomValue> =>
 /** Satırdan zorunluluk denetimi değerleri */
 export function rfiFieldValues(row: RfiRow): RfiFieldValues {
   const rfi = row.rfi;
-  if (!rfi) throw new Error(`RFI alanları yok: ${row.id}`);
+  if (!rfi) throw new Error(`RFI fields missing: ${row.id}`);
   const s = rfiState(row);
   return {
     suggestedAnswer: rfi.suggestedAnswer,

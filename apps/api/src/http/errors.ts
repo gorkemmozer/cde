@@ -13,8 +13,9 @@ export class HttpError extends Error {
   }
 }
 
-export const notFound = (what = 'Kayıt') => new HttpError(404, 'not_found', `${what} bulunamadı`);
-export const forbidden = () => new HttpError(403, 'forbidden', 'Bu işlem için yetkiniz yok');
+export const notFound = (what = 'Record') => new HttpError(404, 'not_found', `${what} not found`);
+export const forbidden = () =>
+  new HttpError(403, 'forbidden', 'You do not have permission to do this');
 export const conflict = (message: string) => new HttpError(409, 'conflict', message);
 
 export function registerErrorHandler(app: FastifyInstance) {
@@ -34,14 +35,16 @@ export function registerErrorHandler(app: FastifyInstance) {
       return reply.code(400).send({ error: 'validation', message });
     }
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-      return reply.code(409).send({ error: 'conflict', message: 'Aynı adla bir kayıt zaten var' });
+      return reply
+        .code(409)
+        .send({ error: 'conflict', message: 'An item with the same name already exists' });
     }
     const e = err as { statusCode?: number; message?: string };
     const status = e.statusCode ?? 500;
     if (status >= 500) request.log.error(err);
     return reply.code(status).send({
       error: status >= 500 ? 'internal' : 'bad_request',
-      message: status >= 500 ? 'Beklenmeyen hata' : (e.message ?? 'Geçersiz istek'),
+      message: status >= 500 ? 'Unexpected error' : (e.message ?? 'Invalid request'),
     });
   });
 }

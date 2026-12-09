@@ -46,9 +46,9 @@ const projectParams = z.object({ projectId: z.uuid() });
 const idParams = z.object({ id: z.uuid() });
 const nameBody = z.object({ name: configNameSchema });
 const conflict = (name: string | undefined) =>
-  new HttpError(409, 'conflict', `"${name ?? ''}" adı zaten kullanılıyor`);
+  new HttpError(409, 'conflict', `The name "${name ?? ''}" is already in use`);
 const inUse = (what: string) =>
-  new HttpError(409, 'in_use', `${what} kullanımda; silinemez, pasife alınabilir`);
+  new HttpError(409, 'in_use', `${what} is in use; it cannot be deleted but can be deactivated`);
 
 export function issueSettingsRoutes({ db, users }: { db: PrismaClient; users: UserStore }) {
   return async (app: FastifyInstance) => {
@@ -110,7 +110,7 @@ export function issueSettingsRoutes({ db, users }: { db: PrismaClient; users: Us
           throw new HttpError(
             400,
             'required_status',
-            `${missing.map((s) => ISSUE_STATUS_LABELS[s]).join(', ')} durumu kapatılamaz`,
+            `The ${missing.map((s) => ISSUE_STATUS_LABELS[s]).join(', ')} status cannot be turned off`,
           );
         await change(
           'issue.statuses.update',
@@ -155,7 +155,7 @@ export function issueSettingsRoutes({ db, users }: { db: PrismaClient; users: Us
         const cat = await db.issueRootCauseCategory.findUnique({
           where: { id: request.params.id },
         });
-        if (!cat) throw notFound('Kategori');
+        if (!cat) throw notFound('Category');
         const { change } = await admin(request, cat.projectId);
         const { name } = request.body;
         const id = randomUUID();
@@ -189,7 +189,7 @@ export function issueSettingsRoutes({ db, users }: { db: PrismaClient; users: Us
       const path =
         kind === 'category' ? '/issue-root-cause-categories/:id' : '/issue-root-causes/:id';
       const entity = kind === 'category' ? 'issue_root_cause_category' : 'issue_root_cause';
-      const label = kind === 'category' ? 'Kategori' : 'Kök neden';
+      const label = kind === 'category' ? 'Category' : 'Root cause';
 
       r.patch(
         path,
@@ -236,7 +236,7 @@ export function issueSettingsRoutes({ db, users }: { db: PrismaClient; users: Us
             const used = await tx.issue.count({
               where: kind === 'category' ? { rootCause: { categoryId: id } } : { rootCauseId: id },
             });
-            if (used) throw inUse(label);
+            if (used) throw inUse(`The ${label.toLowerCase()}`);
             if (kind === 'category') await tx.issueRootCauseCategory.delete({ where: { id } });
             else await tx.issueRootCause.delete({ where: { id } });
           },
@@ -285,14 +285,14 @@ export function issueSettingsRoutes({ db, users }: { db: PrismaClient; users: Us
       async (request) => {
         const { id } = request.params;
         const field = await db.issueCustomField.findUnique({ where: { id } });
-        if (!field) throw notFound('Alan');
+        if (!field) throw notFound('Field');
         const { change } = await admin(request, field.projectId);
         const { name, options, active } = request.body;
         if (options !== undefined) {
           if (!isListKind(field.kind as 'list'))
-            throw new HttpError(400, 'invalid_options', 'Yalnızca liste alanının seçenekleri olur');
+            throw new HttpError(400, 'invalid_options', 'Only a list field has options');
           if (!options.length)
-            throw new HttpError(400, 'invalid_options', 'Liste alanı en az bir seçenek ister');
+            throw new HttpError(400, 'invalid_options', 'A list field needs at least one option');
         }
         await change(
           'issue.custom_field.update',
@@ -322,7 +322,7 @@ export function issueSettingsRoutes({ db, users }: { db: PrismaClient; users: Us
       async (request, reply) => {
         const { id } = request.params;
         const field = await db.issueCustomField.findUnique({ where: { id } });
-        if (!field) throw notFound('Alan');
+        if (!field) throw notFound('Field');
         const { change } = await admin(request, field.projectId);
         await change(
           'issue.custom_field.delete',
@@ -334,12 +334,13 @@ export function issueSettingsRoutes({ db, users }: { db: PrismaClient; users: Us
               where: { category: { projectId: field.projectId } },
               select: { fields: true },
             });
-            if (types.some((t) => typeFields(t.fields).custom.includes(id))) throw inUse('Alan');
+            if (types.some((t) => typeFields(t.fields).custom.includes(id)))
+              throw inUse('The field');
             const issues = await tx.issue.findMany({
               where: { record: { projectId: field.projectId } },
               select: { custom: true },
             });
-            if (issues.some((i) => id in customValues(i.custom))) throw inUse('Alan');
+            if (issues.some((i) => id in customValues(i.custom))) throw inUse('The field');
             await tx.issueCustomField.delete({ where: { id } });
           },
         );
@@ -356,7 +357,7 @@ export function issueSettingsRoutes({ db, users }: { db: PrismaClient; users: Us
         include: { category: { select: { projectId: true } } },
       });
       if (!type || type.category.projectId !== projectId)
-        throw new HttpError(400, 'invalid_type', 'Issue tipi bulunamadı');
+        throw new HttpError(400, 'invalid_type', 'Issue type not found');
       if (t.rootCauseId) await assertRootCause(tx, projectId, t.rootCauseId);
       mergeCustomValues(
         {},
@@ -411,7 +412,7 @@ export function issueSettingsRoutes({ db, users }: { db: PrismaClient; users: Us
       async (request) => {
         const { id } = request.params;
         const row = await db.issueTemplate.findUnique({ where: { id } });
-        if (!row) throw notFound('Şablon');
+        if (!row) throw notFound('Template');
         const { change } = await admin(request, row.projectId);
         // Verilen alanlar var olanın üzerine; birleşik içerik yeniden doğrulanır
         const given = Object.fromEntries(
@@ -438,7 +439,7 @@ export function issueSettingsRoutes({ db, users }: { db: PrismaClient; users: Us
     r.delete('/issue-templates/:id', { schema: { params: idParams } }, async (request, reply) => {
       const { id } = request.params;
       const row = await db.issueTemplate.findUnique({ where: { id } });
-      if (!row) throw notFound('Şablon');
+      if (!row) throw notFound('Template');
       const { change } = await admin(request, row.projectId);
       await change(
         'issue.template.delete',

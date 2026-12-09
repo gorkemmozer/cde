@@ -27,7 +27,7 @@ export function createObjectStore(s3: S3Client): ObjectStore {
   return {
     async get(bucket, key) {
       const r = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
-      if (!r.Body) throw new Error(`Boş nesne: ${bucket}/${key}`);
+      if (!r.Body) throw new Error(`Empty object: ${bucket}/${key}`);
       return r.Body.transformToByteArray();
     },
     async put(bucket, key, body, contentType) {

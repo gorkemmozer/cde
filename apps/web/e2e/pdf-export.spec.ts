@@ -103,7 +103,7 @@ test('editor PDF seçer; tek dosya işaretlemeli PDF, birden çoğu ZIP iner', a
     page.waitForEvent('download'),
     modal.getByRole('button', { name: 'Export' }).click(),
   ]);
-  expect(zip.suggestedFilename()).toMatch(/^Dışa aktarılan_\d{8}_\d{2}\.\d{2}\.zip$/);
+  expect(zip.suggestedFilename()).toMatch(/^Export_\d{8}_\d{2}\.\d{2}\.zip$/);
   const zipBytes = await readFile((await zip.path()) ?? '');
   expect(zipBytes.includes(Buffer.from(A))).toBe(true);
   expect(zipBytes.includes(Buffer.from(B))).toBe(true);

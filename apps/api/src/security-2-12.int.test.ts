@@ -194,14 +194,14 @@ describe('Bulgu 1: BCF içe aktarma yalnızca görünen ve düzenlenebilen Issue
       file,
     });
     expect(pre.body.topics[0].existing).toBeNull();
-    expect(pre.body.topics[0].error).toContain('çakışıyor');
+    expect(pre.body.topics[0].error).toContain('clashes');
     const imp = await call('mert', 'POST', `/versions/${model.latestVersion.id}/bcf/import`, {
       file,
       topics: [hidden.id],
     });
     expect(imp.body.updated).toEqual([]);
     expect(imp.body.created).toEqual([]);
-    expect(imp.body.failed[0].message).toContain('çakışıyor');
+    expect(imp.body.failed[0].message).toContain('clashes');
     const after = (await call('admin', 'GET', `/issues/${hidden.id}`)).body;
     expect(after.issue.title).toBe('Gizli tip kaydı');
     expect(after.issue.status).toBe('open');

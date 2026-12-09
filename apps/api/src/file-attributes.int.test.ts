@@ -290,7 +290,7 @@ describe('değerler', () => {
 
   it('ayrıntılar: öznitelikler, işaretleme ve Issue sayıları, düzenleme yetkisi', async () => {
     const d = (await call('deniz', 'GET', `/documents/${mine.id}/details`)).body as DocumentDetails;
-    expect(d.path.map((p) => p.name)).toEqual(['Proje Dosyaları', 'Paftalar']);
+    expect(d.path.map((p) => p.name)).toEqual(['Project Files', 'Paftalar']);
     expect(d.attributes.map((a) => [a.name, a.required, a.value])).toEqual([
       ['Disiplin', true, 'ELK'],
       ['Not', false, null],

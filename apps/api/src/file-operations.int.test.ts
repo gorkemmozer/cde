@@ -391,7 +391,7 @@ describe('klasör işlemleri', () => {
     ]);
     const clash = await call('admin', 'POST', '/folders', { parentId: folderA, name: 'B' });
     expect(clash.status).toBe(409);
-    expect(clash.body.message).toContain('silinenlerde');
+    expect(clash.body.message).toContain('in deleted items');
 
     expect((await call('editor', 'POST', `/folders/${folderB}/restore`)).status).toBe(403);
     expect((await call('admin', 'POST', `/folders/${folderB}/restore`)).status).toBe(204);

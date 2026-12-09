@@ -48,12 +48,12 @@ const worker = new Worker(
   async (job) => {
     const data = convertJobSchema.parse(job.data);
     const finalAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
-    log(`başladı: ${data.kind} ${data.versionId} (deneme ${job.attemptsMade + 1})`);
+    log(`started: ${data.kind} ${data.versionId} (attempt ${job.attemptsMade + 1})`);
     return processConvert(deps, data, { finalAttempt });
   },
   { connection, concurrency: config.WORKER_CONCURRENCY },
 );
-worker.on('failed', (job, err) => console.error(`[convert] başarısız: ${job?.id}: ${err.message}`));
+worker.on('failed', (job, err) => console.error(`[convert] failed: ${job?.id}: ${err.message}`));
 
 // Kaybolan işler için periyodik tarama
 const queue = new Queue<ConvertJob>(QUEUES.convert, { connection });
@@ -62,15 +62,15 @@ const enqueue = async (job: ConvertJob) => {
 };
 const sweep = () =>
   sweepPending(db, enqueue)
-    .then((n) => n > 0 && log(`${n} bekleyen türev yeniden kuyruklandı`))
+    .then((n) => n > 0 && log(`${n} pending derivatives requeued`))
     .catch((err: unknown) => console.error('[sweep]', err));
 const sweepUploads = () =>
   sweepStaleUploads(db, (key, id) => store.abortMultipart(config.S3_BUCKET_FILES, key, id))
-    .then((n) => n > 0 && console.log(`[uploads] ${n} yarım yükleme temizlendi`))
+    .then((n) => n > 0 && console.log(`[uploads] ${n} stale uploads cleaned up`))
     .catch((err: unknown) => console.error('[uploads]', err));
 const backfill = () =>
   backfillDerivativeMeta(deps)
-    .then((n) => n && log(`yan bilgi tamamlandı: ${n} türev`))
+    .then((n) => n && log(`metadata completed: ${n} derivatives`))
     .catch((err: unknown) => console.error('[backfill]', err));
 const sweepAll = () => Promise.all([sweep(), sweepUploads(), backfill()]);
 void sweepAll();
@@ -88,7 +88,7 @@ function startEmail() {
     },
     { connection, concurrency: 2 },
   );
-  w.on('failed', (job, err) => console.error(`[email] başarısız: ${job?.id}: ${err.message}`));
+  w.on('failed', (job, err) => console.error(`[email] failed: ${job?.id}: ${err.message}`));
   const q = new Queue<EmailJob>(QUEUES.email, { connection });
   const sweepEmails = () =>
     sweepPendingEmails(db, async (notificationId) => {
@@ -98,13 +98,13 @@ function startEmail() {
         { ...EMAIL_JOB_OPTIONS, jobId: emailJobId({ notificationId }) },
       );
     })
-      .then((n) => n > 0 && console.log(`[email] ${n} bekleyen e-posta yeniden kuyruklandı`))
+      .then((n) => n > 0 && console.log(`[email] ${n} pending emails requeued`))
       .catch((err: unknown) => console.error('[email]', err));
   // Günlük özet (2.11b): 10 dakikada bir bakılır; kişinin özet saatinde bir kez gönderilir
   const digests = () =>
     sendDigests(db, sender, config.APP_URL)
-      .then((n) => n > 0 && console.log(`[email] ${n} günlük özet gönderildi`))
-      .catch((err: unknown) => console.error('[email] özet', err));
+      .then((n) => n > 0 && console.log(`[email] ${n} daily summaries sent`))
+      .catch((err: unknown) => console.error('[email] summary', err));
   void sweepEmails();
   void digests();
   const timer = setInterval(() => {
@@ -114,11 +114,11 @@ function startEmail() {
     void digests();
   }, 10 * 60_000);
   console.log(
-    `[email] "${QUEUES.email}" kuyruğu dinleniyor (${config.SMTP_HOST}:${config.SMTP_PORT})`,
+    `[email] "${QUEUES.email}" queue listening (${config.SMTP_HOST}:${config.SMTP_PORT})`,
   );
   return { worker: w, queue: q, timer, digestTimer };
 }
-if (!email) console.log('[email] SMTP_HOST yok: e-posta bildirimi kapalı');
+if (!email) console.log('[email] SMTP_HOST not set: email notifications are off');
 
 const shutdown = async () => {
   clearInterval(sweepTimer);
@@ -138,4 +138,4 @@ const shutdown = async () => {
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
-log(`"${QUEUES.convert}" kuyruğu dinleniyor (eşzamanlılık ${config.WORKER_CONCURRENCY})`);
+log(`"${QUEUES.convert}" queue listening (concurrency ${config.WORKER_CONCURRENCY})`);

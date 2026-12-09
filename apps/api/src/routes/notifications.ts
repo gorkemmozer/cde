@@ -71,7 +71,7 @@ export function notificationRoutes(db: PrismaClient, users: UserStore) {
           const exists = await db.notification.count({
             where: { id: request.params.id, userId: actor.id },
           });
-          if (!exists) throw notFound('Bildirim');
+          if (!exists) throw notFound('Notification');
         }
         return reply.code(204).send();
       },

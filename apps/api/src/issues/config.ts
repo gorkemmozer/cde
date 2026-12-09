@@ -190,9 +190,9 @@ export async function assertRootCause(db: Db, projectId: string, id: string) {
     include: { category: true },
   });
   if (!cause || cause.category.projectId !== projectId)
-    throw badRequest('invalid_root_cause', 'Kök neden bulunamadı');
+    throw badRequest('invalid_root_cause', 'Root cause not found');
   if (!cause.active || !cause.category.active)
-    throw badRequest('inactive_root_cause', 'Bu kök neden pasif');
+    throw badRequest('inactive_root_cause', 'This root cause is inactive');
   return cause.name;
 }
 
@@ -212,11 +212,12 @@ export function mergeCustomValues(
   for (const [id, value] of Object.entries(input)) {
     const field = customFields.find((f) => f.id === id);
     if (!field || !fields.custom.includes(id))
-      throw badRequest('invalid_field', 'Özel alan bu tipte yok');
+      throw badRequest('invalid_field', 'The custom field is not used by this type');
     const before = current[id] ?? null;
     if (value === null) out.delete(id);
     else {
-      if (!field.active) throw badRequest('inactive_field', `"${field.name}" alanı pasif`);
+      if (!field.active)
+        throw badRequest('inactive_field', `The "${field.name}" field is inactive`);
       const err = validateCustomValue(field, value);
       if (err) throw badRequest('invalid_field', err);
       out.set(id, value);

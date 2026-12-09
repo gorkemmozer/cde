@@ -114,17 +114,18 @@ afterAll(async () => {
 });
 
 describe('kategori ve tipler', () => {
-  it('varsayılan Türkçe liste kurulur (Türkçe sıralı); eşzamanlı ilk istekte tekrar oluşmaz', async () => {
+  it('varsayılan liste kurulur (Türkçe sıralamayla); eşzamanlı ilk istekte tekrar oluşmaz', async () => {
     const [a, b] = await Promise.all([
       call('ali', 'GET', `/projects/${project.id}/issue-types`),
       call('can', 'GET', `/projects/${project.id}/issue-types`),
     ]);
     expect(a.status).toBe(200);
     const cats = a.body as IssueCategory[];
-    expect(cats.map((c) => c.name)).toEqual(['İSG', 'Kalite', 'Saha', 'Tasarım']);
+    expect(cats.map((c) => c.name)).toEqual(['Design', 'Health and safety', 'Quality', 'Site']);
     expect(b.body).toHaveLength(4);
     typeId =
-      cats.find((c) => c.name === 'Kalite')?.types.find((t) => t.name === 'Eksik iş')?.id ?? '';
+      cats.find((c) => c.name === 'Quality')?.types.find((t) => t.name === 'Incomplete work')?.id ??
+      '';
     expect(typeId).not.toBe('');
   });
 
@@ -185,7 +186,7 @@ describe('oluşturma ve görünürlük', () => {
       number: 1,
       status: 'open',
       priority: 'high',
-      type: { name: 'Eksik iş', category: 'Kalite' },
+      type: { name: 'Incomplete work', category: 'Quality' },
       assignee: { principalType: 'company', name: `IS A ${run}` },
       can: { edit: true, comment: true, publish: false },
     });

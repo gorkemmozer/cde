@@ -39,11 +39,11 @@ export function CreateProjectModal({ opened, onClose }: { opened: boolean; onClo
   };
 
   return (
-    <Modal opened={opened} onClose={close} title="Yeni proje">
+    <Modal opened={opened} onClose={close} title="New project">
       <form onSubmit={submit} noValidate>
         <Stack>
           <TextInput
-            label="Proje adı"
+            label="Project name"
             required
             data-autofocus
             value={values.name}
@@ -54,8 +54,9 @@ export function CreateProjectModal({ opened, onClose }: { opened: boolean; onClo
             }}
           />
           <TextInput
-            label="Proje kodu"
-            description="Kısa ve benzersiz, ör. BLG-01"
+            label="Project code"
+            classNames={{ input: 'apc-mono' }}
+            description="Short and unique, e.g. BLG-01. Used in file names and exports."
             required
             value={values.code}
             error={errors.code}
@@ -67,7 +68,7 @@ export function CreateProjectModal({ opened, onClose }: { opened: boolean; onClo
             }}
           />
           <Textarea
-            label="Açıklama"
+            label="Description"
             autosize
             minRows={2}
             value={values.description}
@@ -79,10 +80,10 @@ export function CreateProjectModal({ opened, onClose }: { opened: boolean; onClo
           <ErrorAlert error={create.error} />
           <Group justify="flex-end">
             <Button variant="default" onClick={close}>
-              Vazgeç
+              Cancel
             </Button>
             <Button type="submit" loading={create.isPending}>
-              Oluştur
+              Create project
             </Button>
           </Group>
         </Stack>

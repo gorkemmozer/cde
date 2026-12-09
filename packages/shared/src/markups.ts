@@ -46,7 +46,7 @@ export const markupShapeSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('text'),
     points: z.array(point).length(2),
-    text: z.string().trim().min(1, 'Metin boş olamaz').max(MAX_MARKUP_TEXT),
+    text: z.string().trim().min(1, 'Text cannot be empty').max(MAX_MARKUP_TEXT),
   }),
   /** Damga (2.10e): yalnızca `POST /versions/:id/stamps` ile oluşur, içeriği değişmez */
   z.object({
@@ -57,7 +57,7 @@ export const markupShapeSchema = z.discriminatedUnion('kind', [
 ]);
 export type MarkupShape = z.infer<typeof markupShapeSchema>;
 
-const hex = z.string().regex(/^#[0-9a-f]{6}$/i, 'Renk #rrggbb biçiminde olmalı');
+const hex = z.string().regex(/^#[0-9a-f]{6}$/i, 'Colour must be in #rrggbb format');
 /**
  * Kalınlık ve yazı boyutu PDF noktası (1/72 inç, ölçek 1) cinsinden: yakınlaştırmayla büyür.
  * Araç çubuğundaki değer ekran pikselidir; çizim anındaki ölçeğe bölünerek saklanır (büyük
@@ -91,7 +91,7 @@ export const updateMarkupSchema = z
     style: markupStyleSchema.optional(),
     published: z.boolean().optional(),
   })
-  .refine((b) => Object.values(b).some((v) => v !== undefined), 'Değişiklik yok');
+  .refine((b) => Object.values(b).some((v) => v !== undefined), 'No changes');
 export type UpdateMarkupInput = z.infer<typeof updateMarkupSchema>;
 
 export const markupSchema = z.object({

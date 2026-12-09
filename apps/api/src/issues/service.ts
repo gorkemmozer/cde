@@ -243,7 +243,7 @@ export async function toIssues(db: Db, rows: IssueRow[], access: IssueAccess): P
     canFolder(folders.levels.get(folderId) ?? 'none', 'document.read');
   return rows.map((r) => {
     const issue = r.issue;
-    if (!issue) throw new Error(`Issue alanları yok: ${r.id}`);
+    if (!issue) throw new Error(`Issue fields missing: ${r.id}`);
     const state = issueState(r, access);
     const ref = (p: { principalType: PrincipalType; principalId: string }) => ({
       principalType: p.principalType as 'member' | 'role' | 'company',
@@ -329,7 +329,7 @@ export async function resolvePlacement(
     },
   });
   if (!version || version.document.deletedAt || version.document.projectId !== projectId)
-    throw notFound('Dosya');
+    throw notFound('File');
   const { level } = await requireDocumentAccess(db, actor, version.document.folderId);
   const file = { documentId: version.document.id, versionId: version.id, kind: input.kind, level };
   const label = `${version.document.name} v${version.number}`;
@@ -339,7 +339,7 @@ export async function resolvePlacement(
       throw new HttpError(
         400,
         'not_placeable',
-        'Bu dosya 3B görüntülenemez; Issue yerleştirilemez',
+        'This file cannot be viewed in 3D; the Issue cannot be placed',
       );
     const { point, camera, guid } = input;
     return {
@@ -352,7 +352,7 @@ export async function resolvePlacement(
     };
   }
   if (!isBrowserViewable(version.document.name))
-    throw new HttpError(400, 'not_placeable', 'Issue yalnızca PDF paftaya yerleştirilebilir');
+    throw new HttpError(400, 'not_placeable', 'An Issue can only be placed on a PDF sheet');
   return {
     ...file,
     page: input.page,

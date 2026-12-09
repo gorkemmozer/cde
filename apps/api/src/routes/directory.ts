@@ -44,7 +44,7 @@ export function directoryRoutes(db: PrismaClient, users: UserStore) {
         const { name, trade, address } = request.body;
         const nameSearch = searchKey(name);
         if (await db.company.findUnique({ where: { nameSearch }, select: { id: true } })) {
-          throw conflict(`"${name}" adlı bir şirket zaten var`);
+          throw conflict(`A company named "${name}" already exists`);
         }
         const company = await db.$transaction(async (tx) => {
           const c = await tx.company.create({
@@ -79,7 +79,7 @@ export function directoryRoutes(db: PrismaClient, users: UserStore) {
         const { name } = request.body;
         const nameSearch = searchKey(name);
         if (await db.role.findUnique({ where: { nameSearch }, select: { id: true } })) {
-          throw conflict(`"${name}" adlı bir rol zaten var`);
+          throw conflict(`A role named "${name}" already exists`);
         }
         const role = await db.$transaction(async (tx) => {
           const created = await tx.role.create({

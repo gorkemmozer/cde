@@ -71,7 +71,7 @@ describe('bildirim zili', () => {
     const bell = await screen.findByRole('button', { name: 'Notifications (1 unread)' });
     await userEvent.click(bell);
     const items = await screen.findAllByTestId('notification');
-    expect(items[0]).toHaveTextContent('Ali Veli – Issue #12 "Sızıntı" size atandı');
+    expect(items[0]).toHaveTextContent('Ali Veli assigned Issue #12 “Sızıntı” to you');
     expect(items.map((i) => i.dataset.unread)).toEqual(['true', 'false']);
     expect(screen.getByText('Email settings')).toBeInTheDocument();
     await userEvent.click(screen.getByText('Mark all as read'));

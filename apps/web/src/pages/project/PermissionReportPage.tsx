@@ -27,7 +27,7 @@ export function PermissionReportPage() {
     const url = URL.createObjectURL(new Blob([toCsv(r)], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${project.code}-yetki-raporu.csv`;
+    a.download = `${project.code}-permission-report.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };

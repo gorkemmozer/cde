@@ -22,7 +22,7 @@ test.describe('oturum açma', () => {
   test('giriş yap → proje listesini gör', async ({ page }) => {
     await login(page, 'editor');
 
-    await expect(page.getByRole('heading', { name: 'Projeler' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
     // Ad /me uç noktasından gelir: token API'de doğrulanıp kullanıcı kaydı oluşturulmuştur.
     await expect(page.getByTestId('current-user')).toHaveText('Mehmet Düzenleyici');
     // Giriş dönüş parametreleri adres çubuğunda kalmaz.
@@ -44,7 +44,7 @@ test.describe('oturum açma', () => {
     await expect(page.locator('#username')).toHaveAttribute('aria-invalid', 'true');
     // Tek ileti: kullanıcı adının mı parolanın mı yanlış olduğu söylenmez
     await expect(page.getByRole('alert')).toHaveText('Username or password is incorrect.');
-    await expect(page.getByRole('heading', { name: 'Projeler' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toHaveCount(0);
   });
 
   test('çıkış yapınca oturum kapanır ve tekrar giriş istenir', async ({ page }) => {

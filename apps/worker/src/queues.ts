@@ -7,7 +7,7 @@ import { Redis } from 'ioredis';
 export function createRedis(url: string): Redis {
   const protocol = new URL(url).protocol;
   if (protocol !== 'redis:' && protocol !== 'rediss:') {
-    throw new Error(`Geçersiz Redis URL protokolü: ${protocol}`);
+    throw new Error(`Invalid Redis URL protocol: ${protocol}`);
   }
   return new Redis(url, { maxRetriesPerRequest: null, lazyConnect: true });
 }

@@ -49,11 +49,11 @@ describe('loadConfig', () => {
 
   it('üretimde geliştirme sırları, parolasız Redis ve http adresler reddedilir', () => {
     for (const [override, message] of [
-      [{ S3_SECRET_KEY: 'cde-dev-secret' }, /S3 anahtarları/],
-      [{ DATABASE_URL: 'postgresql://cde:cde@postgres:5432/cde' }, /DATABASE_URL parolası/],
-      [{ REDIS_URL: 'redis://redis:6379' }, /REDIS_URL parolası/],
-      [{ OIDC_ISSUER: 'http://auth.ornek.com/realms/cde' }, /OIDC_ISSUER https değil/],
-      [{ S3_PUBLIC_ENDPOINT: 'http://dosya.ornek.com' }, /S3_PUBLIC_ENDPOINT https değil/],
+      [{ S3_SECRET_KEY: 'cde-dev-secret' }, /S3 keys/],
+      [{ DATABASE_URL: 'postgresql://cde:cde@postgres:5432/cde' }, /DATABASE_URL password/],
+      [{ REDIS_URL: 'redis://redis:6379' }, /REDIS_URL has no password/],
+      [{ OIDC_ISSUER: 'http://auth.ornek.com/realms/cde' }, /OIDC_ISSUER is not https/],
+      [{ S3_PUBLIC_ENDPOINT: 'http://dosya.ornek.com' }, /S3_PUBLIC_ENDPOINT is not https/],
     ] as const)
       expect(() => loadConfig({ ...prod, ...override }), String(message)).toThrow(message);
   });

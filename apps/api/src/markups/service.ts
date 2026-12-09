@@ -133,16 +133,21 @@ export async function assertLinkableMarkups(
     throw new HttpError(
       400,
       'markup_needs_placement',
-      "İşaretleme yalnızca paftaya yerleştirilen Issue'ya bağlanır",
+      'A markup can only be linked to an Issue placed on a sheet',
     );
   const rows = await db.markup.findMany({ where: { id: { in: ids } } });
   for (const id of ids) {
     const m = rows.find((r) => r.id === id);
     if (!m || !canMarkup(level, markupState(m, actor.id), 'view'))
-      throw new HttpError(400, 'invalid_markup', 'İşaretleme bulunamadı');
+      throw new HttpError(400, 'invalid_markup', 'Markup not found');
     if (m.versionId !== placement.versionId || m.page !== placement.page)
-      throw new HttpError(400, 'invalid_markup', 'İşaretleme Issue ile aynı paftada olmalı');
-    if (m.issueId) throw new HttpError(409, 'markup_linked', "İşaretleme zaten bir Issue'ya bağlı");
+      throw new HttpError(
+        400,
+        'invalid_markup',
+        'The markup must be on the same sheet as the Issue',
+      );
+    if (m.issueId)
+      throw new HttpError(409, 'markup_linked', 'The markup is already linked to an Issue');
     if (!canMarkup(level, markupState(m, actor.id), 'edit')) throw forbidden();
   }
 }
@@ -155,5 +160,5 @@ export async function linkMarkups(tx: Tx, issueId: string, ids: string[]) {
     data: { issueId, published: true },
   });
   if (count !== new Set(ids).size)
-    throw new HttpError(409, 'markup_linked', "İşaretleme zaten bir Issue'ya bağlı");
+    throw new HttpError(409, 'markup_linked', 'The markup is already linked to an Issue');
 }

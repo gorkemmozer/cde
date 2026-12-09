@@ -30,11 +30,11 @@ export const fileAttributeSchema = z.object({
 });
 export type FileAttribute = z.infer<typeof fileAttributeSchema>;
 
-const nameSchema = z.string().trim().min(1, 'Ad boş olamaz').max(100);
+const nameSchema = z.string().trim().min(1, 'Name cannot be empty').max(100);
 const optionsSchema = z
-  .array(z.string().trim().min(1, 'Değer boş olamaz').max(100))
+  .array(z.string().trim().min(1, 'Value cannot be empty').max(100))
   .max(FILE_ATTRIBUTE_OPTIONS_MAX)
-  .refine((o) => new Set(o).size === o.length, 'Değerler benzersiz olmalı');
+  .refine((o) => new Set(o).size === o.length, 'Values must be unique');
 const descriptionSchema = z.string().trim().max(500).nullable();
 
 export const createFileAttributeSchema = z
@@ -45,7 +45,7 @@ export const createFileAttributeSchema = z
     description: descriptionSchema.default(null),
   })
   .refine((a) => a.kind !== 'list' || a.options.length > 0, {
-    message: 'Açılır liste en az bir değer ister',
+    message: 'A dropdown needs at least one value',
     path: ['options'],
   });
 export type CreateFileAttributeInput = z.input<typeof createFileAttributeSchema>;
@@ -53,7 +53,7 @@ export type CreateFileAttributeInput = z.input<typeof createFileAttributeSchema>
 export const updateFileAttributeSchema = z
   .object({ name: nameSchema, options: optionsSchema, description: descriptionSchema })
   .partial()
-  .refine((v) => Object.keys(v).length > 0, 'Değişiklik yok');
+  .refine((v) => Object.keys(v).length > 0, 'No changes');
 export type UpdateFileAttributeInput = z.infer<typeof updateFileAttributeSchema>;
 
 /** Değer türüne uygun mu; değilse Türkçe ileti */
@@ -61,7 +61,7 @@ export function validateAttributeValue(
   attr: Pick<FileAttribute, 'name' | 'kind' | 'options'>,
   value: string,
 ) {
-  const bad = `"${attr.name}" için geçersiz değer`;
+  const bad = `Invalid value for "${attr.name}"`;
   switch (attr.kind) {
     case 'text':
       return value.length <= FILE_ATTRIBUTE_TEXT_MAX ? null : bad;
@@ -98,10 +98,7 @@ export const setFolderAttributesSchema = z.discriminatedUnion('inherit', [
     items: z
       .array(folderAttributeItemSchema)
       .max(FOLDER_ATTRIBUTES_MAX)
-      .refine(
-        (i) => new Set(i.map((x) => x.attributeId)).size === i.length,
-        'Öznitelik yinelenmiş',
-      ),
+      .refine((i) => new Set(i.map((x) => x.attributeId)).size === i.length, 'Duplicate attribute'),
   }),
 ]);
 export type SetFolderAttributesInput = z.infer<typeof setFolderAttributesSchema>;

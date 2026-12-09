@@ -121,6 +121,6 @@ export function registerAuth(app: FastifyInstance, opts: AuthOptions) {
 
 /** Korumalı rotada kullanıcıyı döndürür; auth hook'u çalışmadıysa programlama hatasıdır. */
 export function requireUser(user: AuthUser | null): AuthUser {
-  if (!user) throw new Error('requireUser: korumalı rotada kullanıcı yok');
+  if (!user) throw new Error('requireUser: no user on a protected route');
   return user;
 }

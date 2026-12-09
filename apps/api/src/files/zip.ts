@@ -95,7 +95,7 @@ export async function planZip(
   for (const id of new Set(input.documentIds)) {
     const doc = docs.find((d) => d.id === id);
     const version = doc?.versions[0];
-    if (!doc || !version || !visible(doc.folderId)) throw notFound('Dosya');
+    if (!doc || !version || !visible(doc.folderId)) throw notFound('File');
     if (!downloadable(doc.folderId)) throw forbidden();
     const values = input.nameAttributes.map((a) => {
       if (a.kind === 'custom')
@@ -130,7 +130,7 @@ export async function planZip(
     if (f.parentId) children.set(f.parentId, [...(children.get(f.parentId) ?? []), f.id]);
   for (const rootId of new Set(input.folderIds)) {
     const root = byId.get(rootId);
-    if (!root || !visible(rootId)) throw notFound('Klasör');
+    if (!root || !visible(rootId)) throw notFound('Folder');
     if (!downloadable(rootId)) throw forbidden();
     // Önce ağaç (yollar), sonra tek sorguda belgeler
     const tree: { id: string; path: string; kids: number }[] = [];
@@ -175,10 +175,10 @@ export async function planZip(
     throw new HttpError(
       400,
       'zip_too_large',
-      `Tek seferde en çok ${ZIP_LIMITS.files} dosya ve 10 GB indirilebilir (seçim: ${files.length} dosya, ${compactSize(totalBytes)})`,
+      `At most ${ZIP_LIMITS.files} files and 10 GB can be downloaded at a time (selected: ${files.length} files, ${compactSize(totalBytes)})`,
     );
   if (files.length === 0 && emptyDirs.length === 0)
-    throw new HttpError(400, 'nothing_to_download', 'İndirilecek dosya yok');
+    throw new HttpError(400, 'nothing_to_download', 'There are no files to download');
 
   const onlyFolder =
     input.documentIds.length === 0 && input.folderIds.length === 1

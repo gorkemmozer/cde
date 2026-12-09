@@ -64,21 +64,21 @@ const atRoot = (isAdmin: boolean, body: [number, unknown]) => ({
 describe('yetki bazlı görünürlük', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('"Yeni proje" yalnızca project-creator rolüne görünür; yönetici rozeti', async () => {
+  it('"New project" yalnızca project-creator rolüne görünür; yönetici rozeti', async () => {
     mockApi({
       'GET /api/me': [200, { ...ME, canCreateProjects: true }],
       'GET /api/projects': [200, [project(true)]],
     });
     const { unmount } = renderWithProviders(<AppRoutes />);
-    expect(await screen.findByRole('button', { name: 'Yeni proje' })).toBeInTheDocument();
-    expect(screen.getByText('Proje yöneticisi')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'New project' })).toBeInTheDocument();
+    expect(screen.getByText('Project admin')).toBeInTheDocument();
     unmount();
 
     mockApi({ 'GET /api/me': [200, ME], 'GET /api/projects': [200, [project(false)]] });
     renderWithProviders(<AppRoutes />);
     expect(await screen.findByText('Bulgari Bar')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Yeni proje' })).not.toBeInTheDocument();
-    expect(screen.queryByText('Proje yöneticisi')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New project' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Project admin')).not.toBeInTheDocument();
   });
 
   it('"Görüntüle + İndir" klasör ve dosya ekleyemez; "Oluştur + Yükle" ekler', async () => {

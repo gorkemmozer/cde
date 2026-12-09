@@ -28,7 +28,7 @@ describe('özel alan değerleri', () => {
     expect(validateCustomValue(field('date'), '02.12.2026')).not.toBeNull();
     expect(validateCustomValue(field('list', ['A', 'B']), 'B')).toBeNull();
     expect(validateCustomValue(field('list', ['A', 'B']), 'C')).toBe(
-      '"Blok" alanı için geçersiz değer',
+      'Invalid value for the "Blok" field',
     );
     expect(validateCustomValue(field('multilist', ['A', 'B']), ['A', 'B'])).toBeNull();
     expect(validateCustomValue(field('multilist', ['A', 'B']), ['A', 'A'])).not.toBeNull();

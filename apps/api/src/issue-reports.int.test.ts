@@ -315,14 +315,14 @@ describe('toplu silme ve geri yükleme', () => {
     expect(del.status).toBe(200);
     expect(del.body.done).toEqual([issues['Çatı sızıntısı']]);
     expect(del.body.failed.map((f: { message: string }) => f.message)).toEqual([
-      'Bu işlem için yetkiniz yok',
-      'Issue bulunamadı',
+      'You do not have permission to do this',
+      'Issue not found',
     ]);
     const restore = await call('mert', 'POST', `/projects/${project.id}/issues/bulk-restore`, {
       ids: [issues['Çatı sızıntısı'], issues['Zemin çatlağı']],
     });
     expect(restore.body.done).toEqual([issues['Çatı sızıntısı']]);
-    expect(restore.body.failed[0].message).toBe('Issue silinmemiş');
+    expect(restore.body.failed[0].message).toBe('The Issue is not deleted');
     expect(
       await db.recordActivity.count({
         where: {
@@ -355,7 +355,7 @@ describe('toplu silme ve geri yükleme', () => {
     const del = await call('can', 'POST', `/projects/${project.id}/issues/bulk-delete`, {
       ids: [foreign],
     });
-    expect(del.body.failed).toEqual([{ id: foreign, message: 'Issue bulunamadı' }]);
+    expect(del.body.failed).toEqual([{ id: foreign, message: 'Issue not found' }]);
     expect((await db.record.findUniqueOrThrow({ where: { id: foreign } })).deletedAt).toBeNull();
   });
 });

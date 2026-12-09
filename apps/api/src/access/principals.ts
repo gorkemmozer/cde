@@ -43,5 +43,5 @@ export async function assertPrincipal(db: Db, projectId: string, type: Principal
       }))) ||
     (type === 'role' && !!(await db.role.findUnique({ where: { id } }))) ||
     (type === 'company' && !!(await db.company.findUnique({ where: { id } })));
-  if (!exists) throw new HttpError(400, 'invalid_principal', 'Yetki hedefi bulunamadı');
+  if (!exists) throw new HttpError(400, 'invalid_principal', 'Permission target not found');
 }

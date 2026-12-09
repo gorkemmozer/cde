@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                                                                                                                                                |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Son güncelleme     | 2026-12-08                                                                                                                                                                                     |
-| Faz                | **Faz 3** (RFI; Faz 2'de 2.1/2.8 bekliyor)                                                                                                                                                     |
-| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–c, 2.12a–b, 3.1a–c, 3.1e, U1, U2a–d, U3a–b, U4, U5 (2.1 bekliyor)                                      |
-| **Sıradaki dilim** | **U6** API iletileri, bildirimler, e-posta ve ana sayfa; **3.1f** RFI pini, **3.2** Reviews (3.1d canlıya alırken). Açıklar: DWG kararı (ADR 0026) → 2.8, Revit BCF denemesi, 3B karşılaştırma |
-| `main`             | CI yeşil; birim 306, entegrasyon 279, e2e 97 (+ prod yığınına karşı)                                                                                                                           |
+|                    |                                                                                                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Son güncelleme     | 2026-12-09                                                                                                                                                    |
+| Faz                | **Faz 3** (RFI; Faz 2'de 2.1/2.8 bekliyor)                                                                                                                    |
+| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–c, 2.12a–b, 3.1a–c, 3.1e, U1, U2a–d, U3a–b, U4, U5, U6 (2.1 bekliyor) |
+| **Sıradaki dilim** | **3.1f** RFI pini, **3.2** Reviews (3.1d canlıya alırken). Açıklar: DWG kararı (ADR 0026) → 2.8, Revit BCF denemesi, 3B karşılaştırma                         |
+| `main`             | CI yeşil; birim 309, entegrasyon 279, e2e 97 (+ prod yığınına karşı)                                                                                          |
 
 ### Şu an çalışan özellikler
 
@@ -744,7 +744,7 @@ rapor üreticisinde de ayarla atlanır), diğerleri öldü.
 | U3b   | İşaretleme araç çubuğu, listesi ve paneli, damgalar, BCF içe aktarma; Issue pinleri (IssueMarker: sivri köşeli etiket, mono numara)                                                    | ✅    |
 | U4    | Keycloak giriş teması (SignInPage; geliştirme ve üretim realm'i birlikte)                                                                                                              | ✅    |
 | U5    | CommandPalette (Ctrl K: dosya, Issue, RFI, kişi)                                                                                                                                       | ✅    |
-| U6    | API ve paylaşılan şema iletileri, bildirim cümleleri ve e-postalar, ana sayfa (proje listesi, yeni proje) İngilizce                                                                    | ⏳    |
+| U6    | API ve paylaşılan şema iletileri, bildirim cümleleri ve e-postalar, ana sayfa (proje listesi, yeni proje) İngilizce                                                                    | ✅    |
 
 Her dilim kendi sayfalarının metinlerini İngilizceye çevirir, birim ve e2e testlerini günceller.
 
@@ -853,6 +853,18 @@ noktaları, istemcide `searchKey` ile süzülür), People ve her zaman sonda "Se
 (tam arama sayfası). Arama 2 karakterden sonra, 200 ms gecikmeyle (`usePaletteSearch`). Klavye:
 ↑/↓, Enter; erişilebilirlik `combobox` + `listbox`/`option`. Yeni API uç noktası yok: görünürlük
 mevcut uç noktalarda.
+
+**U6 notu:** Arayüz geçişinin son dilimi. API iletileri (`HttpError`, `notFound('File')` →
+"File not found", 409/400 iletileri), paylaşılan Zod doğrulama iletileri, worker günlükleri ve
+e-postalar İngilizce. Bildirim cümlesi türe göre ortak `recordNotificationText` (`@cde/shared`;
+zil, e-posta ve günlük özet aynı cümleyi kurar: "Ali assigned Issue #12 “Sızıntı” to you"),
+klasör bildirimi "Ali added 3 files to Paftalar"; e-posta konusu `[APC] …`, "Daily summary".
+Ürünün yeni projede kurduğu varsayılanlar da İngilizce (damga şablonu emsali): kök klasör
+"Project Files", Issue tip/kategorileri, kök nedenler, RFI tipi "General", ZIP adı `Export_…`;
+mevcut projelerin verisi değişmez. Ana sayfa APC düzeninde: `PageHeader` "Projects" (sayı,
+"New project"), "All / I administer" görünümü, ad/kod süzgeci (saf `pages/projects-list.ts`
+`filterProjects`, `projectDates`), proje kartları (kod karosu, "Project admin" rozeti, tür ve
+tarih aralığı), boş durumlar; yeni proje penceresi İngilizce.
 
 ### Faz 4 – Forms, Meetings, hub yönetimi, mobil, canlıya alma ⏳
 
@@ -1401,6 +1413,20 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      tıklama sırasında düğme değişip tık kaybolabilirdi. → `useMemo` ile yalnızca veri değişince.
 141. **Mutasyon "başka projenin sürümü" denetimini yakalamadı:** test rastgele kimlik kullandığı
      için istek o satıra hiç ulaşmıyordu. → kişinin gerçekten görebildiği başka projedeki PDF ile test.
+
+### 5.61 Dilim U6'da eklenenler
+
+305. **Düzenli ifadeyle dize taraması çevrilecek metinlerin bir kısmını kaçırdı** (aynı satırda
+     karışık tırnaklar, Türkçe harfi olmayan "Konu dosyada yok", "Tekrar dene", JSX metni) →
+     dizeler TypeScript derleyicisiyle çıkarılıp (`ts.createSourceFile`, StringLiteral/şablon/JSX)
+     bir İngilizce sözlükle karşılaştırıldı; sözlükte olmayan sözcükler tek tek incelendi. Ders:
+     çeviri denetimi sözdizimi ağacı + sözlükle yapılır.
+306. **Kayıt bildirimi tek kalıba ("Ali – Issue #12 "X" size atandı") oturmuyordu** → türe göre
+     cümle kuran ortak `recordNotificationText`; zil, e-posta ve özet aynı işlevi kullanır.
+307. **"… and 1 more files"** → `plural` yardımcı (e-posta listeleri), "1 notification" / "2
+     notifications".
+308. **Docker yine düştü (entegrasyon testleri bağlanamadı)** → `infra-up.sh` (konteynerleri
+     yeniden oluşturduğu için Keycloak tema bağlaması da düzelir, ders 304).
 
 ### 5.60 Dilim U5'te eklenenler
 

@@ -7,8 +7,7 @@ import {
 import type { Document, Prisma } from '@cde/db';
 import { forbidden, HttpError } from '../http/errors.js';
 
-const locked = () =>
-  new HttpError(423, 'locked', 'Dosya başka bir kullanıcı tarafından kilitlenmiş');
+const locked = () => new HttpError(423, 'locked', 'The file is locked by another user');
 
 /** ADR 0011 kuralını uygular: yetki yoksa 403, kilit başkasındaysa 423. */
 export function assertDocumentAction(
@@ -21,7 +20,7 @@ export function assertDocumentAction(
   if (decision === 'forbidden') throw forbidden();
   if (decision === 'locked') throw locked();
   if (decision === 'not_locked') {
-    throw new HttpError(409, 'not_locked', 'Dosya kilitli değil');
+    throw new HttpError(409, 'not_locked', 'The file is not locked');
   }
 }
 
@@ -31,8 +30,8 @@ export const nameTaken = (name: string, deleted: boolean) =>
     409,
     'conflict',
     deleted
-      ? `"${name}" adlı bir öğe silinenlerde duruyor; geri yükleyin veya başka bir ad verin`
-      : `"${name}" adlı bir öğe zaten var`,
+      ? `An item named "${name}" is in deleted items; restore it or choose another name`
+      : `An item named "${name}" already exists`,
   );
 
 /**

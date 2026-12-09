@@ -126,7 +126,8 @@ export function issueExportRoutes({
                 : detail
                   ? await issuesDetailPdf(data)
                   : await issuesSummaryPdf(data);
-          if (!file.length) throw new HttpError(500, 'report_failed', 'Rapor üretilemedi');
+          if (!file.length)
+            throw new HttpError(500, 'report_failed', 'The report could not be generated');
 
           await audit(db, {
             projectId,

@@ -134,7 +134,7 @@ export function folderRoutes(db: PrismaClient, users: UserStore) {
               for (const path of ordered) {
                 const parentId = ids.get(JSON.stringify(path.slice(0, -1)));
                 const name = path.at(-1);
-                if (!parentId || !name) throw new Error('Klasör yolu çözülemedi');
+                if (!parentId || !name) throw new Error('Could not resolve the folder path');
                 const existing = await tx.folder.findUnique({
                   where: { parentId_name: { parentId, name } },
                 });

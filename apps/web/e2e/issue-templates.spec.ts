@@ -58,11 +58,11 @@ test('yönetici şablon oluşturur ve bir üyenin görebildiği tipleri sınırl
   // Şablonda durum ve tarih yok
   await expect(modal.getByRole('combobox', { name: 'Issue status' })).toHaveCount(0);
   await expect(modal.getByLabel('Due date')).toHaveCount(0);
-  await pick(page, 'Issue type', 'Eksik iş');
+  await pick(page, 'Issue type', 'Incomplete work');
   await pick(page, 'Priority', 'High');
   await modal.getByRole('button', { name: 'Save' }).click();
   await expect(modal).toBeHidden();
-  await expect(page.getByTestId('issue-template-Islak hacim')).toContainText('Eksik iş');
+  await expect(page.getByTestId('issue-template-Islak hacim')).toContainText('Incomplete work');
 
   // Görüntüleyici yalnızca Kalite kategorisini görür
   await page.getByRole('button', { name: 'Zeynep Görüntüleyici visible types' }).click();
@@ -90,7 +90,7 @@ test('şablondan Issue açılır; oluşturan nedenle siler, yönetici geri yükl
   await dialog.getByRole('button', { name: 'Create' }).click();
 
   const drawer = page.getByRole('region', { name: 'Issue #1' });
-  await expect(drawer.getByTestId('issue-fields')).toContainText('Kalite › Eksik iş');
+  await expect(drawer.getByTestId('issue-fields')).toContainText('Quality › Incomplete work');
   await drawer.getByRole('button', { name: 'Delete', exact: true }).click();
   const confirm = page.getByRole('dialog', { name: 'Delete this issue?' });
   await confirm.getByLabel('Reason (optional)').fill('Mükerrer kayıt');
@@ -127,7 +127,7 @@ test('tipi görünmeyen Issue listede yok; yeni Issue yalnızca görünen tipler
   const config = await api<{
     categories: { name: string; types: { id: string; name: string }[] }[];
   }>(admin, 'GET', `/projects/${project.id}/issue-config`);
-  const design = config.categories.find((c) => c.name === 'Tasarım')?.types[0]?.id;
+  const design = config.categories.find((c) => c.name === 'Design')?.types[0]?.id;
   await api(admin, 'POST', `/projects/${project.id}/issues`, {
     title: 'Tasarım çakışması',
     typeId: design,
@@ -140,7 +140,7 @@ test('tipi görünmeyen Issue listede yok; yeni Issue yalnızca görünen tipler
   await expect(page.getByText('Tasarım çakışması')).toHaveCount(0);
   await page.getByRole('button', { name: 'Create issue' }).click();
   await page.getByRole('combobox', { name: 'Issue type' }).click();
-  await expect(page.getByRole('option', { name: 'Eksik iş' })).toBeVisible();
-  await expect(page.getByRole('option', { name: 'Tasarım hatası' })).toHaveCount(0);
+  await expect(page.getByRole('option', { name: 'Incomplete work' })).toBeVisible();
+  await expect(page.getByRole('option', { name: 'Design error' })).toHaveCount(0);
   await page.context().close();
 });

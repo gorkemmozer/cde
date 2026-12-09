@@ -77,6 +77,12 @@ U5 (2026-12-09): komut paleti yeni bir arama uç noktası eklemez; dosyalar proj
 RFI'lar mevcut liste uç noktalarıyla (görünürlük oralarda) gelir, eşleşme istemcide `searchKey`
 ile. Tam sonuç her zaman arama sayfasındadır.
 
+U6 (2026-12-09): ürünün kendiliğinden oluşturduğu veriler (yeni projenin kök klasörü "Project
+Files", varsayılan Issue tipleri ve kök nedenler, RFI tipi "General", ZIP adı) arayüz metni
+sayılır ve İngilizcedir; yönetici değiştirebilir. Var olan projelerdeki bu kayıtlar kullanıcı verisi
+gibi korunur, geçişte yeniden adlandırılmaz. Kayıt bildirim cümlesi tek yerde
+(`recordNotificationText`).
+
 ## Sonuçlar
 
 - Yeni arayüz öğesi tasarım sisteminin bileşenine göre kurulur (Mantine üzerinde, `apc-` sınıfları

@@ -106,7 +106,7 @@ export function toolRoutes(db: PrismaClient, users: UserStore) {
         const { principalType, principalId, level, issueTypes } = request.body;
         await requireProjectAccess(db, actor, projectId, 'member.manage');
         if (!(grantableToolLevels(tool) as string[]).includes(level)) {
-          throw new HttpError(400, 'invalid_level', 'Bu araç için geçersiz yetki seviyesi');
+          throw new HttpError(400, 'invalid_level', 'Invalid permission level for this tool');
         }
         const types = issueTypes ? [...new Set(issueTypes)] : issueTypes;
         if (types) {
@@ -114,7 +114,7 @@ export function toolRoutes(db: PrismaClient, users: UserStore) {
             where: { id: { in: types }, category: { projectId } },
           });
           if (own !== types.length)
-            throw new HttpError(400, 'invalid_type', 'Issue tipi bulunamadı');
+            throw new HttpError(400, 'invalid_type', 'Issue type not found');
         }
         // Verilmezse var olan tip görünürlüğü korunur; yeni girdi tüm tipleri görür
         const visibility =
@@ -163,7 +163,7 @@ export function toolRoutes(db: PrismaClient, users: UserStore) {
           const { count } = await tx.toolPermission.deleteMany({
             where: { projectId, tool, principalType, principalId },
           });
-          if (count === 0) throw notFound('Yetki');
+          if (count === 0) throw notFound('Permission');
           await audit(tx, {
             projectId,
             actorId: actor.id,

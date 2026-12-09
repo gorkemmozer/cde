@@ -28,10 +28,10 @@ const text = (max: number) => z.string().trim().max(max);
 
 export const stampElementSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('company') }),
-  z.object({ type: z.literal('title'), text: text(100).min(1, 'Damga başlığı zorunlu') }),
+  z.object({ type: z.literal('title'), text: text(100).min(1, 'Stamp title is required') }),
   z.object({
     type: z.literal('status'),
-    options: z.array(text(60).min(1)).min(1, 'En az bir onay durumu').max(10),
+    options: z.array(text(60).min(1)).min(1, 'At least one approval status').max(10),
   }),
   /** Boşsa yerleştirirken doldurulur */
   z.object({ type: z.literal('comments'), text: text(500) }),
@@ -45,10 +45,13 @@ export const stampElementsSchema = z
   .array(stampElementSchema)
   .min(1)
   .max(STAMP_ELEMENT_TYPES.length)
-  .refine((els) => new Set(els.map((e) => e.type)).size === els.length, 'Her öğe bir kez olabilir')
-  .refine((els) => els.some((e) => e.type === 'title'), 'Damga başlığı zorunlu');
+  .refine(
+    (els) => new Set(els.map((e) => e.type)).size === els.length,
+    'Each element can be used only once',
+  )
+  .refine((els) => els.some((e) => e.type === 'title'), 'Stamp title is required');
 
-const hex = z.string().regex(/^#[0-9a-f]{6}$/i, 'Renk #rrggbb biçiminde olmalı');
+const hex = z.string().regex(/^#[0-9a-f]{6}$/i, 'Colour must be in #rrggbb format');
 export const stampStyleSchema = z.object({
   color: hex,
   opacity: z.number().min(0.1).max(1),
@@ -74,7 +77,7 @@ export const DEFAULT_STAMP_ELEMENTS: StampElement[] = [
 ];
 
 const templateBody = {
-  name: text(100).min(1, 'Şablon adı zorunlu'),
+  name: text(100).min(1, 'Template name is required'),
   elements: stampElementsSchema,
   style: stampStyleSchema,
 };
@@ -84,7 +87,7 @@ export type CreateStampTemplateInput = z.infer<typeof createStampTemplateSchema>
 export const updateStampTemplateSchema = z
   .object(templateBody)
   .partial()
-  .refine((b) => Object.values(b).some((v) => v !== undefined), 'Değişiklik yok');
+  .refine((b) => Object.values(b).some((v) => v !== undefined), 'No changes');
 export type UpdateStampTemplateInput = z.infer<typeof updateStampTemplateSchema>;
 
 export const stampTemplateSchema = z.object({

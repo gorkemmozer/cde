@@ -42,15 +42,14 @@ export async function planPdfExport(
   });
   for (const d of docs)
     if (!isBrowserViewable(d.name))
-      throw new HttpError(400, 'not_pdf', `Yalnızca PDF dışa aktarılabilir: "${d.name}"`);
+      throw new HttpError(400, 'not_pdf', `Only PDFs can be exported: "${d.name}"`);
   const big = plan.files.find((f) => f.sizeBytes > PDF_EXPORT_LIMITS.fileBytes);
-  if (big)
-    throw new HttpError(400, 'export_too_large', `Dosya başına en çok 200 MB: "${big.path}"`);
+  if (big) throw new HttpError(400, 'export_too_large', `At most 200 MB per file: "${big.path}"`);
   if (plan.totalBytes > PDF_EXPORT_LIMITS.totalBytes)
     throw new HttpError(
       400,
       'export_too_large',
-      `Tek seferde en çok 1 GB dışa aktarılabilir (seçim: ${compactSize(plan.totalBytes)})`,
+      `At most 1 GB can be exported at a time (selected: ${compactSize(plan.totalBytes)})`,
     );
   return { ...plan, folderOf: new Map(docs.map((d) => [d.id, d.folderId])) };
 }

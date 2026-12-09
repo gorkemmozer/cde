@@ -77,7 +77,7 @@ const ids = (row: RfiRow, kind: string) =>
 /** Satırdan kural durumu */
 export function rfiState(row: RfiRow): RfiState {
   const rfi = row.rfi;
-  if (!rfi) throw new Error(`RFI alanları yok: ${row.id}`);
+  if (!rfi) throw new Error(`RFI fields missing: ${row.id}`);
   return {
     status: row.status as RfiStatus,
     holder: (rfi.holder as RfiHolder | null) ?? null,
@@ -136,7 +136,7 @@ export async function toRfis(db: Db, rows: RfiRow[], access: RfiAccess): Promise
   return rows.map((row, i) => {
     const s = states[i] as RfiState;
     const rfi = row.rfi;
-    if (!rfi) throw new Error(`RFI alanları yok: ${row.id}`);
+    if (!rfi) throw new Error(`RFI fields missing: ${row.id}`);
     const loc = rfi.locationId ? issueLocation(rfi.locationId, locations) : null;
     const roles = rfiRoles(s, access.subject, access.level);
     return {
@@ -268,7 +268,7 @@ export async function assertRfiPeople(
     ...(p.optionalReviewers ?? []),
   ];
   if ((p.reviewers?.length ?? 0) > RFI_LIMITS.reviewers)
-    throw new HttpError(400, 'too_many_reviewers', `En çok ${RFI_LIMITS.reviewers} inceleyen`);
+    throw new HttpError(400, 'too_many_reviewers', `At most ${RFI_LIMITS.reviewers} reviewers`);
   if (!all.length) return;
   const members = await db.projectMember.findMany({
     where: { projectId, userId: { in: [...new Set(all)] }, project: { archivedAt: null } },
@@ -287,12 +287,16 @@ export async function assertRfiPeople(
   const need = async (id: string | null | undefined, min: RfiLevel, what: string) => {
     if (!id) return;
     if (!rfiAtLeast(await levelOf(id), min))
-      throw new HttpError(400, 'invalid_participant', `${what} için kişinin RFI yetkisi yetmiyor`);
+      throw new HttpError(
+        400,
+        'invalid_participant',
+        `The person chosen as ${what} does not have enough RFI permission`,
+      );
   };
-  await need(p.managerId, 'manager', 'RFI yöneticisi');
-  await need(p.coordinatorId, 'coordinator', 'Koordinatör');
+  await need(p.managerId, 'manager', 'RFI manager');
+  await need(p.coordinatorId, 'coordinator', 'coordinator');
   for (const r of [...(p.reviewers ?? []), ...(p.optionalReviewers ?? [])])
-    await need(r, 'reviewer', 'İnceleyen');
+    await need(r, 'reviewer', 'reviewer');
 }
 
 export const ensureDefaultRfiType = async (db: PrismaClient, projectId: string) => {
@@ -303,8 +307,8 @@ export const ensureDefaultRfiType = async (db: PrismaClient, projectId: string) 
     await tx.rfiType.create({
       data: {
         projectId,
-        name: 'Genel',
-        nameSearch: 'genel',
+        name: 'General',
+        nameSearch: 'general',
         workflow: 'default',
         isDefault: true,
       },

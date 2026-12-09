@@ -155,7 +155,7 @@ export function rfiRoutes({
     const assertTypeFields = async (projectId: string, f: RfiTypeFields | undefined) => {
       if (!f?.custom.length) return;
       const n = await db.rfiCustomField.count({ where: { projectId, id: { in: f.custom } } });
-      if (n !== new Set(f.custom).size) throw badRequest('invalid_field', 'Özel alan bulunamadı');
+      if (n !== new Set(f.custom).size) throw badRequest('invalid_field', 'Custom field not found');
     };
 
     const assertTypePeople = async (
@@ -190,7 +190,7 @@ export function rfiRoutes({
         await assertTypeFields(projectId, b.fields);
         const created = await db.$transaction(async (tx) => {
           if ((await tx.rfiType.count({ where: { projectId } })) >= 200)
-            throw badRequest('too_many_types', 'En çok 200 RFI tipi');
+            throw badRequest('too_many_types', 'At most 200 RFI types');
           if (b.isDefault)
             await tx.rfiType.updateMany({ where: { projectId }, data: { isDefault: false } });
           const t = await tx.rfiType.create({
@@ -231,16 +231,18 @@ export function rfiRoutes({
       async (request) => {
         const actor = await getActor(request, users);
         const row = await db.rfiType.findUnique({ where: { id: request.params.id } });
-        if (!row) throw notFound('RFI tipi');
+        if (!row) throw notFound('RFI type');
         await requireRfiAdmin(actor, row.projectId).catch((err: unknown) => {
-          throw err instanceof HttpError && err.statusCode === 404 ? notFound('RFI tipi') : err;
+          throw err instanceof HttpError && err.statusCode === 404 ? notFound('RFI type') : err;
         });
         const b = request.body;
         if (b.defaults) await assertTypePeople(row.projectId, b.defaults);
         await assertTypeFields(row.projectId, b.fields);
         // Varsayılan tip pasife alınamaz, varsayılanlıktan doğrudan çıkarılamaz (başkası varsayılan yapılır)
         if ((row.isDefault && b.active === false) || (row.isDefault && b.isDefault === false))
-          throw conflict('Varsayılan tip pasife alınamaz; önce başka bir tipi varsayılan yapın');
+          throw conflict(
+            'The default type cannot be deactivated; make another type the default first',
+          );
         const updated = await db.$transaction(async (tx) => {
           if (b.isDefault)
             await tx.rfiType.updateMany({
@@ -328,8 +330,9 @@ export function rfiRoutes({
           ? await db.rfiType.findUnique({ where: { id: b.typeId } })
           : await db.rfiType.findFirst({ where: { projectId, isDefault: true } });
         if (!type || type.projectId !== projectId)
-          throw badRequest('invalid_type', 'RFI tipi bulunamadı');
-        if (!type.active) throw badRequest('inactive_type', 'Bu tip pasif; RFI açılamaz');
+          throw badRequest('invalid_type', 'RFI type not found');
+        if (!type.active)
+          throw badRequest('inactive_type', 'This type is inactive; an RFI cannot be created');
         const d = typeDefaults(type.defaults);
         const people = {
           managerId: b.managerId !== undefined ? b.managerId : d.managerId,
@@ -348,7 +351,7 @@ export function rfiRoutes({
           await assertPrincipal(db, projectId, w.principalType, w.principalId);
         if (b.locationId) await assertLocation(db, projectId, b.locationId);
         if (!b.draft && !people.managerId)
-          throw badRequest('manager_required', 'Göndermek için bir RFI yöneticisi seçin');
+          throw badRequest('manager_required', 'Choose an RFI manager to submit');
         const customFields = await loadRfiCustomFields(db, projectId);
         const custom = b.custom
           ? mergeCustomValues({}, b.custom, typeFields(type.fields), customFields).values
@@ -555,10 +558,10 @@ export function rfiRoutes({
         const projectId = v.row.projectId;
         if (b.typeId !== undefined && b.typeId !== v.row.rfi?.typeId) {
           // Tip yalnızca taslakta değişir (iş akışı açıldıktan sonra sabit)
-          if (v.state.status !== 'draft') throw conflict('Tip yalnızca taslakta değiştirilebilir');
+          if (v.state.status !== 'draft') throw conflict('The type can only be changed on a draft');
           const t = await db.rfiType.findUnique({ where: { id: b.typeId } });
           if (!t || t.projectId !== projectId || !t.active)
-            throw badRequest('invalid_type', 'RFI tipi bulunamadı');
+            throw badRequest('invalid_type', 'RFI type not found');
         }
         await assertRfiPeople(db, projectId, b);
         for (const w of b.watchers ?? [])
@@ -571,7 +574,7 @@ export function rfiRoutes({
           const row = await loadRow(tx, v.row.id);
           const s = rfiState(row);
           if (!canEditRfi(s, v.subject, v.level))
-            throw conflict('RFI bu arada değişti; yeniden açın');
+            throw conflict('The RFI changed in the meantime; open it again');
           // Özel alanlar yeni tipe (tip de değişiyorsa) göre denetlenir
           const fieldsType = typeFields(
             b.typeId !== undefined
@@ -661,7 +664,7 @@ export function rfiRoutes({
           const row = await loadRow(tx, v.row.id);
           const s = rfiState(row);
           const t = find(s);
-          if (!t) throw conflict('RFI bu arada değişti; yeniden açın');
+          if (!t) throw conflict('The RFI changed in the meantime; open it again');
           const rfi = row.rfi;
           if (!rfi) throw notFound('RFI');
           const now = new Date();
@@ -671,7 +674,7 @@ export function rfiRoutes({
           switch (t.action) {
             case 'submit': {
               if (!s.managerId)
-                throw badRequest('manager_required', 'Göndermek için bir RFI yöneticisi seçin');
+                throw badRequest('manager_required', 'Choose an RFI manager to submit');
               assertNoMissing(missingFor(row, await loadRfiCustomFields(tx, row.projectId)));
               const d = typeDefaults(
                 (await tx.rfiType.findUnique({ where: { id: rfi.typeId } }))?.defaults,
@@ -685,16 +688,16 @@ export function rfiRoutes({
               if (t.toHolder === 'reviewers' && s.reviewers.length === 0)
                 throw badRequest(
                   'reviewers_required',
-                  'İncelemeye açmak için en az bir inceleyen seçin',
+                  'Choose at least one reviewer to open the review',
                 );
               if (t.toHolder === 'coordinator' && !s.coordinatorId)
-                throw badRequest('coordinator_required', 'Koordinatör seçin');
+                throw badRequest('coordinator_required', 'Choose a coordinator');
               if (t.action === 'open' && !rfi.submittedAt) data.submittedAt = now;
               break;
             case 'answer': {
               // Koordinatör yanıtı resmi yanıt olur
               const text = b.officialResponse?.trim();
-              if (!text) throw badRequest('response_required', 'Yanıt metnini yazın');
+              if (!text) throw badRequest('response_required', 'Write the response');
               await tx.rfiResponse.upsert({
                 where: { recordId_authorId: { recordId: row.id, authorId: actor.id } },
                 create: { recordId: row.id, authorId: actor.id, kind: 'coordinator', body: text },
@@ -788,7 +791,8 @@ export function rfiRoutes({
           await lockRecord(tx, v.row.id);
           const row = await loadRow(tx, v.row.id);
           const s = rfiState(row);
-          if (!canRespondRfi(s, v.subject)) throw conflict('RFI bu arada değişti; yeniden açın');
+          if (!canRespondRfi(s, v.subject))
+            throw conflict('The RFI changed in the meantime; open it again');
           const kind = s.reviewers.includes(actor.id) ? 'reviewer' : 'optional_reviewer';
           await tx.rfiResponse.upsert({
             where: { recordId_authorId: { recordId: row.id, authorId: actor.id } },
@@ -840,7 +844,7 @@ export function rfiRoutes({
             s.holder !== 'reviewers' ||
             !pendingReviewers(s).includes(userId)
           )
-            throw conflict('Bu inceleyen şu an atlanamaz');
+            throw conflict('This reviewer cannot be skipped now');
           await tx.rfi.update({
             where: { recordId: row.id },
             data: { skipped: [...s.skipped, userId] },
@@ -884,7 +888,7 @@ export function rfiRoutes({
         const actor = await getActor(request, users);
         const v = await loadVisibleRfi(db, actor, request.params.id);
         if (v.state.deleted || v.state.status === 'void')
-          throw conflict("Geçersiz sayılan RFI'ya yorum yazılamaz");
+          throw conflict('A void RFI cannot be commented on');
         const { body } = request.body;
         const { id, emailIds } = await db.$transaction(async (tx) => {
           const c = await tx.recordComment.create({
@@ -916,7 +920,11 @@ export function rfiRoutes({
     // --- Özel alanlar (3.1e): proje düzeyi; silinmez, pasife alınır ---
 
     const fieldConflict = (name: string | undefined) =>
-      conflict(name ? `"${name}" adlı bir alan zaten var` : 'Aynı adlı bir alan zaten var');
+      conflict(
+        name
+          ? `A field named "${name}" already exists`
+          : 'A field with the same name already exists',
+      );
 
     r.post(
       '/projects/:projectId/rfi-custom-fields',
@@ -934,7 +942,7 @@ export function rfiRoutes({
         const { name, kind, options } = request.body;
         const field = await db.$transaction(async (tx) => {
           if ((await tx.rfiCustomField.count({ where: { projectId } })) >= 200)
-            throw badRequest('too_many_fields', 'En çok 200 özel alan');
+            throw badRequest('too_many_fields', 'At most 200 custom fields');
           const f = await tx.rfiCustomField
             .create({
               data: {
@@ -974,16 +982,16 @@ export function rfiRoutes({
       async (request) => {
         const actor = await getActor(request, users);
         const field = await db.rfiCustomField.findUnique({ where: { id: request.params.id } });
-        if (!field) throw notFound('Alan');
+        if (!field) throw notFound('Field');
         await requireRfiAdmin(actor, field.projectId).catch((err: unknown) => {
-          throw err instanceof HttpError && err.statusCode === 404 ? notFound('Alan') : err;
+          throw err instanceof HttpError && err.statusCode === 404 ? notFound('Field') : err;
         });
         const { name, options, active } = request.body;
         if (options !== undefined) {
           if (!isListKind(field.kind as CustomFieldKind))
-            throw badRequest('invalid_options', 'Yalnızca liste alanının seçenekleri olur');
+            throw badRequest('invalid_options', 'Only a list field has options');
           if (!options.length)
-            throw badRequest('invalid_options', 'Liste alanı en az bir seçenek ister');
+            throw badRequest('invalid_options', 'A list field needs at least one option');
         }
         const updated = await db.$transaction(async (tx) => {
           const f = await tx.rfiCustomField
@@ -1030,12 +1038,12 @@ export function rfiRoutes({
         const { documentId } = request.body;
         // Görmediği dosyanın varlığı söylenmez (2.12): yok ya da görünmüyor → 404
         const visible = await documentVisibility(db, v.row.projectId, v.subject, [documentId]);
-        if (!visible(documentId)) throw notFound('Dosya');
+        if (!visible(documentId)) throw notFound('File');
         const id = await db.$transaction(async (tx) => {
           const dup = await tx.recordReference.findUnique({
             where: { recordId_documentId: { recordId: v.row.id, documentId } },
           });
-          if (dup) throw conflict("Dosya bu RFI'ya zaten bağlı");
+          if (dup) throw conflict('The file is already linked to this RFI');
           const ref = await tx.recordReference.create({
             data: { recordId: v.row.id, documentId, createdById: actor.id },
           });
@@ -1068,9 +1076,9 @@ export function rfiRoutes({
         const actor = await getActor(request, users);
         const v = await loadVisibleRfi(db, actor, request.params.id);
         const ref = await db.recordReference.findUnique({ where: { id: request.params.refId } });
-        if (!ref || ref.recordId !== v.row.id) throw notFound('Referans');
+        if (!ref || ref.recordId !== v.row.id) throw notFound('Reference');
         const visible = await documentVisibility(db, v.row.projectId, v.subject, [ref.documentId]);
-        if (!visible(ref.documentId)) throw notFound('Referans');
+        if (!visible(ref.documentId)) throw notFound('Reference');
         const own = ref.createdById === actor.id && canAttachRfi(v.state, v.subject, v.level);
         const manager =
           rfiRoles(v.state, v.subject, v.level).has('manager') &&
@@ -1152,7 +1160,8 @@ async function lockRecord(tx: Tx, id: string) {
 
 async function assertLocation(db: PrismaClient, projectId: string, id: string) {
   const loc = await db.location.findUnique({ where: { id } });
-  if (!loc || loc.projectId !== projectId) throw badRequest('invalid_location', 'Konum bulunamadı');
+  if (!loc || loc.projectId !== projectId)
+    throw badRequest('invalid_location', 'Location not found');
 }
 
 /**
@@ -1170,7 +1179,7 @@ async function officialResponseFor(
 ): Promise<string> {
   const text = b.officialResponse?.trim();
   if (from === 'submitted') {
-    if (!text) throw badRequest('response_required', 'Erken kapatmak için resmi yanıtı yazın');
+    if (!text) throw badRequest('response_required', 'Write the official response to close early');
     return text;
   }
   if (text) {
@@ -1178,7 +1187,7 @@ async function officialResponseFor(
       throw new HttpError(
         403,
         'forbidden',
-        'Resmi yanıt düzenlenemez; yanıtlardan seçin (ayar kapalı)',
+        'The official response cannot be edited; choose from the responses (setting off)',
       );
     return text;
   }
@@ -1188,11 +1197,11 @@ async function officialResponseFor(
       orderBy: { createdAt: 'asc' },
     });
     if (picked.length !== new Set(b.responseIds).size)
-      throw badRequest('invalid_response', 'Seçilen yanıt bulunamadı');
+      throw badRequest('invalid_response', 'The selected response was not found');
     return picked.map((p) => p.body).join('\n\n');
   }
   if (existing) return existing;
-  throw badRequest('response_required', 'Resmi yanıt için en az bir yanıt seçin');
+  throw badRequest('response_required', 'Choose at least one response for the official response');
 }
 
 /** Etkinlikteki dosya kimliğine, görebilene adını ekler; göremeyene kimlik de gösterilmez */

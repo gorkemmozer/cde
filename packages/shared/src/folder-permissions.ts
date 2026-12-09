@@ -16,7 +16,7 @@ export const setFolderPermissionSchema = z
     principalId: z.string().min(1).max(64),
     level: grantableLevelSchema,
   })
-  .refine(isValidPrincipal, { message: 'Geçersiz yetki hedefi', path: ['principalId'] });
+  .refine(isValidPrincipal, { message: 'Invalid permission target', path: ['principalId'] });
 export type SetFolderPermissionInput = z.infer<typeof setFolderPermissionSchema>;
 
 /**

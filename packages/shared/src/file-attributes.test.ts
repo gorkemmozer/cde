@@ -18,7 +18,7 @@ describe('dosya öznitelikleri', () => {
   it('değer türüne göre doğrulanır', () => {
     expect(validateAttributeValue(attr('text'), 'Statik')).toBeNull();
     expect(validateAttributeValue(attr('text'), 'x'.repeat(256))).toBe(
-      '"Disiplin" için geçersiz değer',
+      'Invalid value for "Disiplin"',
     );
     expect(validateAttributeValue(attr('date'), '2026-12-04')).toBeNull();
     expect(validateAttributeValue(attr('date'), '04.12.2026')).not.toBeNull();

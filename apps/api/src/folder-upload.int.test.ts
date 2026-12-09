@@ -118,7 +118,7 @@ describe('klasör ağacı', () => {
     expect((await call('admin', 'DELETE', `/folders/${mimari}`)).status).toBe(204);
     const res = await tree('editor', [['Aaa İlk'], ['Mimari', 'Kat']]);
     expect(res.status).toBe(409);
-    expect(res.body.message).toContain('silinenlerde');
+    expect(res.body.message).toContain('in deleted items');
     expect(await childNames(project.rootFolderId)).not.toContain('Aaa İlk');
   });
 

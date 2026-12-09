@@ -170,7 +170,7 @@ export function rfisSummaryPdf(d: RfiReportData): Promise<Buffer> {
     ],
     d.rfis,
   );
-  if (d.rfis.length === 0) doc.font('r').fontSize(11).text('Rapora uyan RFI yok.');
+  if (d.rfis.length === 0) doc.font('r').fontSize(11).text('No RFIs match this report.');
   return finish(doc, d.title, d.projectName);
 }
 
@@ -293,6 +293,6 @@ export function rfisDetailPdf(d: RfiReportData): Promise<Buffer> {
       }
     }
   });
-  if (d.rfis.length === 0) doc.font('r').fontSize(11).text('Rapora uyan RFI yok.');
+  if (d.rfis.length === 0) doc.font('r').fontSize(11).text('No RFIs match this report.');
   return finish(doc, d.title, d.projectName);
 }

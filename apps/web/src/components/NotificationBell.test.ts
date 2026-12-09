@@ -18,7 +18,7 @@ describe('kayıt bildirimi', () => {
   it('RFI bildirimi RFI sayfasını açar ve "RFI #" yazar', () => {
     expect(notificationLink(n('rfis'))).toBe(`/projects/${P}/rfis/${R}`);
     expect(notificationLink(n('issues'))).toBe(`/projects/${P}/issues/${R}`);
-    expect(notificationText(n('rfis'))).toContain('RFI #4 "Kolon"');
+    expect(notificationText(n('rfis'))).toContain('RFI #4 “Kolon”');
     expect(notificationLink(n('bilinmeyen'))).toBe(`/projects/${P}`);
   });
 });

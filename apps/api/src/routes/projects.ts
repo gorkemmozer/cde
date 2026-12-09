@@ -24,7 +24,7 @@ import { conflict, forbidden, HttpError, notFound } from '../http/errors.js';
 import { PRESIGN_TTL_SECONDS, type FileStorage } from '../infra/storage.js';
 import type { UserStore } from './me.js';
 
-export const ROOT_FOLDER_NAME = 'Proje Dosyaları';
+export const ROOT_FOLDER_NAME = 'Project Files';
 
 const projectSelect = {
   id: true,
@@ -51,7 +51,7 @@ const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
 function toProject(p: ProjectRow, isAdmin: boolean): Project {
   const root = p.folders[0];
-  if (!root) throw new Error(`Projenin kök klasörü yok: ${p.id}`);
+  if (!root) throw new Error(`Project has no root folder: ${p.id}`);
   const type = projectTypeSchema.safeParse(p.type);
   return {
     id: p.id,
@@ -104,7 +104,7 @@ export function projectRoutes(db: PrismaClient, users: UserStore, storage: FileS
         const { name, code, description } = request.body;
 
         if (await db.project.findUnique({ where: { code }, select: { id: true } })) {
-          throw conflict(`"${code}" kodlu bir proje zaten var`);
+          throw conflict(`A project with the code "${code}" already exists`);
         }
         const project = await db.$transaction(async (tx) => {
           const p = await tx.project.create({
@@ -153,7 +153,7 @@ export function projectRoutes(db: PrismaClient, users: UserStore, storage: FileS
           where: { id: request.params.projectId },
           select: projectSelect,
         });
-        if (!p) throw notFound('Proje');
+        if (!p) throw notFound('Project');
         return toProject(p, isAdmin);
       },
     );
@@ -176,7 +176,7 @@ export function projectRoutes(db: PrismaClient, users: UserStore, storage: FileS
         const start = b.startDate !== undefined ? b.startDate : day(current.startDate);
         const end = b.endDate !== undefined ? b.endDate : day(current.endDate);
         if (!datesInOrder(start, end))
-          throw new HttpError(400, 'invalid_dates', 'Başlangıç tarihi bitişten sonra olamaz');
+          throw new HttpError(400, 'invalid_dates', 'The start date cannot be after the end date');
         const date = (v: string | null) => (v ? new Date(`${v}T00:00:00Z`) : null);
         try {
           const p = await db.$transaction(async (tx) => {
@@ -218,7 +218,7 @@ export function projectRoutes(db: PrismaClient, users: UserStore, storage: FileS
           return toProject(p, true);
         } catch (err) {
           if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')
-            throw conflict(`"${b.code ?? ''}" kodlu bir proje zaten var`);
+            throw conflict(`A project with the code "${b.code ?? ''}" already exists`);
           throw err;
         }
       },
@@ -237,9 +237,9 @@ export function projectRoutes(db: PrismaClient, users: UserStore, storage: FileS
         await requireProjectAccess(db, actor, projectId, 'project.manage');
         const bytes = new Uint8Array(Buffer.from(request.body.data, 'base64'));
         if (bytes.length === 0 || bytes.length > PROJECT_IMAGE_MAX_BYTES)
-          throw new HttpError(400, 'invalid_image', 'Görsel en çok 2 MB olabilir');
+          throw new HttpError(400, 'invalid_image', 'The image can be at most 2 MB');
         const type = sniffImageType(bytes);
-        if (!type) throw new HttpError(400, 'invalid_image', 'Görsel PNG, JPEG ya da WebP olmalı');
+        if (!type) throw new HttpError(400, 'invalid_image', 'The image must be PNG, JPEG or WebP');
         const key = `projects/${projectId}/image-${randomUUID()}.${PROJECT_IMAGE_TYPES[type]}`;
         await storage.put(key, bytes, type);
         const prev = await db.project.findUniqueOrThrow({
@@ -275,7 +275,7 @@ export function projectRoutes(db: PrismaClient, users: UserStore, storage: FileS
         where: { id: projectId },
         select: { imageKey: true },
       });
-      if (!prev.imageKey) throw notFound('Proje görseli');
+      if (!prev.imageKey) throw notFound('Project image');
       await db.$transaction(async (tx) => {
         await tx.project.update({
           where: { id: projectId },
@@ -310,11 +310,11 @@ export function projectRoutes(db: PrismaClient, users: UserStore, storage: FileS
           where: { id: projectId },
           select: { imageKey: true },
         });
-        if (!p.imageKey) throw notFound('Proje görseli');
+        if (!p.imageKey) throw notFound('Project image');
         // Anahtarın uzantısı içerik türünü belirler (presign yanıt türünü sabitler)
         const ext = p.imageKey.slice(p.imageKey.lastIndexOf('.') + 1);
         return {
-          url: await storage.presignView(p.imageKey, `proje.${ext}`),
+          url: await storage.presignView(p.imageKey, `project.${ext}`),
           expiresInSeconds: PRESIGN_TTL_SECONDS,
         };
       },

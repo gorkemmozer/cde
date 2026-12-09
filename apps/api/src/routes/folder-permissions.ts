@@ -37,7 +37,7 @@ async function loadPanel(
   });
   const nameOf = await principalNames(db, projectId, entries);
   const folder = path.at(-1);
-  if (!folder) throw notFound('Klasör');
+  if (!folder) throw notFound('Folder');
   return { folder, rows: panelRows(path, entries, nameOf) };
 }
 
@@ -99,7 +99,7 @@ export function folderPermissionRoutes(db: PrismaClient, users: UserStore) {
             throw new HttpError(
               400,
               'below_inherited',
-              `Üst klasörden "${FOLDER_LEVEL_LABELS[inherited]}" devralınıyor; daha düşük yetki verilemez`,
+              `"${FOLDER_LEVEL_LABELS[inherited]}" is inherited from the parent folder; a lower level cannot be given`,
             );
           }
           await tx.folderPermission.upsert({
@@ -132,7 +132,7 @@ export function folderPermissionRoutes(db: PrismaClient, users: UserStore) {
           const { count } = await tx.folderPermission.deleteMany({
             where: { folderId, principalType, principalId },
           });
-          if (count === 0) throw notFound('Yetki');
+          if (count === 0) throw notFound('Permission');
           await audit(tx, {
             projectId,
             actorId: actor.id,

@@ -396,7 +396,7 @@ export const rfiTypeFieldsSchema = z
     custom: z.array(z.uuid()).max(100),
   })
   .refine((f) => f.required.every((k) => isStandard(k) || f.custom.includes(k)), {
-    message: 'Zorunlu alan tipte yok',
+    message: 'A required field is not in the type',
   });
 export type RfiTypeFields = z.infer<typeof rfiTypeFieldsSchema>;
 export const EMPTY_RFI_TYPE_FIELDS: RfiTypeFields = { required: [], custom: [] };
@@ -437,8 +437,8 @@ const watcher = z.object({
 });
 
 export const rfiFieldsSchema = z.object({
-  title: text(RFI_LIMITS.title).min(1, 'Başlık boş olamaz'),
-  question: text(RFI_LIMITS.question).min(1, 'Soru boş olamaz'),
+  title: text(RFI_LIMITS.title).min(1, 'Title cannot be empty'),
+  question: text(RFI_LIMITS.question).min(1, 'Question cannot be empty'),
   suggestedAnswer: text(RFI_LIMITS.question).nullable(),
   managerId: memberId.nullable(),
   coordinatorId: memberId.nullable(),
@@ -480,7 +480,7 @@ export const rfiTransitionRequestSchema = z.object({
 export type RfiTransitionRequest = z.input<typeof rfiTransitionRequestSchema>;
 
 export const rfiResponseRequestSchema = z.object({
-  body: text(RFI_LIMITS.response).min(1, 'Yanıt boş olamaz'),
+  body: text(RFI_LIMITS.response).min(1, 'Response cannot be empty'),
 });
 
 const principal = z.object({
@@ -601,7 +601,7 @@ export const rfiTypeSchema = z.object({
 });
 export type RfiType = z.infer<typeof rfiTypeSchema>;
 const rfiTypeFields = z.object({
-  name: text(100).min(1, 'Ad boş olamaz'),
+  name: text(100).min(1, 'Name cannot be empty'),
   workflow: rfiWorkflowSchema,
   active: z.boolean(),
   isDefault: z.boolean(),
@@ -642,7 +642,7 @@ export const rfiExportSchema = z
     format: z.enum(['xlsx', 'pdf']),
     /** Özet (tablo) ya da ayrıntılı (RFI başına bölüm; yalnızca PDF) */
     layout: z.enum(['summary', 'detail']).default('summary'),
-    title: z.string().trim().min(1, 'Başlık boş olamaz').max(200).default('RFI report'),
+    title: z.string().trim().min(1, 'Title cannot be empty').max(200).default('RFI report'),
     /** Seçilen RFI'lar; verilmezse görebildiği tümü */
     ids: z.array(z.uuid()).max(RFI_EXPORT_LIMITS.xlsx).optional(),
     options: z
@@ -656,7 +656,7 @@ export const rfiExportSchema = z
       .prefault({}),
   })
   .refine((e) => e.format === 'pdf' || e.layout === 'summary', {
-    message: 'Ayrıntılı rapor yalnızca PDF olarak alınır',
+    message: 'The detailed report is only available as PDF',
     path: ['layout'],
   });
 export type RfiExportInput = z.input<typeof rfiExportSchema>;

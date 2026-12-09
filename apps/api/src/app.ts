@@ -76,7 +76,7 @@ export function buildApp(deps: AppDeps, opts: FastifyServerOptions = {}) {
     timeWindow: 60_000,
     keyGenerator: (request) => rateLimitKey(request, deps.auth),
     errorResponseBuilder: () =>
-      new HttpError(429, 'rate_limited', 'Çok fazla istek; biraz sonra tekrar deneyin'),
+      new HttpError(429, 'rate_limited', 'Too many requests; please try again shortly'),
   });
   registerAuth(app, deps.auth);
   const heavyDeps = { ...deps, heavy: deps.heavy ?? createHeavyGate() };

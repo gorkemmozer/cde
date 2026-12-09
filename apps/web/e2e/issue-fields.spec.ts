@@ -51,8 +51,8 @@ test('yönetici özel alan ekler, tipte zorunlu/gizli alanları ve durumları ay
   await page.getByRole('button', { name: 'Add field' }).click();
   await expect(page.getByTestId('custom-field-Blok')).toContainText('A Blok, B Blok');
 
-  await page.getByRole('button', { name: 'Eksik iş fields' }).click();
-  const modal = page.getByRole('dialog', { name: 'Fields: Eksik iş' });
+  await page.getByRole('button', { name: 'Incomplete work fields' }).click();
+  const modal = page.getByRole('dialog', { name: 'Fields: Incomplete work' });
   await modal.getByLabel('Due date required').check();
   await modal.getByLabel('Priority hidden').check();
   // Gizli alan zorunlu yapılamaz
@@ -89,7 +89,7 @@ test('form tipin alanlarını izler; zorunlu alan eksikse yayımlanmaz', async (
   const dialog = page.getByRole('dialog', { name: 'Create issue' });
   await dialog.getByLabel('Title').fill('Aks 3 sıva eksik');
   await expect(dialog.getByRole('combobox', { name: 'Priority' })).toBeVisible();
-  await pick(page, 'Issue type', 'Eksik iş');
+  await pick(page, 'Issue type', 'Incomplete work');
   // Gizli alan kaybolur, tipteki özel alan görünür
   await expect(dialog.getByRole('combobox', { name: 'Priority' })).toHaveCount(0);
   await expect(dialog.getByRole('combobox', { name: 'Blok' })).toBeVisible();
@@ -100,7 +100,7 @@ test('form tipin alanlarını izler; zorunlu alan eksikse yayımlanmaz', async (
   // Pasif kök neden listede yok
   await dialog.getByRole('combobox', { name: 'Root cause' }).click();
   await expect(page.getByRole('option', { name: 'Eksik detay' })).toHaveCount(0);
-  await page.getByRole('option', { name: 'İşçilik hatası', exact: true }).click();
+  await page.getByRole('option', { name: 'Workmanship error', exact: true }).click();
   await dialog.getByLabel('Due date').fill('2027-01-15');
   await pick(page, 'Blok', 'B Blok');
   await dialog.getByRole('button', { name: 'Create' }).click();
@@ -108,7 +108,7 @@ test('form tipin alanlarını izler; zorunlu alan eksikse yayımlanmaz', async (
   const drawer = page.getByRole('region', { name: 'Issue #1' });
   const fields = drawer.getByTestId('issue-fields');
   await expect(fields).toContainText('B Blok');
-  await expect(fields).toContainText('Kalite › İşçilik hatası');
+  await expect(fields).toContainText('Quality › Workmanship error');
   await expect(fields).not.toContainText('Priority');
 
   // Etkinleştirilen durum seçilebilir

@@ -107,7 +107,7 @@ test('modelde noktaya tıklanarak Issue açılır; pin o noktada, görünüm kay
   await expect(dialog).toContainText('chosen point in the model');
   await dialog.getByLabel('Title').fill('Kolon bağlantısı eksik');
   await page.getByRole('combobox', { name: 'Issue type' }).click();
-  await page.getByRole('option', { name: 'Tasarım hatası', exact: true }).click();
+  await page.getByRole('option', { name: 'Design error', exact: true }).click();
   await dialog.getByRole('button', { name: 'Create' }).click();
 
   const drawer = page.getByRole('region', { name: 'Issue #1' });

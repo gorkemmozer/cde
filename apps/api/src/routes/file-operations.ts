@@ -55,7 +55,7 @@ const badRequest = (code: string, message: string) => new HttpError(400, code, m
 /** Silinmemiş dosya + klasöründeki erişim (klasör görünmüyorsa 404) */
 async function loadDocument(db: PrismaClient, actor: Actor, documentId: string, deleted = false) {
   const doc = await db.document.findUnique({ where: { id: documentId } });
-  if (!doc || Boolean(doc.deletedAt) !== deleted) throw notFound('Dosya');
+  if (!doc || Boolean(doc.deletedAt) !== deleted) throw notFound('File');
   // Klasörü görmeyen dosyanın varlığını da öğrenmez (404)
   const access = await requireDocumentAccess(db, actor, doc.folderId);
   return { doc, access };
@@ -75,7 +75,7 @@ async function recheck(
 ) {
   const fresh = await lockDocumentRow(tx, doc.id);
   if (Boolean(fresh.deletedAt) !== deleted || fresh.folderId !== doc.folderId)
-    throw conflict('Dosya bu sırada değişti; sayfayı yenileyin');
+    throw conflict('The file changed in the meantime; refresh the page');
   assertDocumentAction(level, fresh, actorId, action);
   return fresh;
 }
@@ -84,7 +84,7 @@ async function documentItem(db: PrismaClient | Tx, id: string) {
   const item = toDocument(
     await db.document.findUniqueOrThrow({ where: { id }, include: documentInclude }),
   );
-  if (!item) throw new Error('Dosyanın sürümü yok');
+  if (!item) throw new Error('The file has no version');
   return item;
 }
 
@@ -222,7 +222,7 @@ export function fileOperationRoutes({ db, users, jobs }: FileOperationDeps) {
         if (targetFolderId === doc.folderId) return documentItem(db, doc.id);
         const target = await requireFolderAccess(db, actor, targetFolderId, 'document.upload');
         if (target.folder.projectId !== doc.projectId)
-          throw badRequest('other_project', 'Dosya başka bir projeye taşınamaz');
+          throw badRequest('other_project', 'A file cannot be moved to another project');
         await assertDocumentNameFree(db, targetFolderId, doc.name);
         return db.$transaction(async (tx) => {
           await recheck(tx, doc, access.level, actor.id, 'move');
@@ -249,10 +249,10 @@ export function fileOperationRoutes({ db, users, jobs }: FileOperationDeps) {
         if (!canFolder(access.level, 'document.download')) throw forbidden();
         const { targetFolderId } = request.body;
         if (targetFolderId === doc.folderId)
-          throw badRequest('same_folder', 'Dosya aynı klasöre kopyalanamaz');
+          throw badRequest('same_folder', 'A file cannot be copied into the same folder');
         const target = await requireFolderAccess(db, actor, targetFolderId, 'document.upload');
         if (target.folder.projectId !== doc.projectId)
-          throw badRequest('other_project', 'Dosya başka bir projeye kopyalanamaz');
+          throw badRequest('other_project', 'A file cannot be copied to another project');
         const latest = await db.version.findFirstOrThrow({
           where: { documentId: doc.id },
           orderBy: { number: 'desc' },
@@ -410,7 +410,7 @@ export function fileOperationRoutes({ db, users, jobs }: FileOperationDeps) {
       async (request, reply) => {
         const actor = await getActor(request, users);
         const source = await db.version.findUnique({ where: { id: request.params.versionId } });
-        if (!source) throw notFound('Sürüm');
+        if (!source) throw notFound('Version');
         const { doc, access } = await loadDocument(db, actor, source.documentId);
         assertDocumentAction(access.level, doc, actor.id, 'makeCurrent');
         const { versionId, toQueue } = await withVersionRetry(() =>
@@ -421,7 +421,7 @@ export function fileOperationRoutes({ db, users, jobs }: FileOperationDeps) {
               _max: { number: true },
             });
             if (last._max.number === source.number)
-              throw badRequest('already_current', 'Bu sürüm zaten güncel');
+              throw badRequest('already_current', 'This version is already current');
             const { version, toQueue } = await addVersionFrom(
               tx,
               doc.id,
@@ -448,7 +448,7 @@ export function fileOperationRoutes({ db, users, jobs }: FileOperationDeps) {
     // --- Klasörler ---
 
     const notRoot = (f: { parentId: string | null }, what: string) => {
-      if (!f.parentId) throw badRequest('root_folder', `Kök klasör ${what}`);
+      if (!f.parentId) throw badRequest('root_folder', `The root folder cannot be ${what}`);
     };
 
     r.patch(
@@ -462,7 +462,7 @@ export function fileOperationRoutes({ db, users, jobs }: FileOperationDeps) {
           request.params.folderId,
           'folder.manage',
         );
-        notRoot(folder, 'yeniden adlandırılamaz');
+        notRoot(folder, 'renamed');
         const { name } = request.body;
         if (name !== folder.name) {
           await assertFolderNameFree(db, folder.parentId ?? '', name);
@@ -496,14 +496,14 @@ export function fileOperationRoutes({ db, users, jobs }: FileOperationDeps) {
           request.params.folderId,
           'folder.manage',
         );
-        notRoot(folder, 'taşınamaz');
+        notRoot(folder, 'moved');
         const { targetFolderId } = request.body;
         if (targetFolderId === folder.parentId) return reply.code(204).send();
         const target = await requireFolderAccess(db, actor, targetFolderId, 'folder.create');
         if (target.folder.projectId !== folder.projectId)
-          throw badRequest('other_project', 'Klasör başka bir projeye taşınamaz');
+          throw badRequest('other_project', 'A folder cannot be moved to another project');
         if (target.path.some((p) => p.id === folder.id))
-          throw badRequest('into_itself', 'Klasör kendi içine taşınamaz');
+          throw badRequest('into_itself', 'A folder cannot be moved into itself');
         await assertFolderNameFree(db, targetFolderId, folder.name);
         await db.$transaction(async (tx) => {
           await tx.folder.update({ where: { id: folder.id }, data: { parentId: targetFolderId } });

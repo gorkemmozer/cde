@@ -88,6 +88,6 @@ describe('processConvert', () => {
     const { deps } = fakeDeps(async () => new Uint8Array());
     await expect(
       processConvert(deps, { versionId: VERSION, kind: 'gltf' }, { finalAttempt: true }),
-    ).rejects.toThrow(/dönüştürücü yok/);
+    ).rejects.toThrow(/no converter/);
   });
 });

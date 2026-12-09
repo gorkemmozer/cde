@@ -55,10 +55,11 @@ async function assertNotLastAdmin(
   const target = await tx.projectMember.findUnique({
     where: { projectId_userId: { projectId, userId } },
   });
-  if (!target) throw notFound('Üye');
+  if (!target) throw notFound('Member');
   if (!target.isAdmin) return;
   const admins = await tx.projectMember.count({ where: { projectId, isAdmin: true } });
-  if (admins <= 1) throw new HttpError(409, 'last_admin', 'Projenin son yöneticisi kaldırılamaz');
+  if (admins <= 1)
+    throw new HttpError(409, 'last_admin', 'The project’s last administrator cannot be removed');
 }
 
 /** Şirket ve rollerin kurum listesinde var olduğunu doğrular. */
@@ -68,12 +69,12 @@ async function assertRefs(
   roleIds: string[] | undefined,
 ) {
   if (companyId && !(await tx.company.findUnique({ where: { id: companyId } }))) {
-    throw new HttpError(400, 'invalid_company', 'Şirket bulunamadı');
+    throw new HttpError(400, 'invalid_company', 'Company not found');
   }
   if (roleIds?.length) {
     const unique = [...new Set(roleIds)];
     if ((await tx.role.count({ where: { id: { in: unique } } })) !== unique.length) {
-      throw new HttpError(400, 'invalid_role', 'Rol bulunamadı');
+      throw new HttpError(400, 'invalid_role', 'Role not found');
     }
   }
 }
@@ -117,20 +118,20 @@ export function memberRoutes(db: PrismaClient, users: UserStore) {
           throw new HttpError(
             404,
             'user_not_found',
-            'Bu e-postayla doğrulanmış bir kullanıcı yok; kişinin önce bir kez giriş yapması ve e-postasını doğrulaması gerekir',
+            'No verified user has this email; the person must sign in once and verify their email first',
           );
         }
         if (matches.length > 1) {
           throw new HttpError(
             409,
             'ambiguous_email',
-            'Bu e-posta birden çok kullanıcıda kayıtlı; sistem yöneticisine başvurun',
+            'This email belongs to more than one user; contact your system administrator',
           );
         }
         const existing = await db.projectMember.findUnique({
           where: { projectId_userId: { projectId, userId: user.id } },
         });
-        if (existing) throw conflict('Kullanıcı zaten projenin üyesi');
+        if (existing) throw conflict('The user is already a project member');
 
         const member = await db.$transaction(async (tx) => {
           await assertRefs(tx, companyId, roleIds);
@@ -187,7 +188,7 @@ export function memberRoutes(db: PrismaClient, users: UserStore) {
           if (isAdmin === false) await assertNotLastAdmin(tx, projectId, userId, actor.id);
           await assertRefs(tx, companyId, roleIds);
           const where = { projectId_userId: { projectId, userId } };
-          if (!(await tx.projectMember.findUnique({ where }))) throw notFound('Üye');
+          if (!(await tx.projectMember.findUnique({ where }))) throw notFound('Member');
           if (roleIds) {
             await tx.projectMemberRole.deleteMany({ where: { projectId, userId } });
             await tx.projectMemberRole.createMany({

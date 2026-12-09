@@ -39,7 +39,7 @@ export function documentRoutes(
           where: { id: request.params.documentId },
           include: { versions: { orderBy: { number: 'desc' }, include: versionInclude } },
         });
-        if (!doc || doc.deletedAt) throw notFound('Doküman');
+        if (!doc || doc.deletedAt) throw notFound('Document');
         await requireDocumentAccess(db, actor, doc.folderId);
         return {
           document: { id: doc.id, name: doc.name, folderId: doc.folderId },
@@ -61,7 +61,7 @@ export function documentRoutes(
             document: { select: { name: true, folderId: true, projectId: true, deletedAt: true } },
           },
         });
-        if (!version || version.document.deletedAt) throw notFound('Sürüm');
+        if (!version || version.document.deletedAt) throw notFound('Version');
         await requireDocumentAccess(db, actor, version.document.folderId, 'document.download');
         await db.$transaction((tx) =>
           audit(tx, {
@@ -99,7 +99,7 @@ export function documentRoutes(
             },
           },
         });
-        if (!version || version.document.deletedAt) throw notFound('Sürüm');
+        if (!version || version.document.deletedAt) throw notFound('Version');
         await requireDocumentAccess(db, actor, version.document.folderId);
         const d = version.document;
         return {
@@ -129,10 +129,14 @@ export function documentRoutes(
             document: { select: { name: true, folderId: true, projectId: true, deletedAt: true } },
           },
         });
-        if (!version || version.document.deletedAt) throw notFound('Sürüm');
+        if (!version || version.document.deletedAt) throw notFound('Version');
         await requireDocumentAccess(db, actor, version.document.folderId);
         if (!isBrowserViewable(version.document.name)) {
-          throw new HttpError(403, 'not_viewable', 'Bu dosya türü tarayıcıda görüntülenemez');
+          throw new HttpError(
+            403,
+            'not_viewable',
+            'This file type cannot be viewed in the browser',
+          );
         }
         await db.$transaction((tx) =>
           audit(tx, {
@@ -166,19 +170,19 @@ export function documentRoutes(
           where: { id: versionId },
           include: { document: { select: { folderId: true, projectId: true, deletedAt: true } } },
         });
-        if (!version || version.document.deletedAt) throw notFound('Sürüm');
+        if (!version || version.document.deletedAt) throw notFound('Version');
         await requireDocumentAccess(db, actor, version.document.folderId);
         const d = await db.derivative.findUnique({
           where: { versionId_kind: { versionId, kind } },
         });
-        if (!d) throw notFound('Görüntüleme çıktısı');
+        if (!d) throw notFound('Viewable output');
         if (d.status !== 'ready' || !d.storageKey) {
           throw new HttpError(
             409,
             `derivative_${d.status}`,
             d.status === 'failed'
-              ? `Dönüştürme başarısız: ${d.error ?? ''}`
-              : 'Dosya henüz görüntülemeye hazır değil',
+              ? `Conversion failed: ${d.error ?? ''}`
+              : 'The file is not ready to view yet',
           );
         }
         // 3B görüntüleme de görüntüleme kaydı yazar (PDF'teki view-url ile aynı eylem)

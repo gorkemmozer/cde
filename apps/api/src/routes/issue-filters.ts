@@ -46,11 +46,11 @@ export function issueFilterRoutes({ db, users }: { db: PrismaClient; users: User
     /** Görebildiği süzgeç (kendisinin ya da paylaşılan); değilse 404 */
     const load = async (actor: Actor, id: string) => {
       const row = await db.issueSavedFilter.findUnique({ where: { id }, include });
-      if (!row) throw notFound('Süzgeç');
+      if (!row) throw notFound('Filter');
       const access = await issueAccess(db, actor, row.projectId).catch(() => {
-        throw notFound('Süzgeç');
+        throw notFound('Filter');
       });
-      if (row.ownerId !== actor.id && !row.shared) throw notFound('Süzgeç');
+      if (row.ownerId !== actor.id && !row.shared) throw notFound('Filter');
       return { row, access };
     };
 

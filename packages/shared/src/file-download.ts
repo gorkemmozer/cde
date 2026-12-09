@@ -42,7 +42,7 @@ export const createZipDownloadSchema = z
     delimiter: nameDelimiterSchema.default('_'),
   })
   .refine((v) => v.documentIds.length + v.folderIds.length > 0, {
-    message: 'En az bir dosya ya da klasör seçilmeli',
+    message: 'Select at least one file or folder',
   });
 export type CreateZipDownloadInput = z.input<typeof createZipDownloadSchema>;
 

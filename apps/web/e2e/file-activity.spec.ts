@@ -52,7 +52,7 @@ test('viewer alt klasörleriyle abone olur; editor yükleyince tek bildirim geli
   const viewer = await session(browser, 'viewer');
   await viewer.goto(`/projects/${project.id}`);
   await viewer.getByRole('button', { name: 'Subscribe' }).click();
-  const modal = viewer.getByRole('dialog', { name: 'Subscription: Proje Dosyaları' });
+  const modal = viewer.getByRole('dialog', { name: 'Subscription: Project Files' });
   await modal.getByRole('radio', { name: 'This folder and all its subfolders' }).check();
   await modal.getByRole('button', { name: 'Subscribe' }).click();
   await expect(modal).toBeHidden();
@@ -72,7 +72,7 @@ test('viewer alt klasörleriyle abone olur; editor yükleyince tek bildirim geli
   await viewer.getByRole('button', { name: /^Notifications/ }).click();
   const note = viewer
     .getByTestId('notification')
-    .filter({ hasText: 'Çizimler klasörüne 2 dosya eklendi' })
+    .filter({ hasText: 'added 2 files to Çizimler' })
     .filter({ hasText: NAME });
   await expect(note).toHaveCount(1);
   await note.click();
@@ -82,7 +82,7 @@ test('viewer alt klasörleriyle abone olur; editor yükleyince tek bildirim geli
   // Aboneliği bırakır
   await viewer.goto(`/projects/${project.id}`);
   await viewer.getByRole('button', { name: 'Subscribed' }).click();
-  const dialog = viewer.getByRole('dialog', { name: 'Subscription: Proje Dosyaları' });
+  const dialog = viewer.getByRole('dialog', { name: 'Subscription: Project Files' });
   await dialog.getByRole('button', { name: 'Unsubscribe' }).click();
   // Pencere kapanırken içindeki "Subscribe" düğmesi de görünür (iki eşleşme): önce kapanmasını bekle
   await expect(dialog).toBeHidden();

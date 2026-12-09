@@ -79,10 +79,10 @@ export function issueBcfRoutes({
           document: { select: { name: true, projectId: true, folderId: true, deletedAt: true } },
         },
       });
-      if (!version || version.document.deletedAt) throw notFound('Sürüm');
+      if (!version || version.document.deletedAt) throw notFound('Version');
       await requireDocumentAccess(db, actor, version.document.folderId);
       if (!derivativeKindsFor(version.document.name).includes('fragments'))
-        throw new HttpError(400, 'not_model', 'BCF yalnızca 3B modele (IFC) içe aktarılır');
+        throw new HttpError(400, 'not_model', 'BCF can only be imported into a 3D model (IFC)');
       const access = await issueAccess(db, actor, version.document.projectId);
       if (!toolAtLeast('issues', access.level, 'manage')) throw forbidden();
       return { version, projectId: version.document.projectId, access };
@@ -128,14 +128,14 @@ export function issueBcfRoutes({
     };
 
     const topicError = (t: BcfTopic, existing: Existing | null) => {
-      if (!t.title.trim()) return 'Başlık yok';
-      if (t.title.length > TITLE_MAX) return `Başlık ${TITLE_MAX} karakteri aşıyor`;
+      if (!t.title.trim()) return 'No title';
+      if (t.title.length > TITLE_MAX) return `The title is longer than ${TITLE_MAX} characters`;
       if ((t.description ?? '').length > DESCRIPTION_MAX)
-        return `Açıklama ${DESCRIPTION_MAX} karakteri aşıyor`;
+        return `The description is longer than ${DESCRIPTION_MAX} characters`;
       if (existing && !existing.visible)
-        return 'Bu konunun kimliği projede başka bir kayıtla çakışıyor; içe aktarılamaz';
-      if (existing?.deletedAt) return 'Bu Issue silinmiş; içe aktarmak için önce geri yükleyin';
-      if (existing && !existing.editable) return "Bu Issue'yu düzenleme yetkiniz yok";
+        return 'This topic’s Guid clashes with another record in the project; it cannot be imported';
+      if (existing?.deletedAt) return 'This Issue is deleted; restore it before importing';
+      if (existing && !existing.editable) return 'You do not have permission to edit this Issue';
       return null;
     };
 
@@ -157,9 +157,9 @@ export function issueBcfRoutes({
         try {
           const bcf = parse(request.body.file);
           const errors = [...bcf.problems];
-          if (bcf.topics.length === 0) errors.push('BCF dosyasında konu (Issue) yok');
+          if (bcf.topics.length === 0) errors.push('The BCF file has no topics (Issues)');
           if (bcf.topics.length > BCF_IMPORT_LIMIT)
-            errors.push(`Bir BCF dosyası en çok ${BCF_IMPORT_LIMIT} konu içerebilir`);
+            errors.push(`A BCF file can contain at most ${BCF_IMPORT_LIMIT} topics`);
           const find = await existingIssues(
             projectId,
             bcf.topics.map((t) => t.guid),
@@ -217,7 +217,7 @@ export function issueBcfRoutes({
             throw new HttpError(
               400,
               'too_many_topics',
-              `Bir BCF dosyası en çok ${BCF_IMPORT_LIMIT} konu içerebilir`,
+              `A BCF file can contain at most ${BCF_IMPORT_LIMIT} topics`,
             );
           const type = b.typeId
             ? await db.issueType.findUnique({
@@ -227,9 +227,13 @@ export function issueBcfRoutes({
             : null;
           if (b.typeId) {
             if (!type || type.category.projectId !== projectId || !typeVisibleTo(access, type.id))
-              throw new HttpError(400, 'invalid_type', 'Issue tipi bulunamadı');
+              throw new HttpError(400, 'invalid_type', 'Issue type not found');
             if (!type.active || !type.category.active)
-              throw new HttpError(400, 'inactive_type', 'Bu tip pasif; Issue açılamaz');
+              throw new HttpError(
+                400,
+                'inactive_type',
+                'This type is inactive; an Issue cannot be created',
+              );
           }
           if (b.assignee) await assertAssignable(db, projectId, access, b.assignee);
 
@@ -256,11 +260,11 @@ export function issueBcfRoutes({
           for (const guid of new Set(b.topics)) {
             const t = bcf.topics.find((x) => x.guid === guid);
             try {
-              if (!t) throw new HttpError(400, 'topic_missing', 'Konu dosyada yok');
+              if (!t) throw new HttpError(400, 'topic_missing', 'The topic is not in the file');
               const existing = find(t.guid);
               const newType = () => {
                 if (!type)
-                  throw new HttpError(400, 'type_required', "Yeni Issue'lar için tip seçin");
+                  throw new HttpError(400, 'type_required', 'Choose a type for new Issues');
                 return type.id;
               };
               const err = topicError(t, existing);
@@ -412,12 +416,12 @@ async function updateFromTopic(
     throw new HttpError(
       400,
       'invalid_topic',
-      'Bu konunun kimliği projede başka bir kayıtla çakışıyor; içe aktarılamaz',
+      'This topic’s Guid clashes with another record in the project; it cannot be imported',
     );
   if (row.deletedAt)
-    throw new HttpError(409, 'deleted', 'Bu Issue silinmiş; içe aktarmak için önce geri yükleyin');
+    throw new HttpError(409, 'deleted', 'This Issue is deleted; restore it before importing');
   if (!canRecord(access.level, state, access.subject, 'edit'))
-    throw new HttpError(403, 'forbidden', "Bu Issue'yu düzenleme yetkiniz yok");
+    throw new HttpError(403, 'forbidden', 'You do not have permission to edit this Issue');
   const status = bcfStatusToIssue(t.status);
   const from = row.status as IssueStatus;
   // Taslağın durumu BCF ile değişmez (yayımlama yalnızca Issue ekranından). Açık/kapalı dışındaki
@@ -425,7 +429,7 @@ async function updateFromTopic(
   const nextStatus: IssueStatus =
     from === 'draft' ? 'draft' : status === 'closed' ? 'closed' : from === 'closed' ? 'open' : from;
   if (!canChangeIssueStatus(access.level, state, access.subject, from, nextStatus, active))
-    throw new HttpError(403, 'forbidden', 'Bu durum değişikliğine yetkiniz yok');
+    throw new HttpError(403, 'forbidden', 'You do not have permission for this status change');
   const fields: string[] = [];
   if (row.title !== t.title.trim()) fields.push('title');
   if (row.status !== nextStatus) fields.push('status');

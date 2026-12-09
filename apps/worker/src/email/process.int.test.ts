@@ -143,7 +143,7 @@ describe('processEmail', () => {
     );
     expect(await sendDigests(db, fake, 'https://cde.test', at)).toBe(1);
     expect(sent.length).toBe(before + 1);
-    expect(sent.at(-1)?.subject).toBe('[CDE] Günlük özet: 2 bildirim');
+    expect(sent.at(-1)?.subject).toBe('[APC] Daily summary: 2 notifications');
     const rows = await db.notification.findMany({ where: { id: { in: [a.id, b.id] } } });
     expect(rows.every((r) => !r.emailPending && r.emailedAt)).toBe(true);
     // Aynı saat içinde yeni bildirim gelse de ikinci özet ertesi güne kalır
@@ -170,7 +170,7 @@ describe('processEmail', () => {
     const body = (await res.json()) as {
       messages: { Subject: string; To: { Address: string }[] }[];
     };
-    expect(body.messages[0]?.Subject).toBe(`[CDE] P · Issue #9 Mailpit ${run}: size atandı`);
+    expect(body.messages[0]?.Subject).toBe(`[APC] P · Issue #9 Mailpit ${run}: assigned to you`);
     expect(body.messages[0]?.To[0]?.Address).toBe(`em-v-${run}@em.test`);
   });
 });
@@ -281,7 +281,7 @@ describe('gönderim anında erişim denetimi (2.12 bulgu 7)', () => {
     const before = sent.length;
     expect(await sendDigests(db, fake, 'https://cde.test', at)).toBe(1);
     expect(sent.length).toBe(before + 1);
-    expect(sent.at(-1)?.subject).toBe('[CDE] Günlük özet: 1 bildirim');
+    expect(sent.at(-1)?.subject).toBe('[APC] Daily summary: 1 notification');
     const rows = await db.notification.findMany({ where: { id: { in: [ok.id, gone.id] } } });
     const row = (id: string) => rows.find((r) => r.id === id);
     expect(row(ok.id)?.emailedAt).not.toBeNull();

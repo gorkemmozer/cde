@@ -81,10 +81,10 @@ describe('yapılandırma', () => {
   it('varsayılan kök nedenler bir kez kurulur; üye okur, üye olmayana 404', async () => {
     const [a, b] = await Promise.all([config('can'), config('admin')]);
     expect(a.rootCauses.map((c) => c.name)).toEqual([
-      'Güvenlik',
-      'Kalite',
-      'Koordinasyon',
-      'Tasarım',
+      'Coordination',
+      'Design',
+      'Quality',
+      'Safety',
     ]);
     expect(b.rootCauses).toHaveLength(4);
     expect(await db.issueRootCauseCategory.count({ where: { projectId: project.id } })).toBe(4);

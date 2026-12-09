@@ -228,7 +228,7 @@ describe('yetki raporu', () => {
     };
     expect(status).toBe(200);
     expect(body.folders.map((f) => `${f.depth}:${f.name}`)).toEqual([
-      '0:Proje Dosyaları',
+      '0:Project Files',
       '1:Statik',
       '2:Çelik',
       '3:X',

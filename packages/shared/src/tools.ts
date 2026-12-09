@@ -122,7 +122,7 @@ export const setToolPermissionSchema = z
       p.principalType === 'all'
         ? p.principalId === ALL_MEMBERS
         : z.uuid().safeParse(p.principalId).success,
-    { message: 'Geçersiz yetki hedefi', path: ['principalId'] },
+    { message: 'Invalid permission target', path: ['principalId'] },
   );
 export type SetToolPermissionInput = z.infer<typeof setToolPermissionSchema>;
 

@@ -120,7 +120,11 @@ export async function assertAssignable(
         )?.companyId ?? null)
       : null;
   if (!canAssignTo(access.level, access.subject, { ...target, companyId })) {
-    throw new HttpError(403, 'forbidden', 'Bu kişiye/role/şirkete atama yetkiniz yok');
+    throw new HttpError(
+      403,
+      'forbidden',
+      'You do not have permission to assign to this person, role or company',
+    );
   }
 }
 
@@ -137,7 +141,7 @@ function participantRows(assignee: PrincipalRef | null, watchers: PrincipalRef[]
 async function issueById(db: PrismaClient | Tx, id: string, access: IssueAccess) {
   const row = await db.record.findUniqueOrThrow({ where: { id }, include: issueInclude });
   const [issue] = await toIssues(db, [row], access);
-  if (!issue) throw new Error('Issue eşlenemedi');
+  if (!issue) throw new Error('Could not map the Issue');
   return issue;
 }
 
@@ -270,7 +274,7 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
           const c = await tx.issueCategory
             .create({ data: { projectId, name, nameSearch: searchKey(name) } })
             .catch(() => {
-              throw new HttpError(409, 'conflict', `"${name}" adlı bir kategori zaten var`);
+              throw new HttpError(409, 'conflict', `A category named "${name}" already exists`);
             });
           await audit(tx, {
             projectId,
@@ -297,14 +301,14 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
       async (request, reply) => {
         const actor = await getActor(request, users);
         const cat = await db.issueCategory.findUnique({ where: { id: request.params.id } });
-        if (!cat) throw notFound('Kategori');
+        if (!cat) throw notFound('Category');
         await requireIssueAdmin(actor, cat.projectId);
         const { name } = request.body;
         await db.$transaction(async (tx) => {
           const t = await tx.issueType
             .create({ data: { categoryId: cat.id, name, nameSearch: searchKey(name) } })
             .catch(() => {
-              throw new HttpError(409, 'conflict', `"${name}" adlı bir tip zaten var`);
+              throw new HttpError(409, 'conflict', `A type named "${name}" already exists`);
             });
           await audit(tx, {
             projectId: cat.projectId,
@@ -341,18 +345,18 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
                     include: { category: { select: { projectId: true } } },
                   })
                 )?.category.projectId;
-          if (!projectId) throw notFound(kind === 'category' ? 'Kategori' : 'Tip');
+          if (!projectId) throw notFound(kind === 'category' ? 'Category' : 'Type');
           await requireIssueAdmin(actor, projectId);
           const { name, active, fields } = request.body;
           if (fields) {
             if (kind === 'category')
-              throw badRequest('invalid_fields', 'Alanlar tip düzeyinde yönetilir');
+              throw badRequest('invalid_fields', 'Fields are managed per type');
             // Tipe eklenen özel alanlar bu projenin olmalı
             const own = await db.issueCustomField.count({
               where: { projectId, id: { in: fields.custom } },
             });
             if (own !== new Set(fields.custom).size)
-              throw badRequest('invalid_field', 'Özel alan bulunamadı');
+              throw badRequest('invalid_field', 'Custom field not found');
           }
           const data = {
             ...(name !== undefined && { name, nameSearch: searchKey(name) }),
@@ -370,7 +374,7 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
                     },
                   });
             await update.catch(() => {
-              throw new HttpError(409, 'conflict', `"${name}" adı zaten kullanılıyor`);
+              throw new HttpError(409, 'conflict', `The name "${name}" is already in use`);
             });
             await audit(tx, {
               projectId,
@@ -406,15 +410,15 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
         });
         // Görmediği tip yokmuş gibi (2.6b)
         if (!type || type.category.projectId !== projectId || !typeVisibleTo(access, type.id))
-          throw badRequest('invalid_type', 'Issue tipi bulunamadı');
+          throw badRequest('invalid_type', 'Issue type not found');
         if (!type.active || !type.category.active)
-          throw badRequest('inactive_type', 'Bu tip pasif; yeni Issue açılamaz');
+          throw badRequest('inactive_type', 'This type is inactive; new Issues cannot be created');
         const [active, customFields] = await Promise.all([
           activeStatuses(db, projectId),
           loadCustomFields(db, projectId),
         ]);
         if (!b.draft && !active.includes(b.status))
-          throw badRequest('inactive_status', 'Bu durum projede kullanılmıyor');
+          throw badRequest('inactive_status', 'This status is not used in the project');
         if (b.rootCauseId) await assertRootCause(db, projectId, b.rootCauseId);
         if (b.locationId) await assertLocation(db, projectId, b.locationId);
         const fields = typeFields(type.fields);
@@ -589,7 +593,7 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
           throw new HttpError(
             409,
             'issue_deleted',
-            'Silinmiş Issue düzenlenemez; önce geri yükleyin',
+            'A deleted Issue cannot be edited; restore it first',
           );
         const from = v.row.status as IssueStatus;
         const statusChange = b.status !== undefined && b.status !== from;
@@ -603,7 +607,11 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
           statusChange &&
           !canChangeIssueStatus(v.level, v.state, v.subject, from, b.status as IssueStatus, active)
         )
-          throw new HttpError(403, 'forbidden', 'Bu durum değişikliği için yetkiniz yok');
+          throw new HttpError(
+            403,
+            'forbidden',
+            'You do not have permission for this status change',
+          );
         if (otherFields && !canRecord(v.level, v.state, v.subject, 'edit')) throw forbidden();
 
         const newType =
@@ -617,9 +625,9 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
           newType === null ||
           (newType && (newType.category.projectId !== projectId || !typeVisibleTo(v, newType.id)))
         )
-          throw badRequest('invalid_type', 'Issue tipi bulunamadı');
+          throw badRequest('invalid_type', 'Issue type not found');
         if (newType && (!newType.active || !newType.category.active))
-          throw badRequest('inactive_type', 'Bu tip pasif');
+          throw badRequest('inactive_type', 'This type is inactive');
         const rootCauseChanged = b.rootCauseId !== undefined && b.rootCauseId !== issue.rootCauseId;
         const newRootCause =
           rootCauseChanged && b.rootCauseId
@@ -850,14 +858,15 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
     /** Tek Issue'yu siler; görmediğine 404, yetkisi yetmeyene 403, zaten silinmişe 409 */
     const deleteIssue = async (actor: Actor, id: string, reason: string | null) => {
       const v = await loadVisibleIssue(db, actor, id);
-      if (v.state.deleted) throw new HttpError(409, 'issue_deleted', 'Issue zaten silinmiş');
+      if (v.state.deleted)
+        throw new HttpError(409, 'issue_deleted', 'The Issue is already deleted');
       if (!canRecord(v.level, v.state, v.subject, 'delete')) throw forbidden();
       await db.$transaction(async (tx) => {
         const { count } = await tx.record.updateMany({
           where: { id: v.row.id, deletedAt: null },
           data: { deletedAt: new Date() },
         });
-        if (!count) throw new HttpError(409, 'issue_deleted', 'Issue zaten silinmiş');
+        if (!count) throw new HttpError(409, 'issue_deleted', 'The Issue is already deleted');
         await tx.recordActivity.create({
           data: {
             recordId: v.row.id,
@@ -880,14 +889,14 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
 
     const restoreIssue = async (actor: Actor, id: string) => {
       const v = await loadVisibleIssue(db, actor, id);
-      if (!v.state.deleted) throw new HttpError(409, 'not_deleted', 'Issue silinmemiş');
+      if (!v.state.deleted) throw new HttpError(409, 'not_deleted', 'The Issue is not deleted');
       if (!canRecord(v.level, v.state, v.subject, 'restore')) throw forbidden();
       await db.$transaction(async (tx) => {
         const { count } = await tx.record.updateMany({
           where: { id: v.row.id, deletedAt: { not: null } },
           data: { deletedAt: null },
         });
-        if (!count) throw new HttpError(409, 'not_deleted', 'Issue silinmemiş');
+        if (!count) throw new HttpError(409, 'not_deleted', 'The Issue is not deleted');
         await tx.recordActivity.create({
           data: { recordId: v.row.id, actorId: actor.id, kind: 'restored', data: {} },
         });
@@ -1022,7 +1031,7 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
             document: { select: { id: true, projectId: true, folderId: true, deletedAt: true } },
           },
         });
-        if (!version || version.document.deletedAt) throw notFound('Sürüm');
+        if (!version || version.document.deletedAt) throw notFound('Version');
         await requireDocumentAccess(db, actor, version.document.folderId);
         const access = await issueAccess(db, actor, version.document.projectId);
         const rows = await db.record.findMany({
@@ -1059,7 +1068,7 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
                 .number()
                 .int()
                 .positive()
-                .max(MAX_ATTACHMENT_BYTES, 'Ek en fazla 200 MB olabilir'),
+                .max(MAX_ATTACHMENT_BYTES, 'An attachment can be at most 200 MB'),
             }),
             response: { 201: uploadSessionSchema },
           },
@@ -1107,9 +1116,9 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
     /** Ek + görebildiği kayıt (Issue ya da RFI; göremiyorsa ek de yok: 404) */
     const loadAttachment = async (actor: Actor, id: string) => {
       const a = await db.recordAttachment.findUnique({ where: { id } });
-      if (!a || a.deletedAt) throw notFound('Ek');
+      if (!a || a.deletedAt) throw notFound('Attachment');
       const access = await attachmentAccess(db, actor, a.recordId).catch(() => {
-        throw notFound('Ek');
+        throw notFound('Attachment');
       });
       return { a, access };
     };
@@ -1123,7 +1132,11 @@ export function issueRoutes({ db, users, storage, jobs }: IssueDeps) {
           const { a, access } = await loadAttachment(actor, request.params.id);
           // Tarayıcıda yalnızca görseller gösterilir (önizleme); diğerleri indirilir
           if (mode === 'view-url' && !IMAGE_TYPES.has(a.contentType))
-            throw new HttpError(403, 'not_viewable', 'Bu ek tarayıcıda görüntülenemez');
+            throw new HttpError(
+              403,
+              'not_viewable',
+              'This attachment cannot be viewed in the browser',
+            );
           await db.$transaction((tx) =>
             audit(tx, {
               projectId: access.projectId,
@@ -1190,7 +1203,7 @@ async function assertLocation(
   id: string,
 ) {
   const label = await locationLabel(db, projectId, id);
-  if (!label) throw badRequest('invalid_location', 'Konum bulunamadı');
+  if (!label) throw badRequest('invalid_location', 'Location not found');
   return label;
 }
 

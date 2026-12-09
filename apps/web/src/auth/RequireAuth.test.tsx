@@ -42,10 +42,10 @@ describe('RequireAuth', () => {
   it('hata olursa otomatik yönlendirmez, tekrar dene düğmesi gösterir', async () => {
     mocks.auth = fakeAuth({ error: new Error('ağ hatası') });
     renderWithProviders(<RequireAuth>{protectedContent}</RequireAuth>);
-    expect(screen.getByText(/Oturum açılamadı: ağ hatası/)).toBeInTheDocument();
+    expect(screen.getByText(/Could not sign in: ağ hatası/)).toBeInTheDocument();
     expect(mocks.auth.signinRedirect).not.toHaveBeenCalled();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Tekrar dene' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(mocks.auth.signinRedirect).toHaveBeenCalledTimes(1);
   });
 });

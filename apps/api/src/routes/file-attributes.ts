@@ -45,7 +45,7 @@ import type { UserStore } from './me.js';
 const projectParams = z.object({ projectId: z.uuid() });
 const idParams = z.object({ id: z.uuid() });
 const conflict = (name: string | undefined) =>
-  new HttpError(409, 'conflict', `"${name ?? ''}" adlı bir öznitelik zaten var`);
+  new HttpError(409, 'conflict', `An attribute named "${name ?? ''}" already exists`);
 
 export function fileAttributeRoutes({ db, users }: { db: PrismaClient; users: UserStore }) {
   return async (app: FastifyInstance) => {
@@ -111,7 +111,7 @@ export function fileAttributeRoutes({ db, users }: { db: PrismaClient; users: Us
 
     const loadAttribute = async (actor: Actor, id: string) => {
       const row = await db.fileAttribute.findUnique({ where: { id } });
-      if (!row) throw notFound('Öznitelik');
+      if (!row) throw notFound('Attribute');
       await requireProjectAccess(db, actor, row.projectId, 'project.manage');
       return row;
     };
@@ -130,9 +130,9 @@ export function fileAttributeRoutes({ db, users }: { db: PrismaClient; users: Us
         const row = await loadAttribute(actor, request.params.id);
         const { name, options, description } = request.body;
         if (options !== undefined && row.kind !== 'list')
-          throw new HttpError(400, 'invalid_options', 'Yalnızca açılır listenin değerleri olur');
+          throw new HttpError(400, 'invalid_options', 'Only a dropdown has values');
         if (options !== undefined && options.length === 0)
-          throw new HttpError(400, 'invalid_options', 'Açılır liste en az bir değer ister');
+          throw new HttpError(400, 'invalid_options', 'A dropdown needs at least one value');
         const updated = await db.$transaction(async (tx) => {
           const updated = await tx.fileAttribute
             .update({
@@ -169,7 +169,7 @@ export function fileAttributeRoutes({ db, users }: { db: PrismaClient; users: Us
           throw new HttpError(
             409,
             'in_use',
-            'Öznitelikte değer girilmiş dosyalar var; silinemez, klasörlerden çıkarılabilir',
+            'Some files have a value for this attribute; it cannot be deleted but can be removed from folders',
           );
         await tx.fileAttribute.delete({ where: { id: row.id } });
         await audit(tx, {
@@ -246,7 +246,7 @@ export function fileAttributeRoutes({ db, users }: { db: PrismaClient; users: Us
             where: { projectId: folder.projectId, id: { in: next.map((n) => n.attributeId) } },
           });
           if (own !== next.length)
-            throw new HttpError(400, 'invalid_attribute', 'Öznitelik bulunamadı');
+            throw new HttpError(400, 'invalid_attribute', 'Attribute not found');
         }
         await db.$transaction(async (tx) => {
           await tx.folderAttribute.deleteMany({ where: { folderId: folder.id } });
@@ -279,7 +279,7 @@ export function fileAttributeRoutes({ db, users }: { db: PrismaClient; users: Us
     ) => {
       const doc = await db.document.findUnique({ where: { id: documentId } });
       if (!doc || doc.deletedAt || (expectFolderId && doc.folderId !== expectFolderId))
-        throw notFound('Dosya');
+        throw notFound('File');
       const access = await requireDocumentAccess(db, actor, doc.folderId);
       assertDocumentAction(access.level, doc, actor.id, 'editAttributes');
       const effective = await effectiveAttributes(db, doc.folderId);
@@ -291,7 +291,7 @@ export function fileAttributeRoutes({ db, users }: { db: PrismaClient; users: Us
       w: Awaited<ReturnType<typeof setValues>>,
     ) => {
       const current = await lockDocumentRow(tx, w.doc.id);
-      if (current.deletedAt) throw notFound('Dosya');
+      if (current.deletedAt) throw notFound('File');
       assertDocumentAction(w.access.level, current, actor.id, 'editAttributes');
       const latest = await tx.version.findFirstOrThrow({
         where: { documentId: w.doc.id },
@@ -329,7 +329,7 @@ export function fileAttributeRoutes({ db, users }: { db: PrismaClient; users: Us
             include: documentInclude,
           }),
         );
-        if (!doc) throw notFound('Dosya');
+        if (!doc) throw notFound('File');
         return doc;
       },
     );
@@ -349,7 +349,7 @@ export function fileAttributeRoutes({ db, users }: { db: PrismaClient; users: Us
         const access = await requireDocumentAccess(db, actor, request.params.id);
         const ids = request.body.rows.map((row) => row.documentId);
         if (new Set(ids).size !== ids.length)
-          throw new HttpError(400, 'duplicate', 'Aynı dosya birden çok kez verildi');
+          throw new HttpError(400, 'duplicate', 'The same file was given more than once');
         const prepared: Awaited<ReturnType<typeof setValues>>[] = [];
         for (const row of request.body.rows)
           prepared.push(await setValues(actor, row.documentId, row.values, access.folder.id));
@@ -372,10 +372,10 @@ export function fileAttributeRoutes({ db, users }: { db: PrismaClient; users: Us
           where: { id: request.params.id },
           include: documentInclude,
         });
-        if (!row || row.deletedAt) throw notFound('Dosya');
+        if (!row || row.deletedAt) throw notFound('File');
         const access = await requireDocumentAccess(db, actor, row.folderId);
         const document = toDocument(row);
-        if (!document) throw notFound('Dosya');
+        if (!document) throw notFound('File');
         const latestId = document.latestVersion.id;
         const [published, mine, effective, values, issues] = await Promise.all([
           db.markup.count({ where: { versionId: latestId, published: true } }),

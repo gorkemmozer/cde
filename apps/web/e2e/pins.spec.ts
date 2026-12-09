@@ -66,7 +66,7 @@ test('paftada noktaya tıklanarak Issue açılır; pin o noktada görünür', as
   await expect(dialog).toContainText('page 1');
   await dialog.getByLabel('Title').fill('Kapı ölçüsü tutmuyor');
   await page.getByRole('combobox', { name: 'Issue type' }).click();
-  await page.getByRole('option', { name: 'Tasarım hatası', exact: true }).click();
+  await page.getByRole('option', { name: 'Design error', exact: true }).click();
   await dialog.getByRole('button', { name: 'Create' }).click();
 
   const drawer = page.getByRole('region', { name: 'Issue #1' });

@@ -286,7 +286,7 @@ describe('BCF içe aktarma', () => {
       error: null,
     });
     expect(p.topics[1]?.existing).toMatchObject({ id: placed.id, number: placed.number });
-    expect(p.topics[2]?.error).toBe('Başlık yok');
+    expect(p.topics[2]?.error).toBe('No title');
   });
 
   it('yeni konu yerleşim, atanan (e-posta), yorum ve ekle açılır; tekrar alınca çoğalmaz', async () => {
@@ -352,7 +352,7 @@ describe('BCF içe aktarma', () => {
     const r = await importBcf('mert', bytes, { typeId: null, topics: [placed.id, fresh.guid] });
     expect(r.status).toBe(200);
     expect(r.body.updated).toEqual([placed.id]);
-    expect(r.body.failed).toEqual([{ guid: fresh.guid, message: "Yeni Issue'lar için tip seçin" }]);
+    expect(r.body.failed).toEqual([{ guid: fresh.guid, message: 'Choose a type for new Issues' }]);
   });
 
   it('silinmiş Issue’ya denk gelen konu alınmaz; görünmeyen/pasif tip reddedilir', async () => {
@@ -360,7 +360,7 @@ describe('BCF içe aktarma', () => {
     const exported = readBcf((await exportBcf('admin', { ids: [placed.id] })).bytes).topics[0];
     const deletedTopic = { ...(exported as BcfTopic), guid: plain.id, title: 'Yerleşimsiz' };
     const r = await importBcf('mert', writeBcf([deletedTopic], '2.1'), { topics: [plain.id] });
-    expect(r.body.failed[0].message).toContain('silinmiş');
+    expect(r.body.failed[0].message).toContain('is deleted');
     // Kişinin görmediği (gerçek) tip reddedilir
     const c = (await call('admin', 'GET', `/projects/${project.id}/issue-config`))
       .body as IssueConfig;

@@ -125,7 +125,7 @@ describe('arama', () => {
   it('sonuçlar kökten klasör yolunu taşır', async () => {
     const { body } = await search('viewer', { q: 'bağlantı' });
     expect(body.documents[0]?.path.map((p) => p.name)).toEqual([
-      'Proje Dosyaları',
+      'Project Files',
       'Statik',
       'Çelik Detaylar',
     ]);

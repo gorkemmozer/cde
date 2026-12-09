@@ -62,7 +62,7 @@ test('editor Issue oluşturur, fotoğraf ekler ve yorum yazar', async ({ browser
   await page.getByRole('button', { name: 'Create issue' }).click();
   const dialog = page.getByRole('dialog', { name: 'Create issue' });
   await dialog.getByLabel('Title').fill('Bodrum kat ısı yalıtımı eksik');
-  await pick(page, 'Issue type', 'Eksik iş');
+  await pick(page, 'Issue type', 'Incomplete work');
   await pick(page, 'Assigned to', 'Zeynep Görüntüleyici');
   await pick(page, 'Priority', 'High');
   await dialog.getByLabel('Due date').fill('2020-01-15');
@@ -70,7 +70,7 @@ test('editor Issue oluşturur, fotoğraf ekler ve yorum yazar', async ({ browser
   await dialog.getByRole('button', { name: 'Create' }).click();
 
   const drawer = page.getByRole('region', { name: 'Issue #1' });
-  await expect(drawer.getByTestId('issue-fields')).toContainText('Kalite › Eksik iş');
+  await expect(drawer.getByTestId('issue-fields')).toContainText('Quality › Incomplete work');
   await expect(drawer.getByTestId('issue-fields')).toContainText('Zeynep Görüntüleyici');
 
   const [chooser] = await Promise.all([
@@ -135,7 +135,9 @@ test("atanan kişi bildirimle Issue'yu açar ve kapatır; e-posta gider", async 
       },
       { timeout: 30_000 },
     )
-    .toContainEqual(expect.stringContaining('Issue #1 Bodrum kat ısı yalıtımı eksik: size atandı'));
+    .toContainEqual(
+      expect.stringContaining('Issue #1 Bodrum kat ısı yalıtımı eksik: assigned to you'),
+    );
 });
 
 test('taslak kaydedilir, yönet+ görür, oluşturan yayımlar', async ({ browser }) => {
@@ -144,7 +146,7 @@ test('taslak kaydedilir, yönet+ görür, oluşturan yayımlar', async ({ browse
   await page.getByRole('button', { name: 'Create issue' }).click();
   const dialog = page.getByRole('dialog', { name: 'Create issue' });
   await dialog.getByLabel('Title').fill('Taslak gözlem');
-  await pick(page, 'Issue type', 'Gözlem');
+  await pick(page, 'Issue type', 'Observation');
   await dialog.getByRole('button', { name: 'Save as draft' }).click();
   const drawer = page.getByRole('region', { name: 'Issue #2' });
   await expect(drawer.getByTestId('issue-fields')).toContainText('Draft');
