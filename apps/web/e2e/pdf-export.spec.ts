@@ -43,7 +43,7 @@ async function redPixels(page: Page) {
 async function openInViewer(page: Page, name: string) {
   await page.goto(`/projects/${project.id}`);
   await page.getByRole('link', { name: `View ${name}` }).click();
-  await expect(page.getByTestId('pdf-page')).toContainText('Sayfa 1 /');
+  await expect(page.getByTestId('pdf-page')).toContainText('Page 1 of');
 }
 
 test.beforeAll(async ({ browser }) => {

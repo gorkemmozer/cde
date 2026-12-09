@@ -34,7 +34,7 @@ import { ErrorAlert } from '../../../components/ErrorAlert.js';
 import { Icon } from '../../../components/Icon.js';
 import { formatDay } from '../../../labels.js';
 import { CreateIssueModal } from './CreateIssueModal.js';
-import { IssueInspector } from './IssueDrawer.js';
+import { IssueInspector } from './IssueInspector.js';
 import {
   clearFilters,
   ExportModal,

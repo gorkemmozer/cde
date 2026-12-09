@@ -52,7 +52,7 @@ test('pafta numarasıyla dosya bulunur, yolu gösterilir ve açılır', async ()
   await expect(row).toContainText('Proje Dosyaları');
   await expect(row).toContainText('Çelik Detaylar');
   await row.getByRole('link', { name: `View ${PDF}` }).click();
-  await expect(page.getByTestId('pdf-page')).toHaveText('Sayfa 1 / 1', { timeout: 30_000 });
+  await expect(page.getByTestId('pdf-page')).toHaveText('Page 1 of 1', { timeout: 30_000 });
 });
 
 test('yalnızca tür filtresiyle arama', async () => {

@@ -98,15 +98,15 @@ test('aynı pafta koyu çıkar; B kaydırılınca çizgiler renklenir, sıfırla
 }) => {
   const page = await session(browser, 'admin');
   await page.goto(`/projects/${project.id}/pdf/${versions['A-101.pdf']?.[1]}`);
-  await page.getByRole('link', { name: 'Karşılaştır' }).click();
-  await expect(page.getByTestId('compare-status')).toHaveText('Hazır', { timeout: 30_000 });
+  await page.getByRole('button', { name: 'Compare versions' }).click();
+  await expect(page.getByTestId('compare-status')).toHaveText('Ready', { timeout: 30_000 });
   // Varsayılan B: bir önceki sürüm (v1, aynı içerik)
-  await expect(page.getByRole('combobox', { name: 'B sürümü' })).toHaveValue('v1');
+  await expect(page.getByRole('combobox', { name: 'Version of B' })).toHaveValue('v1');
   await expect.poll(async () => (await pixels(page)).ink, POLL).toBeGreaterThan(2000);
   const same = await pixels(page);
   expect(same.blue + same.red).toBeLessThan(50);
 
-  await page.getByRole('button', { name: 'Hizala' }).click();
+  await page.getByRole('button', { name: 'Align' }).click();
   const box = await page.getByTestId('compare-view').boundingBox();
   if (!box) throw new Error('karşılaştırma alanı yok');
   const cx = box.x + box.width / 2;
@@ -123,7 +123,7 @@ test('aynı pafta koyu çıkar; B kaydırılınca çizgiler renklenir, sıfırla
   await page.mouse.up();
   await expect.poll(async () => (await pixels(page)).red, POLL).toBeGreaterThan(500);
   expect((await pixels(page)).blue).toBeGreaterThan(500);
-  await page.getByRole('button', { name: 'Hizalamayı sıfırla' }).click();
+  await page.getByRole('button', { name: 'Reset alignment' }).click();
   await expect
     .poll(async () => {
       const p = await pixels(page);
@@ -139,34 +139,34 @@ test('revizyonlar arasındaki farklar renkli; katmanlar, renkler, yan yana ve ba
   const page = await session(browser, 'admin');
   const [revA, revB] = versions['R-1.pdf'] ?? [];
   await page.goto(`/projects/${project.id}/compare/${revB}`);
-  await expect(page.getByTestId('compare-status')).toHaveText('Hazır', { timeout: 30_000 });
-  await expect(page.getByRole('combobox', { name: 'B sürümü' })).toHaveValue('v1');
+  await expect(page.getByTestId('compare-status')).toHaveText('Ready', { timeout: 30_000 });
+  await expect(page.getByRole('combobox', { name: 'Version of B' })).toHaveValue('v1');
   // A = REV B (yeni), B = REV A (eski): yalnız yenide olan mavi, yalnız eskide olan kırmızı
   await expect.poll(async () => (await pixels(page)).red, POLL).toBeGreaterThan(500);
   expect((await pixels(page)).blue).toBeGreaterThan(500);
 
   // B gizlenince kırmızı kalmaz; renkler kapanınca (siyah-beyaz) mavi de kalmaz
-  await page.getByLabel('B görünür').uncheck();
+  await page.getByLabel('B visible').uncheck();
   await expect.poll(async () => (await pixels(page)).red, POLL).toBeLessThan(50);
   expect((await pixels(page)).blue).toBeGreaterThan(500);
-  await page.getByLabel('B görünür').check();
-  await page.getByRole('switch', { name: 'Renkler' }).uncheck();
+  await page.getByLabel('B visible').check();
+  await page.getByRole('switch', { name: 'Colours' }).uncheck();
   await expect.poll(async () => (await pixels(page)).blue, POLL).toBeLessThan(50);
   expect((await pixels(page)).ink).toBeGreaterThan(2000);
 
   // Yan yana: iki yarıda da pafta var, renk yok
-  await page.getByText('Yan yana', { exact: true }).click();
+  await page.getByText('Side by side', { exact: true }).click();
   await expect.poll(async () => (await pixels(page, 'right')).ink, POLL).toBeGreaterThan(1000);
   const left = await pixels(page, 'left');
   expect(left.ink).toBeGreaterThan(1000);
   expect(left.blue + left.red).toBe(0);
 
   // Başka PDF: B projedeki başka dosya olur (adreste b)
-  await page.getByRole('combobox', { name: 'Başka PDF' }).fill('A-101');
+  await page.getByRole('combobox', { name: 'Another PDF' }).fill('A-101');
   await page.getByRole('option', { name: 'A-101.pdf v2', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`b=${versions['A-101.pdf']?.[1]}`));
-  await expect(page.getByTestId('compare-status')).toHaveText('Hazır', { timeout: 30_000 });
-  await expect(page.getByRole('combobox', { name: 'B sürümü' })).toHaveValue('A-101.pdf v2');
+  await expect(page.getByTestId('compare-status')).toHaveText('Ready', { timeout: 30_000 });
+  await expect(page.getByRole('combobox', { name: 'Version of B' })).toHaveValue('A-101.pdf v2');
   expect(revA).toBeTruthy();
   await page.context().close();
 });

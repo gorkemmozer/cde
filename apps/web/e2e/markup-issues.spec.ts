@@ -20,7 +20,7 @@ async function session(browser: Browser, user: string): Promise<Page> {
 async function openViewer(page: Page) {
   await page.goto(`/projects/${project.id}`);
   await page.getByRole('link', { name: `View ${NAME}` }).click();
-  await expect(page.getByTestId('pdf-page')).toContainText('Sayfa 1 / 3');
+  await expect(page.getByTestId('pdf-page')).toContainText('Page 1 of 3');
 }
 
 const markups = (page: Page) => page.locator('[data-testid="markup-layer"] [data-markup]');
@@ -65,7 +65,7 @@ test('bulut çizilir ve ondan Issue açılır; işaretleme bağlanır ve yayıml
   await expect(page.getByTestId(`upload-${NAME}`)).toHaveAttribute('data-status', 'done');
   await openViewer(page);
 
-  await page.getByRole('button', { name: 'İşaretle', exact: true }).click();
+  await page.getByRole('button', { name: 'Markup tools', exact: true }).click();
   await page.getByRole('button', { name: 'Bulut' }).click();
   const box = await page.getByTestId('pdf-canvas').boundingBox();
   if (!box) throw new Error('canvas yok');
@@ -91,8 +91,8 @@ test('bulut çizilir ve ondan Issue açılır; işaretleme bağlanır ve yayıml
   await page.getByRole('option', { name: 'Tasarım hatası', exact: true }).click();
   await dialog.getByRole('button', { name: 'Create' }).click();
 
-  const drawer = page.getByRole('dialog', { name: `#1 ${ISSUE}` });
-  await expect(drawer.getByTestId('issue-markup')).toContainText('Linked markup: Bulut · s.1');
+  const drawer = page.getByRole('region', { name: 'Issue #1' });
+  await expect(drawer.getByTestId('issue-markup')).toContainText('Linked markup: Bulut · p.1');
   await page.keyboard.press('Escape');
   // Pin bulutun üst kenarının ortasında (markupAnchor)
   const pin = page.getByTestId('pdf-canvas').getByRole('button', { name: `Issue #1: ${ISSUE}` });
@@ -117,7 +117,7 @@ test('listede süzülür ve gizlenir; Issue çekmecesinden işaretlemeye gidilir
   const page = await session(browser, 'viewer');
   await openViewer(page);
   await expect(markups(page)).toHaveCount(1);
-  await page.getByRole('button', { name: 'İşaretlemeler (1)' }).click();
+  await page.getByRole('button', { name: 'Markups (1)' }).click();
   const list = page.getByLabel('İşaretlemeler', { exact: true });
   await expect(list.getByTestId('markup-row')).toHaveCount(1);
   await expect(list.getByTestId('markup-row')).toContainText('#1');
@@ -133,12 +133,12 @@ test('listede süzülür ve gizlenir; Issue çekmecesinden işaretlemeye gidilir
   await expect(markups(page)).toHaveCount(0);
   await page.getByLabel('Paftada gizle').uncheck();
   await expect(markups(page)).toHaveCount(1);
-  await page.getByRole('button', { name: 'İşaretlemeler (1)' }).click();
+  await page.getByRole('button', { name: 'Markups (1)' }).click();
 
   await page.goto(`/projects/${project.id}/issues`);
   await page.getByTestId('issue-1').click();
   await page.getByRole('link', { name: 'Show on sheet' }).click();
-  const drawer = page.getByRole('dialog', { name: `#1 ${ISSUE}` });
+  const drawer = page.getByRole('region', { name: 'Issue #1' });
   await drawer.getByTestId('issue-markup').getByRole('button', { name: 'Show' }).click();
   await expect(page.getByTestId('markup-panel')).toContainText('Bulut');
   await expect(page.getByTestId('markup-selection')).toBeAttached();

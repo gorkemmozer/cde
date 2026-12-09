@@ -20,7 +20,7 @@ async function session(browser: Browser, user: string): Promise<Page> {
 async function openViewer(page: Page) {
   await page.goto(`/projects/${project.id}`);
   await page.getByRole('link', { name: `View ${NAME}` }).click();
-  await expect(page.getByTestId('pdf-page')).toContainText('Sayfa 1 / 3');
+  await expect(page.getByTestId('pdf-page')).toContainText('Page 1 of 3');
 }
 
 test.beforeAll(async ({ browser }) => {
@@ -55,7 +55,7 @@ test('paftada noktaya tıklanarak Issue açılır; pin o noktada görünür', as
   await expect(page.getByTestId(`upload-${NAME}`)).toHaveAttribute('data-status', 'done');
   await openViewer(page);
 
-  await page.getByRole('button', { name: 'Issue ekle' }).click();
+  await page.getByRole('button', { name: 'Add issue' }).click();
   const canvas = page.getByTestId('pdf-canvas');
   const box = await canvas.boundingBox();
   if (!box) throw new Error('canvas yok');
@@ -69,7 +69,7 @@ test('paftada noktaya tıklanarak Issue açılır; pin o noktada görünür', as
   await page.getByRole('option', { name: 'Tasarım hatası', exact: true }).click();
   await dialog.getByRole('button', { name: 'Create' }).click();
 
-  const drawer = page.getByRole('dialog', { name: '#1 Kapı ölçüsü tutmuyor' });
+  const drawer = page.getByRole('region', { name: 'Issue #1' });
   await expect(drawer.getByTestId('issue-placement')).toContainText(
     `Placement: ${NAME} · v1 · page 1`,
   );
@@ -83,16 +83,16 @@ test('paftada noktaya tıklanarak Issue açılır; pin o noktada görünür', as
   expect(Math.abs(pb.y + pb.height - at.y)).toBeLessThan(3);
 
   // Başka sayfada görünmez; geri dönünce görünür; döndürünce de kaybolmaz
-  await page.getByRole('button', { name: 'Sonraki', exact: true }).click();
+  await page.getByRole('button', { name: 'Next page', exact: true }).click();
   await expect(pin).toHaveCount(0);
-  await page.getByRole('button', { name: 'Önceki', exact: true }).click();
+  await page.getByRole('button', { name: 'Previous page', exact: true }).click();
   await expect(pin).toBeVisible();
-  await page.getByRole('button', { name: 'Döndür' }).click();
+  await page.getByRole('button', { name: 'Rotate' }).click();
   await expect(pin).toBeVisible();
 
   // Pine tıklayınca ayrıntı açılır
   await pin.click();
-  await expect(page.getByRole('dialog', { name: '#1 Kapı ölçüsü tutmuyor' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Issue #1' })).toBeVisible();
   await page.context().close();
 });
 
@@ -101,8 +101,8 @@ test("Issues sekmesinden 'Show on sheet' görüntüleyiciyi açar", async ({ bro
   await page.goto(`/projects/${project.id}/issues`);
   await page.getByTestId('issue-1').click();
   await page.getByRole('link', { name: 'Show on sheet' }).click();
-  await expect(page.getByTestId('pdf-page')).toContainText('Sayfa 1 / 3');
-  await expect(page.getByRole('dialog', { name: '#1 Kapı ölçüsü tutmuyor' })).toBeVisible();
+  await expect(page.getByTestId('pdf-page')).toContainText('Page 1 of 3');
+  await expect(page.getByRole('region', { name: 'Issue #1' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Issue #1: Kapı ölçüsü tutmuyor' })).toBeVisible();
   await page.context().close();
 });
@@ -120,9 +120,9 @@ test('yeni sürümde pin soluk görünür; "Move to this version" ile güncel s�
   const pin = page.getByRole('button', { name: 'Issue #1: Kapı ölçüsü tutmuyor' });
   await expect(pin).toHaveCSS('opacity', '0.45');
   await page.getByRole('button', { name: 'Issues (1)' }).click();
-  await expect(page.getByTestId('file-issue-1')).toContainText('v1 sürümünde konuldu');
+  await expect(page.getByTestId('file-issue-1')).toContainText('Placed in v1');
   await page.getByTestId('file-issue-1').click();
-  const drawer = page.getByRole('dialog', { name: '#1 Kapı ölçüsü tutmuyor' });
+  const drawer = page.getByRole('region', { name: 'Issue #1' });
   await drawer.getByRole('button', { name: 'Move to this version' }).click();
   await expect(drawer.getByTestId('issue-placement')).toContainText('v2');
   await expect(pin).toHaveCSS('opacity', '1');

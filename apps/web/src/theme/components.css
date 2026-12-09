@@ -746,3 +746,257 @@
 .apc-chips a.apc-chip {
   text-decoration: none;
 }
+
+/* ---------- Görüntüleyici sayfası (U3): ince başlık, tuval, sol araç çubuğu, sağ inspector ---------- */
+.apc-sheet-scroll > .apc-viewer-page {
+  flex: 1;
+  min-height: 0;
+}
+.apc-viewer-page {
+  display: flex;
+  flex-direction: column;
+  margin: calc(-1 * var(--space-3));
+  min-height: 0;
+}
+.apc-viewer-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  min-height: 52px;
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2);
+  border-bottom: 1px solid var(--border);
+  background: var(--sheet);
+}
+.apc-viewer-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 1 1 200px;
+}
+.apc-viewer-title h1 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.apc-viewer-meta {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+.apc-viewer-nav,
+.apc-viewer-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.apc-viewer-nav .apc-viewer-readout {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+.apc-viewer {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: var(--viewer-bg);
+  overflow: hidden;
+}
+.apc-dock {
+  position: absolute;
+  left: var(--space-3);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: var(--layer-float);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border-radius: var(--radius-lg);
+  background: var(--sheet);
+  box-shadow: var(--shadow-float);
+}
+.apc-dock-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.apc-dock-group + .apc-dock-group {
+  border-top: 1px solid var(--border);
+  padding-top: 4px;
+}
+.apc-dock-btn {
+  color: var(--ink);
+}
+.apc-dock-btn.is-active,
+.apc-dock-btn.is-active:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.apc-dock-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.apc-iconbtn-badge {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 10px;
+  line-height: 15px;
+  font-weight: 600;
+  text-align: center;
+}
+.apc-dock-btn.is-active .apc-iconbtn-badge {
+  background: var(--sheet);
+  color: var(--accent);
+}
+.apc-iconbtn-sm {
+  width: 26px;
+  height: 26px;
+}
+.apc-viewer-card {
+  position: absolute;
+  left: 64px;
+  top: var(--space-3);
+  max-height: calc(100% - 24px);
+  z-index: var(--layer-float);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  background: var(--sheet);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  overflow: hidden;
+}
+.apc-viewer-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+.apc-viewer-card-head h2 {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.apc-viewer-card-body {
+  overflow: auto;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+.apc-viewer-hint {
+  position: absolute;
+  top: var(--space-3);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--layer-float);
+  pointer-events: none;
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  box-shadow: var(--shadow-float);
+  max-width: calc(100% - 140px);
+  text-align: center;
+}
+/* Görüntüleyicide inspector tuvalin üstünde, sağda */
+.apc-viewer .apc-inspector-dock {
+  top: var(--space-3);
+  bottom: var(--space-3);
+}
+.apc-viewer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.apc-viewer-list button {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.apc-viewer-list button:hover {
+  background: var(--surface-hover);
+}
+.apc-viewer-list button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+}
+.apc-viewer-list-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.apc-viewer-list-row .apc-num {
+  font-family: var(--font-mono);
+  color: var(--ink-muted);
+}
+.apc-viewer-list-row .apc-grow {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.apc-viewer-list-sub {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.apc-viewer-hint-cancel {
+  pointer-events: auto;
+  margin-left: var(--space-3);
+  border: 0;
+  border-radius: var(--radius-full);
+  padding: 2px 10px;
+  background: var(--on-accent);
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.apc-viewer-float {
+  position: absolute;
+  z-index: var(--layer-float);
+}
+.apc-compare-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  background: var(--sheet);
+}
+.apc-compare-side {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}

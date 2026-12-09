@@ -6,46 +6,42 @@ import {
   type Viewer3d,
 } from '@cde/viewer3d';
 import fragmentsWorkerUrl from '@thatopen/fragments/worker?url';
-import {
-  Anchor,
-  Box,
-  Button,
-  Checkbox,
-  Group,
-  Loader,
-  Paper,
-  ScrollArea,
-  SegmentedControl,
-  Stack,
-  Table,
-  Text,
-  Title,
-} from '@mantine/core';
-import { ISSUE_STATUS_LABELS, toolAtLeast, type Issue, type PlacementInput } from '@cde/shared';
-import { Badge, UnstyledButton } from '@mantine/core';
+import { Checkbox, Loader, Stack, Table, Text } from '@mantine/core';
+import { toolAtLeast, type Issue, type PlacementInput } from '@cde/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 import {
   useDerivativeUrl,
   useFileIssues,
   useIssueMutations,
   useMyToolLevels,
+  useVersionInfo,
 } from '../../api/hooks.js';
 import { BcfImportModal } from './BcfImportModal.js';
+import { Inspector } from '../../components/apc/Inspector.js';
+import {
+  ViewerCard,
+  ViewerDock,
+  ViewerHeader,
+  ViewerHint,
+  type DockItem,
+} from '../../components/apc/Viewer.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
+import type { IconName } from '../../components/Icon.js';
 import { CreateIssueModal } from '../project/issues/CreateIssueModal.js';
-import { IssueDrawer } from '../project/issues/IssueDrawer.js';
-import { ISSUE_STATUS_COLORS, issuePinColor } from '../project/issues/labels.js';
+import { IssueInspector } from '../project/issues/IssueInspector.js';
+import { issuePinColor } from '../project/issues/labels.js';
+import { ViewerIssueList } from '../project/issues/ViewerIssueList.js';
 
-const TOOLS: { value: Tool; label: string }[] = [
-  { value: 'select', label: 'Seç' },
-  { value: 'length', label: 'Mesafe' },
-  { value: 'area', label: 'Alan' },
-  { value: 'angle', label: 'Açı' },
-  { value: 'clip', label: 'Kesit' },
+const TOOLS: { value: Tool; label: string; icon: IconName }[] = [
+  { value: 'select', label: 'Select', icon: 'pointer' },
+  { value: 'length', label: 'Measure distance', icon: 'ruler' },
+  { value: 'area', label: 'Measure area', icon: 'area' },
+  { value: 'angle', label: 'Measure angle', icon: 'angle' },
+  { value: 'clip', label: 'Section plane', icon: 'section' },
 ];
 const UNIT = { length: 'm', area: 'm²', angle: '°' } as const;
-const fmt = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 3 });
+const fmt = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 3 });
 
 declare global {
   interface Window {
@@ -56,6 +52,8 @@ declare global {
 export function ViewerPage() {
   const { projectId = '', versionId = '' } = useParams();
   const derivative = useDerivativeUrl(versionId, 'fragments');
+  const info = useVersionInfo(versionId);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<Viewer3d | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -119,7 +117,7 @@ export function ViewerPage() {
     void (async () => {
       try {
         const res = await fetch(url);
-        if (!res.ok) throw new Error(`Model indirilemedi (HTTP ${res.status})`);
+        if (!res.ok) throw new Error(`The model could not be downloaded (HTTP ${res.status})`);
         await viewer.loadModel(versionId, await res.arrayBuffer());
         if (cancelled) return;
         setCategories(await viewer.categories());
@@ -186,83 +184,133 @@ export function ViewerPage() {
     await v?.setCategoryVisible(name, visible);
   };
 
+  const doc = info.data;
+  const dockGroups: DockItem[][] = [
+    TOOLS.map((t) => ({
+      id: t.value,
+      icon: t.icon,
+      label: t.label,
+      active: tool === t.value && !placing,
+      disabled: !ready,
+      onClick: () => changeTool(t.value),
+    })),
+    [
+      {
+        id: 'categories',
+        icon: 'layers',
+        label: 'Categories',
+        active: categoriesOpen,
+        disabled: !ready,
+        onClick: () => {
+          setCategoriesOpen((o) => !o);
+          setListOpen(false);
+        },
+      },
+      {
+        id: 'fit',
+        icon: 'fit',
+        label: 'Fit to view',
+        disabled: !ready,
+        onClick: () => void v?.fit(),
+      },
+      {
+        id: 'clear',
+        icon: 'eraser',
+        label: 'Clear measurements and sections',
+        disabled: !ready,
+        onClick: () => {
+          v?.clearMeasurements();
+          v?.clearClips();
+          setMeasurements([]);
+        },
+      },
+    ],
+    [
+      ...(fileIssues.data
+        ? [
+            {
+              id: 'issues',
+              icon: 'issue' as const,
+              label: 'Issues',
+              count: placed.length,
+              active: listOpen,
+              onClick: () => {
+                setListOpen((o) => !o);
+                setCategoriesOpen(false);
+              },
+            },
+          ]
+        : []),
+      ...(fileIssues.data?.canCreate && ready
+        ? [
+            {
+              id: 'place',
+              icon: 'pin' as const,
+              label: 'Add issue',
+              active: placing !== null,
+              onClick: () => setPlacing((p) => (p ? null : 'new')),
+            },
+          ]
+        : []),
+      ...(canImportBcf && ready
+        ? [
+            {
+              id: 'bcf',
+              icon: 'upload' as const,
+              label: 'Import BCF',
+              onClick: () => setBcfOpen(true),
+            },
+          ]
+        : []),
+    ],
+  ];
+
   return (
-    <Stack gap="xs" h="calc(100vh - 90px)">
-      <Group justify="space-between">
-        <Group gap="sm">
-          <Anchor component={Link} to={`/projects/${projectId}`} size="sm">
-            ← Dosyalar
-          </Anchor>
-          <Title order={4}>3B görüntüleyici</Title>
-          {fileIssues.data && (
-            <Button
-              size="xs"
-              variant={listOpen ? 'filled' : 'default'}
-              onClick={() => setListOpen((o) => !o)}
-            >
-              Issues ({placed.length})
-            </Button>
-          )}
-          {fileIssues.data?.canCreate && ready && (
-            <Button
-              size="xs"
-              color={placing ? 'orange' : 'blue'}
-              onClick={() => setPlacing((p) => (p ? null : 'new'))}
-            >
-              {placing ? 'İptal – modelde noktaya tıklayın' : 'Issue ekle'}
-            </Button>
-          )}
-          {canImportBcf && ready && (
-            <Button size="xs" variant="default" onClick={() => setBcfOpen(true)}>
-              BCF içe aktar
-            </Button>
-          )}
-          <Text size="sm" c="dimmed" data-testid="viewer-status">
-            {status === 'loading'
-              ? 'Model yükleniyor…'
-              : status === 'ready'
-                ? 'Model yüklendi'
-                : 'Yüklenemedi'}
-          </Text>
-        </Group>
-        <Group gap="xs">
-          <SegmentedControl
-            size="xs"
-            data={TOOLS}
-            value={tool}
-            onChange={(t) => changeTool(t as Tool)}
-            aria-label="Araç"
-          />
-          <Button size="xs" variant="default" onClick={() => void v?.fit()}>
-            Sığdır
-          </Button>
-          <Button
-            size="xs"
-            variant="default"
-            onClick={() => {
-              v?.clearMeasurements();
-              v?.clearClips();
-              setMeasurements([]);
-            }}
-          >
-            Temizle
-          </Button>
-        </Group>
-      </Group>
+    <div className="apc-viewer-page">
+      <ViewerHeader
+        back={{
+          to: doc
+            ? `/projects/${projectId}/folders/${doc.document.folderId}`
+            : `/projects/${projectId}`,
+          label: 'Back to folder',
+        }}
+        title={doc?.document.name ?? 'Model'}
+        meta={doc ? `v${doc.version.number}` : undefined}
+      >
+        <span className="apc-viewer-readout" data-testid="viewer-status">
+          {status === 'loading'
+            ? 'Loading model…'
+            : status === 'ready'
+              ? 'Model loaded'
+              : 'Could not load the model'}
+        </span>
+      </ViewerHeader>
       <ErrorAlert error={derivative.error ?? loadError ?? issues.update.error} />
-      {tool !== 'select' && !placing && (
-        <Text size="xs" c="dimmed">
-          {tool === 'clip'
-            ? 'Kesit düzlemi için modele çift tıklayın.'
-            : 'Ölçü noktaları için çift tıklayın; köşe ve kenarlara yapışır.'}
-        </Text>
-      )}
-      <Group align="stretch" gap="xs" style={{ flex: 1, minHeight: 0 }} wrap="nowrap">
-        <Paper withBorder w={220} p="xs">
-          <Text fw={600} size="sm" mb="xs">
-            Kategoriler
-          </Text>
-          <ScrollArea h="100%" type="auto">
+      <div className="apc-viewer">
+        <div
+          ref={containerRef}
+          data-testid="viewer-canvas"
+          style={{ position: 'absolute', inset: 0 }}
+        />
+        {status === 'loading' && !derivative.error && (
+          <Loader pos="absolute" top="50%" left="50%" aria-label="Loading model" />
+        )}
+        <ViewerDock label="Viewer tools" groups={dockGroups} />
+        {/* Tuvalin üstünde katman: düzeni kaydırmaz (tıklanan nokta yerinde kalır) */}
+        {placing && (
+          <ViewerHint onCancel={() => setPlacing(null)}>
+            Click a surface in the model to place the issue; the current view is saved too
+          </ViewerHint>
+        )}
+        {!placing && tool !== 'select' && (
+          <ViewerHint>
+            {tool === 'clip'
+              ? 'Double-click the model to add a section plane'
+              : 'Double-click to add measurement points; they snap to corners and edges'}
+          </ViewerHint>
+        )}
+        {categoriesOpen && (
+          <ViewerCard title="Categories" onClose={() => setCategoriesOpen(false)} width={260}>
             <Stack gap={4} data-testid="categories">
               {categories.map((c) => (
                 <Checkbox
@@ -274,124 +322,74 @@ export function ViewerPage() {
                 />
               ))}
             </Stack>
-          </ScrollArea>
-        </Paper>
-        <Box pos="relative" style={{ flex: 1, minWidth: 0 }}>
-          <div
-            ref={containerRef}
-            data-testid="viewer-canvas"
-            style={{ position: 'absolute', inset: 0 }}
+          </ViewerCard>
+        )}
+        {listOpen && (
+          <ViewerIssueList
+            issues={placed}
+            versionId={versionId}
+            onClose={() => setListOpen(false)}
+            onPick={(i) => {
+              focusIssue(i);
+              setOpenIssue(i.id);
+            }}
           />
-          {/* Tuvalin üstünde katman: düzeni kaydırmaz (tıklanan nokta yerinde kalır) */}
-          {placing && (
-            <Paper
-              pos="absolute"
-              top={8}
-              right={8}
-              px="xs"
-              py={4}
-              shadow="sm"
-              style={{ pointerEvents: 'none' }}
+        )}
+        {measurements.length > 0 && (
+          <div className="apc-viewer-float" style={{ bottom: 12, left: 64 }}>
+            <section
+              className="apc-viewer-card"
+              style={{ position: 'static' }}
+              aria-label="Measurements"
             >
-              <Text size="xs" c="orange">
-                Issue'yu yerleştirmek için modelde bir yüzeye tıklayın; şu anki görünüm de
-                kaydedilir.
-              </Text>
-            </Paper>
-          )}
-          {status === 'loading' && !derivative.error && (
-            <Loader pos="absolute" top="50%" left="50%" aria-label="Model yükleniyor" />
-          )}
-          {listOpen && (
-            <Paper
-              pos="absolute"
-              top={8}
-              left={8}
-              w={300}
-              shadow="md"
-              p="xs"
-              withBorder
-              aria-label="Bu dosyanın Issue'ları"
-            >
-              <ScrollArea.Autosize mah={420}>
-                <Stack gap={4}>
-                  {placed.length === 0 && (
-                    <Text size="sm" c="dimmed">
-                      Bu modelde Issue yok.
-                    </Text>
-                  )}
-                  {placed.map((i) => (
-                    <UnstyledButton
-                      key={i.id}
-                      data-testid={`file-issue-${i.number}`}
-                      onClick={() => {
-                        focusIssue(i);
-                        setOpenIssue(i.id);
-                      }}
-                    >
-                      <Group gap={6} wrap="nowrap">
-                        <Text size="sm" fw={600}>
-                          #{i.number}
-                        </Text>
-                        <Text size="sm" truncate style={{ flex: 1 }}>
-                          {i.title}
-                        </Text>
-                        <Badge
-                          size="xs"
-                          variant="light"
-                          tt="none"
-                          color={ISSUE_STATUS_COLORS[i.status]}
-                        >
-                          {ISSUE_STATUS_LABELS[i.status]}
-                        </Badge>
-                      </Group>
-                      {i.placement && i.placement.versionId !== versionId && (
-                        <Text size="xs" c="dimmed">
-                          v{i.placement.versionNumber} sürümünde konuldu
-                        </Text>
-                      )}
-                    </UnstyledButton>
-                  ))}
-                </Stack>
-              </ScrollArea.Autosize>
-            </Paper>
-          )}
-        </Box>
-        <Paper withBorder w={300} p="xs" data-testid="properties">
-          <ScrollArea h="100%" type="auto">
-            {measurements.length > 0 && (
-              <Stack gap={2} mb="sm" data-testid="measurements">
-                <Text fw={600} size="sm">
-                  Ölçüler
-                </Text>
+              <div className="apc-viewer-card-head">
+                <h2>Measurements</h2>
+              </div>
+              <div className="apc-viewer-card-body" data-testid="measurements">
                 {measurements.map((m, i) => (
-                  <Text key={i} size="sm">
+                  <Text key={i} size="sm" ff="var(--font-mono)">
                     {fmt.format(m.value)} {UNIT[m.kind]}
                   </Text>
                 ))}
-              </Stack>
-            )}
-            {selection ? (
-              <Stack gap="xs">
-                <div>
-                  <Text fw={600}>{selection.name ?? '(adsız)'}</Text>
-                  <Text size="xs" c="dimmed">
-                    {selection.category} · {selection.guid}
-                  </Text>
-                </div>
-                <PropertyTable title="Öznitelikler" rows={selection.attributes} />
+              </div>
+            </section>
+          </div>
+        )}
+        {openIssue ? (
+          <IssueInspector
+            projectId={projectId}
+            issueId={openIssue}
+            onClose={() => setOpenIssue(null)}
+            viewer={{
+              versionId,
+              onRelocate: (id) => {
+                setOpenIssue(null);
+                setPlacing(id);
+              },
+              onFocus: focusIssue,
+            }}
+          />
+        ) : (
+          selection && (
+            <Inspector
+              label="Element properties"
+              eyebrow={selection.category}
+              title={selection.name ?? '(unnamed)'}
+              onClose={() => setSelection(null)}
+            >
+              <Stack gap="md" data-testid="properties">
+                <Text size="xs" c="dimmed" ff="var(--font-mono)">
+                  {selection.category} · {selection.guid}
+                </Text>
+                <PropertyTable title="Attributes" rows={selection.attributes} />
                 {selection.groups.map((g, i) => (
                   <PropertyTable key={`${g.name}-${i}`} title={g.name} rows={g.properties} />
                 ))}
               </Stack>
-            ) : (
-              <Text size="sm" c="dimmed">
-                Özelliklerini görmek için bir elemana tıklayın.
-              </Text>
-            )}
-          </ScrollArea>
-        </Paper>
-      </Group>
+            </Inspector>
+          )
+        )}
+      </div>
       <BcfImportModal
         projectId={projectId}
         versionId={versionId}
@@ -409,20 +407,7 @@ export function ViewerPage() {
           setOpenIssue(issue.id);
         }}
       />
-      <IssueDrawer
-        projectId={projectId}
-        issueId={openIssue}
-        onClose={() => setOpenIssue(null)}
-        viewer={{
-          versionId,
-          onRelocate: (id) => {
-            setOpenIssue(null);
-            setPlacing(id);
-          },
-          onFocus: focusIssue,
-        }}
-      />
-    </Stack>
+    </div>
   );
 }
 
@@ -436,7 +421,7 @@ function PropertyTable({
   if (rows.length === 0) return null;
   return (
     <div>
-      <Text size="xs" fw={600} c="dimmed" tt="uppercase">
+      <Text size="xs" fw={600} c="dimmed">
         {title}
       </Text>
       <Table fz="xs" verticalSpacing={2}>

@@ -56,7 +56,8 @@ test('IFC yüklenir, dönüştürülür ve görüntüleyicide açılır', async 
   await expect(open).toBeVisible({ timeout: 60_000 });
   await open.click();
 
-  await expect(page.getByTestId('viewer-status')).toHaveText('Model yüklendi', { timeout: 60_000 });
+  await expect(page.getByTestId('viewer-status')).toHaveText('Model loaded', { timeout: 60_000 });
+  await page.getByRole('button', { name: 'Categories' }).click();
   const cats = page.getByTestId('categories');
   await expect(cats).toContainText('IFCBEAM (49)');
   await expect(cats).toContainText('IFCCOLUMN (15)');
@@ -68,6 +69,8 @@ test('kategori gizlenir ve tekrar gösterilir', async () => {
   await expect(beam).not.toBeChecked();
   await beam.check();
   await expect(beam).toBeChecked();
+  // Kart tuvalin bir kısmını örter: sonraki testler tuvale tıklar
+  await page.getByRole('button', { name: 'Close Categories' }).click();
 });
 
 test('tıklanan elemanın özellikleri gösterilir', async () => {
@@ -82,7 +85,7 @@ test('tıklanan elemanın özellikleri gösterilir', async () => {
 
 test('mesafe ölçüsü alınır', async () => {
   needsDevHook();
-  await page.getByText('Mesafe', { exact: true }).click();
+  await page.getByRole('button', { name: 'Measure distance' }).click();
   const a = await findHitPixel(page, { x0: 0.15, x1: 0.45 });
   const b = await findHitPixel(page, { x0: 0.55, x1: 0.85 });
   if (!a || !b) throw new Error('ölçü için iki nokta bulunamadı');

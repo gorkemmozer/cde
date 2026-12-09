@@ -35,7 +35,7 @@ async function openViewer(page: Page) {
   const open = page.getByRole('link', { name: `View ${NAME}` });
   await expect(open).toBeVisible({ timeout: 60_000 });
   await open.click();
-  await expect(page.getByTestId('viewer-status')).toHaveText('Model yüklendi', { timeout: 90_000 });
+  await expect(page.getByTestId('viewer-status')).toHaveText('Model loaded', { timeout: 90_000 });
 }
 
 async function hitPixel(page: Page) {
@@ -100,7 +100,7 @@ test('modelde noktaya tıklanarak Issue açılır; pin o noktada, görünüm kay
   const at = await hitPixel(page);
   if (!at) throw new Error('modelde isabet eden nokta bulunamadı');
   saved = await camera(page);
-  await page.getByRole('button', { name: 'Issue ekle' }).click();
+  await page.getByRole('button', { name: 'Add issue' }).click();
   await page.mouse.click(at.x, at.y);
 
   const dialog = page.getByRole('dialog', { name: 'Create issue' });
@@ -110,7 +110,7 @@ test('modelde noktaya tıklanarak Issue açılır; pin o noktada, görünüm kay
   await page.getByRole('option', { name: 'Tasarım hatası', exact: true }).click();
   await dialog.getByRole('button', { name: 'Create' }).click();
 
-  const drawer = page.getByRole('dialog', { name: '#1 Kolon bağlantısı eksik' });
+  const drawer = page.getByRole('region', { name: 'Issue #1' });
   await expect(drawer.getByTestId('issue-placement')).toContainText(
     `Placement: ${NAME} · v1 · model`,
   );
@@ -152,8 +152,8 @@ test("Issues sekmesinden 'Show in model' kayıtlı görünümle açar", async ({
   await page.goto(`/projects/${project.id}/issues`);
   await page.getByTestId('issue-1').click();
   await page.getByRole('link', { name: 'Show in model' }).click();
-  await expect(page.getByTestId('viewer-status')).toHaveText('Model yüklendi', { timeout: 90_000 });
-  await expect(page.getByRole('dialog', { name: '#1 Kolon bağlantısı eksik' })).toBeVisible();
+  await expect(page.getByTestId('viewer-status')).toHaveText('Model loaded', { timeout: 90_000 });
+  await expect(page.getByRole('region', { name: 'Issue #1' })).toBeVisible();
   await expect(page.getByRole('button', { name: PIN })).toBeVisible();
   await expect
     .poll(async () => dist((await camera(page)).position, saved.position))
@@ -176,9 +176,9 @@ test('yeni sürümde pin soluk görünür; "Move to this version" ile güncel s�
   const pin = page.getByRole('button', { name: PIN });
   await expect(pin).toHaveCSS('opacity', '0.45');
   await page.getByRole('button', { name: 'Issues (1)' }).click();
-  await expect(page.getByTestId('file-issue-1')).toContainText('v1 sürümünde konuldu');
+  await expect(page.getByTestId('file-issue-1')).toContainText('Placed in v1');
   await page.getByTestId('file-issue-1').click();
-  const drawer = page.getByRole('dialog', { name: '#1 Kolon bağlantısı eksik' });
+  const drawer = page.getByRole('region', { name: 'Issue #1' });
   await drawer.getByRole('button', { name: 'Move to this version' }).click();
   await expect(drawer.getByTestId('issue-placement')).toContainText('v2');
   await expect(pin).toHaveCSS('opacity', '1');

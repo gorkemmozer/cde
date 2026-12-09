@@ -15,7 +15,6 @@ import {
   Alert,
   Anchor,
   Button,
-  Drawer,
   Group,
   Modal,
   Select,
@@ -51,15 +50,18 @@ export interface ViewerContext {
 
 type Section = 'details' | 'activity';
 
-/** Issues sayfasında seçili Issue: yüzen inspector, bölümler Details / Activity (U2b) */
+/** Seçili Issue: yüzen inspector (Issues sayfası ve görüntüleyiciler), Details / Activity (U2b, U3a) */
 export function IssueInspector({
   projectId,
   issueId,
   onClose,
+  viewer,
 }: {
   projectId: string;
   issueId: string;
   onClose: () => void;
+  /** Görüntüleyicide açıldığında: pine gitme, yeniden konumlama, bağlı işaretlemeler */
+  viewer?: ViewerContext;
 }) {
   const detail = useIssueDetail(issueId);
   const [section, setSection] = useState<Section>('details');
@@ -87,41 +89,20 @@ export function IssueInspector({
     >
       <ErrorAlert error={detail.error} />
       {detail.isPending && <Skeleton h={200} />}
-      {d && <IssueBody key={d.issue.id} projectId={projectId} detail={d} section={section} />}
+      {d && (
+        <IssueBody
+          key={d.issue.id}
+          projectId={projectId}
+          detail={d}
+          section={section}
+          viewer={viewer}
+        />
+      )}
     </Inspector>
   );
 }
 
-/** Görüntüleyicilerde Issue ayrıntısı (ViewerDock U3'te gelene kadar çekmece) */
-export function IssueDrawer({
-  projectId,
-  issueId,
-  onClose,
-  viewer,
-}: {
-  projectId: string;
-  issueId: string | null;
-  onClose: () => void;
-  viewer?: ViewerContext;
-}) {
-  const detail = useIssueDetail(issueId);
-  const d = detail.data;
-  return (
-    <Drawer
-      opened={issueId !== null}
-      onClose={onClose}
-      position="right"
-      size="lg"
-      title={d ? `#${d.issue.number} ${d.issue.title}` : 'Issue'}
-    >
-      <ErrorAlert error={detail.error} />
-      {detail.isPending && <Skeleton h={200} />}
-      {d && <IssueBody key={d.issue.id} projectId={projectId} detail={d} viewer={viewer} />}
-    </Drawer>
-  );
-}
-
-/** Issue içeriği; `section` verilmezse (görüntüleyici) ayrıntılar ve etkinlik alt alta */
+/** Issue içeriği: Details ya da Activity bölümü */
 function IssueBody({
   projectId,
   detail,
@@ -131,7 +112,7 @@ function IssueBody({
   projectId: string;
   detail: IssueDetail;
   viewer?: ViewerContext | undefined;
-  section?: Section;
+  section: Section;
 }) {
   const { issue } = detail;
   const m = useIssueMutations(projectId);
@@ -403,11 +384,6 @@ function IssueBody({
 
       {showActivity && (
         <>
-          {!section && (
-            <Text fw={600} size="sm">
-              Activity
-            </Text>
-          )}
           {issue.can.comment && (
             <Stack gap="xs">
               <Textarea

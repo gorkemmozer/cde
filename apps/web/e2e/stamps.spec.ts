@@ -19,7 +19,7 @@ async function session(browser: Browser, user: string): Promise<Page> {
 async function openViewer(page: Page) {
   await page.goto(`/projects/${project.id}`);
   await page.getByRole('link', { name: `View ${NAME}` }).click();
-  await expect(page.getByTestId('pdf-page')).toContainText('Sayfa 1 /');
+  await expect(page.getByTestId('pdf-page')).toContainText('Page 1 of');
 }
 
 const stamps = (page: Page) => page.locator('[data-testid="markup-layer"] [data-stamp]');
@@ -50,7 +50,7 @@ test('editor şablon oluşturur, doldurur ve damgayı paftaya yerleştirir', asy
   await expect(page.getByTestId(`upload-${NAME}`)).toHaveAttribute('data-status', 'done');
   await openViewer(page);
 
-  await page.getByRole('button', { name: 'İşaretle', exact: true }).click();
+  await page.getByRole('button', { name: 'Markup tools', exact: true }).click();
   await page
     .getByRole('toolbar', { name: 'İşaretleme araçları' })
     .getByRole('button', { name: 'Damga' })
@@ -79,7 +79,7 @@ test('editor şablon oluşturur, doldurur ve damgayı paftaya yerleştirir', asy
   );
   await modal.getByRole('button', { name: 'Yerleştir' }).click();
 
-  const cancel = page.getByRole('button', { name: /İptal – damgayı yerleştirmek/ });
+  const cancel = page.getByRole('button', { name: 'Cancel' });
   await expect(cancel).toBeVisible();
   const box = await page.getByTestId('pdf-canvas').boundingBox();
   if (!box) throw new Error('canvas yok');
@@ -103,7 +103,7 @@ test('damga yayımlanmış görünür; Görüntüle seviyesi yerleştiremez', as
   const page = await session(browser, 'viewer');
   await openViewer(page);
   await expect(stamps(page)).toHaveCount(1);
-  await page.getByRole('button', { name: 'İşaretle', exact: true }).click();
+  await page.getByRole('button', { name: 'Markup tools', exact: true }).click();
   await expect(
     page
       .getByRole('toolbar', { name: 'İşaretleme araçları' })

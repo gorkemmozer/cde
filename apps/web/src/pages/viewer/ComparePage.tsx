@@ -7,31 +7,29 @@ import {
 } from '@cde/viewer2d';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.mjs?url';
 import {
-  Anchor,
   Box,
   Button,
   Checkbox,
   Group,
-  Paper,
   SegmentedControl,
   Select,
-  Stack,
   Switch,
   Text,
-  Title,
 } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 import {
   useDocumentVersions,
   useProjectSearch,
   useVersionInfo,
   useViewUrl,
 } from '../../api/hooks.js';
+import { ViewerHeader, ViewerHint } from '../../components/apc/Viewer.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
+import { Icon } from '../../components/Icon.js';
 
 const pageOptions = (n: number) =>
-  Array.from({ length: n }, (_, i) => ({ value: String(i + 1), label: `Sayfa ${i + 1}` }));
+  Array.from({ length: n }, (_, i) => ({ value: String(i + 1), label: `Page ${i + 1}` }));
 
 /**
  * İki PDF'i karşılaştırma (dilim 2.9; Forma: Compare Files). A: açık sürüm; B: varsayılan olarak
@@ -97,7 +95,7 @@ export function ComparePage() {
         const [da, db] = await Promise.all(
           [aUrl, bUrl].map(async (u) => {
             const res = await fetch(u);
-            if (!res.ok) throw new Error(`PDF indirilemedi (HTTP ${res.status})`);
+            if (!res.ok) throw new Error(`The PDF could not be downloaded (HTTP ${res.status})`);
             return res.arrayBuffer();
           }),
         );
@@ -138,127 +136,135 @@ export function ComparePage() {
   ];
 
   return (
-    <Stack gap="xs" h="calc(100vh - 90px)">
-      <Group justify="space-between">
-        <Group gap="sm">
-          <Anchor component={Link} to={`/projects/${projectId}/pdf/${versionId}`} size="sm">
-            ← Görüntüleyici
-          </Anchor>
-          <Title order={4}>Karşılaştır</Title>
-          <Text size="sm" c="dimmed" data-testid="compare-status">
-            {loadError ? 'Yüklenemedi' : ready ? 'Hazır' : 'Yükleniyor…'}
-          </Text>
-        </Group>
-        <Group gap="xs">
-          <SegmentedControl
-            size="xs"
-            aria-label="Karşılaştırma görünümü"
-            data={[
-              { value: 'overlay', label: 'Üst üste' },
-              { value: 'side', label: 'Yan yana' },
-            ]}
-            value={state?.mode ?? 'overlay'}
-            onChange={(m) => cmp?.setMode(m as CompareMode)}
-          />
-          <Button size="xs" variant="default" onClick={() => cmp?.zoom(1 / 1.25)}>
-            −
-          </Button>
-          <Button size="xs" variant="default" onClick={() => cmp?.zoom(1.25)}>
-            +
-          </Button>
-          <Button size="xs" variant="default" onClick={() => cmp?.fit()}>
-            Sığdır
-          </Button>
-        </Group>
-      </Group>
+    <div className="apc-viewer-page">
+      <ViewerHeader
+        back={{ to: `/projects/${projectId}/pdf/${versionId}`, label: 'Back to viewer' }}
+        title="Compare"
+        meta={
+          <span data-testid="compare-status">
+            {loadError ? 'Could not load' : ready ? 'Ready' : 'Loading…'}
+          </span>
+        }
+      >
+        <SegmentedControl
+          size="xs"
+          aria-label="Compare view"
+          data={[
+            { value: 'overlay', label: 'Overlay' },
+            { value: 'side', label: 'Side by side' },
+          ]}
+          value={state?.mode ?? 'overlay'}
+          onChange={(m) => cmp?.setMode(m as CompareMode)}
+        />
+        <button
+          type="button"
+          className="apc-iconbtn"
+          aria-label="Zoom out"
+          onClick={() => cmp?.zoom(1 / 1.25)}
+        >
+          <Icon name="minus" size={16} />
+        </button>
+        <button
+          type="button"
+          className="apc-iconbtn"
+          aria-label="Zoom in"
+          onClick={() => cmp?.zoom(1.25)}
+        >
+          <Icon name="plus" size={16} />
+        </button>
+        <button
+          type="button"
+          className="apc-iconbtn"
+          aria-label="Fit to view"
+          onClick={() => cmp?.fit()}
+        >
+          <Icon name="fit" size={16} />
+        </button>
+      </ViewerHeader>
       <ErrorAlert error={a.error ?? b.error ?? urlA.error ?? urlB.error ?? loadError} />
-      {a.data && !bId && versions.data && (
-        <Text size="sm" c="dimmed">
-          Bu dosyanın başka sürümü yok; karşılaştırmak için başka bir PDF seçin.
-        </Text>
-      )}
-      <Group gap="md" align="flex-end" wrap="wrap">
-        <Paper withBorder p={6} data-testid="compare-a">
-          <Group gap="xs" align="flex-end">
-            <Swatch color={COMPARE_COLORS.a} label="A" />
-            <Text size="sm" fw={600}>
-              {a.data ? `${a.data.document.name} v${a.data.version.number}` : '…'}
-            </Text>
-            <Select
-              size="xs"
-              aria-label="A sayfası"
-              data={pageOptions(counts.a)}
-              value={String(pa)}
-              onChange={(v) => v && set({ pa: v })}
-              allowDeselect={false}
-              w={110}
-            />
-          </Group>
-        </Paper>
-        <Paper withBorder p={6} data-testid="compare-b">
-          <Group gap="xs" align="flex-end">
-            <Swatch color={COMPARE_COLORS.b} label="B" />
-            <Select
-              size="xs"
-              aria-label="B sürümü"
-              data={versionOptions}
-              value={bId}
-              onChange={(v) => {
-                set({ b: v, pb: null });
-              }}
-              allowDeselect={false}
-              w={220}
-            />
-            <Select
-              size="xs"
-              aria-label="B sayfası"
-              data={pageOptions(counts.b)}
-              value={String(pb)}
-              onChange={(v) => v && set({ pb: v })}
-              allowDeselect={false}
-              w={110}
-            />
-            <Select
-              size="xs"
-              aria-label="Başka PDF"
-              placeholder="Başka PDF ara…"
-              searchable
-              searchValue={otherQuery}
-              onSearchChange={setOtherQuery}
-              data={(others.data?.documents ?? []).map((d) => ({
-                value: d.document.latestVersion.id,
-                label: `${d.document.name} v${d.document.latestVersion.number}`,
-              }))}
-              value={null}
-              onChange={(v) => {
-                if (!v) return;
-                set({ b: v, pb: null });
-                setOtherQuery('');
-              }}
-              nothingFoundMessage="Bulunamadı"
-              w={220}
-            />
-          </Group>
-        </Paper>
+      <div className="apc-compare-bar">
+        {a.data && !bId && versions.data && (
+          <Text size="sm" c="dimmed">
+            This file has no other version; choose another PDF to compare with.
+          </Text>
+        )}
+        <div className="apc-compare-side" data-testid="compare-a">
+          <Swatch color={COMPARE_COLORS.a} label="A" />
+          <Text size="sm" fw={600}>
+            {a.data ? `${a.data.document.name} v${a.data.version.number}` : '…'}
+          </Text>
+          <Select
+            size="xs"
+            aria-label="Page of A"
+            data={pageOptions(counts.a)}
+            value={String(pa)}
+            onChange={(v) => v && set({ pa: v })}
+            allowDeselect={false}
+            w={110}
+          />
+        </div>
+        <div className="apc-compare-side" data-testid="compare-b">
+          <Swatch color={COMPARE_COLORS.b} label="B" />
+          <Select
+            size="xs"
+            aria-label="Version of B"
+            data={versionOptions}
+            value={bId}
+            onChange={(v) => {
+              set({ b: v, pb: null });
+            }}
+            allowDeselect={false}
+            w={220}
+          />
+          <Select
+            size="xs"
+            aria-label="Page of B"
+            data={pageOptions(counts.b)}
+            value={String(pb)}
+            onChange={(v) => v && set({ pb: v })}
+            allowDeselect={false}
+            w={110}
+          />
+          <Select
+            size="xs"
+            aria-label="Another PDF"
+            placeholder="Search another PDF…"
+            searchable
+            searchValue={otherQuery}
+            onSearchChange={setOtherQuery}
+            data={(others.data?.documents ?? []).map((d) => ({
+              value: d.document.latestVersion.id,
+              label: `${d.document.name} v${d.document.latestVersion.number}`,
+            }))}
+            value={null}
+            onChange={(v) => {
+              if (!v) return;
+              set({ b: v, pb: null });
+              setOtherQuery('');
+            }}
+            nothingFoundMessage="Nothing found"
+            w={220}
+          />
+        </div>
         {overlay && (
-          <Group gap="sm" align="center">
+          <div className="apc-compare-side">
             <Switch
               size="xs"
-              label="Renkler"
+              label="Colours"
               checked={layers.colors}
               onChange={(e) => cmp?.setLayers({ colors: e.currentTarget.checked })}
             />
             <Checkbox
               size="xs"
               label="A"
-              aria-label="A görünür"
+              aria-label="A visible"
               checked={layers.a}
               onChange={(e) => cmp?.setLayers({ a: e.currentTarget.checked })}
             />
             <Checkbox
               size="xs"
               label="B"
-              aria-label="B görünür"
+              aria-label="B visible"
               checked={layers.b}
               onChange={(e) => cmp?.setLayers({ b: e.currentTarget.checked })}
             />
@@ -267,28 +273,27 @@ export function ComparePage() {
               variant={state?.aligning ? 'filled' : 'default'}
               onClick={() => cmp?.setAligning(!state?.aligning)}
             >
-              {state?.aligning ? 'Hizalamayı bitir' : 'Hizala'}
+              {state?.aligning ? 'Finish aligning' : 'Align'}
             </Button>
             {state && (state.offset.dx !== 0 || state.offset.dy !== 0) && (
               <Button size="xs" variant="subtle" onClick={() => cmp?.setOffset({ dx: 0, dy: 0 })}>
-                Hizalamayı sıfırla
+                Reset alignment
               </Button>
             )}
-          </Group>
+          </div>
         )}
-      </Group>
-      {state?.aligning && (
-        <Text size="xs" c="dimmed">
-          B'yi sürükleyerek A ile hizalayın; kaydırma sayfa noktası olarak tutulur.
-        </Text>
-      )}
-      <Box
-        ref={containerRef}
-        pos="relative"
-        style={{ flex: 1, minHeight: 300, overflow: 'hidden', borderRadius: 4 }}
-        data-testid="compare-view"
-      />
-    </Stack>
+      </div>
+      <div className="apc-viewer">
+        <div
+          ref={containerRef}
+          style={{ position: 'absolute', inset: 0 }}
+          data-testid="compare-view"
+        />
+        {state?.aligning && (
+          <ViewerHint>Drag B to line it up with A; the offset is kept in page units</ViewerHint>
+        )}
+      </div>
+    </div>
   );
 }
 

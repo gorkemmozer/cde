@@ -154,7 +154,8 @@ kodu `spikes/`'ten içe aktarmaz.
 - Oluşturma uç noktaları gövde döner (en az `{ id }`), silme `204`: `apiFetch` 204 dışını JSON okur
 - Issues arayüzü `apps/web/src/pages/project/issues/`; sekme yalnızca araç yetkisi olana görünür.
   Liste sayfası kendi `PageHeader`'ı + `FilterChips` (çip mantığı `issueChips` vb. saf, testli) +
-  `IssueInspector`; görüntüleyicide U3'e kadar `IssueDrawer`. Takvim günü `formatDay` (UTC kayması yok)
+  `IssueInspector` (görüntüleyicide de, `viewer` bağlamıyla). Görüntüleyici kabuğu
+  `components/apc/Viewer.tsx` (`ViewerHeader`, `ViewerDock`, `ViewerCard`, `ViewerHint`). Takvim günü `formatDay` (UTC kayması yok)
 - Yeni migration `pnpm db:diff --name <ad>` ile (boş/erişilemezse klasör oluşmaz); gözden geçir,
   `pnpm db:deploy && pnpm db:check`. Elle `migrate diff > dosya` yapılmaz (boş migration "uygulanır")
 - Issue yerleşimi (2.4): PDF'te sayfa + sayfa oranı (0–1, sayfanın kendi yönünde); yalnızca dosyayı

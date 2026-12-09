@@ -65,19 +65,19 @@ test('çok sayfalı PDF açılır ve çizilir', async () => {
   await expect(page.getByRole('button', { name: 'Upload files' })).toBeVisible();
   await page.getByTestId('file-input').setInputFiles(PDF3);
   await page.getByRole('link', { name: 'View cok-sayfali-3.pdf' }).click();
-  await expect(page.getByTestId('pdf-page')).toHaveText('Sayfa 1 / 3', { timeout: 30_000 });
+  await expect(page.getByTestId('pdf-page')).toHaveText('Page 1 of 3', { timeout: 30_000 });
   await expect.poll(() => inkRatio(page), { timeout: 15_000 }).toBeGreaterThan(0.001);
 });
 
 test('sayfa geçişi, zoom, sığdır ve döndür', async () => {
-  await page.getByRole('button', { name: 'Sonraki', exact: true }).click();
-  await expect(page.getByTestId('pdf-page')).toHaveText('Sayfa 2 / 3');
+  await page.getByRole('button', { name: 'Next page', exact: true }).click();
+  await expect(page.getByTestId('pdf-page')).toHaveText('Page 2 of 3');
 
   const zoom = page.getByTestId('pdf-zoom');
   const fitText = await zoom.textContent();
-  await page.getByRole('button', { name: 'Yakınlaştır' }).click();
+  await page.getByRole('button', { name: 'Zoom in' }).click();
   await expect(zoom).not.toHaveText(fitText ?? '');
-  await page.getByRole('button', { name: 'Sığdır' }).click();
+  await page.getByRole('button', { name: 'Fit to view' }).click();
   await expect(zoom).toHaveText(fitText ?? '');
 
   // Tekerlekle zoom
@@ -88,26 +88,26 @@ test('sayfa geçişi, zoom, sığdır ve döndür', async () => {
   await expect(zoom).not.toHaveText(fitText ?? '');
 
   // Döndürme: yatay pafta dikey olunca sığdırma ölçeği değişir
-  await page.getByRole('button', { name: 'Döndür' }).click();
+  await page.getByRole('button', { name: 'Rotate' }).click();
   await expect(zoom).not.toHaveText(fitText ?? '');
   await expect.poll(() => inkRatio(page)).toBeGreaterThan(0.001);
 });
 
 test('tüm sayfalarda metin arar ve eşleşmeler arasında gezinir', async () => {
-  await page.getByLabel('Metin ara').fill('s302');
-  await page.getByRole('button', { name: 'Ara', exact: true }).click();
+  await page.getByLabel('Find in document').fill('s302');
+  await page.getByRole('button', { name: 'Find', exact: true }).click();
   const m = page.getByTestId('pdf-matches');
-  await expect(m).toHaveText(/^1 \/ \d+$/);
-  const total = Number((await m.textContent())?.split('/')[1]);
+  await expect(m).toHaveText(/^1 of \d+$/);
+  const total = Number((await m.textContent())?.split(' of ')[1]);
   expect(total).toBeGreaterThanOrEqual(3); // her sayfada en az bir
   // Eşleşme ekranın ortasına getirilir ve vurgulanır (döndürülmüş metinde de)
   await expect.poll(() => highlightRatio(page)).toBeGreaterThan(0.0003);
-  await page.getByRole('button', { name: 'Sonraki eşleşme' }).click();
-  await expect(m).toHaveText(`2 / ${total}`);
+  await page.getByRole('button', { name: 'Next match' }).click();
+  await expect(m).toHaveText(`2 of ${total}`);
   await expect.poll(() => highlightRatio(page)).toBeGreaterThan(0.0003);
   await page.screenshot({ path: test.info().outputPath('pdf.png') });
 
-  await page.getByLabel('Metin ara').fill('böyle bir metin yok');
-  await page.getByRole('button', { name: 'Ara', exact: true }).click();
-  await expect(m).toHaveText('Bulunamadı');
+  await page.getByLabel('Find in document').fill('böyle bir metin yok');
+  await page.getByRole('button', { name: 'Find', exact: true }).click();
+  await expect(m).toHaveText('No matches');
 });

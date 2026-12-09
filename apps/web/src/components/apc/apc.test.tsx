@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { BulkBar } from './BulkBar.js';
 import { Inspector } from './Inspector.js';
 import { Segmented } from './Segmented.js';
+import { ViewerDock } from './Viewer.js';
 
 describe('Inspector', () => {
   it('Escape ve Close düğmesi kapatır', async () => {
@@ -86,5 +87,34 @@ describe('BulkBar', () => {
       </BulkBar>,
     );
     expect(screen.queryByTestId('bulk-bar')).toBeNull();
+  });
+});
+
+describe('ViewerDock', () => {
+  it('etkin araç basılı, sayı erişilebilir adda; tıklama bildirilir', async () => {
+    const onClick = vi.fn();
+    render(
+      <ViewerDock
+        label="Viewer tools"
+        groups={[
+          [{ id: 'fit', icon: 'fit', label: 'Fit to view', onClick }],
+          [
+            { id: 'issues', icon: 'issue', label: 'Issues', count: 3, active: true, onClick },
+            { id: 'place', icon: 'pin', label: 'Add issue', disabled: true, onClick },
+          ],
+          [],
+        ]}
+      />,
+    );
+    const toolbar = screen.getByRole('toolbar', { name: 'Viewer tools' });
+    expect(toolbar.querySelectorAll('.apc-dock-group')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Issues (3)' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Fit to view' })).not.toHaveAttribute('aria-pressed');
+    expect(screen.getByRole('button', { name: 'Add issue' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Fit to view' }));
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 });

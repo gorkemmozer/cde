@@ -40,7 +40,7 @@ async function openViewer(page: Page, projectId: string) {
   const open = page.getByRole('link', { name: `View ${NAME}` });
   await expect(open).toBeVisible({ timeout: 90_000 });
   await open.click();
-  await expect(page.getByTestId('viewer-status')).toHaveText('Model yüklendi', { timeout: 90_000 });
+  await expect(page.getByTestId('viewer-status')).toHaveText('Model loaded', { timeout: 90_000 });
 }
 
 test.beforeAll(async ({ browser }) => {
@@ -108,7 +108,7 @@ test('görüntüleyicide içe aktarılır: elemana yerleşir; tekrar alınca gü
   await openViewer(page, a.id);
 
   const importOnce = async () => {
-    await page.getByRole('button', { name: 'BCF içe aktar' }).click();
+    await page.getByRole('button', { name: 'Import BCF' }).click();
     const dialog = page.getByRole('dialog', { name: "BCF'den içe aktar" });
     await dialog.locator('input[type="file"]').setInputFiles(bcfPath);
     const row = dialog.getByTestId('bcf-topic-Kiriş bağlantı plakası');
@@ -132,9 +132,10 @@ test('görüntüleyicide içe aktarılır: elemana yerleşir; tekrar alınca gü
   const pin = page.getByRole('button', { name: 'Issue #1: Kiriş bağlantı plakası' });
   await expect(pin).toBeVisible();
   await pin.click();
-  const drawer = page.getByRole('dialog', { name: '#1 Kiriş bağlantı plakası' });
+  const drawer = page.getByRole('region', { name: 'Issue #1' });
   await expect(drawer.getByTestId('issue-placement')).toContainText(`${NAME} · v1 · model`);
   await expect(drawer.getByTestId('issue-fields')).toContainText('High');
+  await drawer.getByRole('radio', { name: /Activity/ }).click();
   await expect(drawer.getByTestId('issue-activity')).toContainText(
     'imported the issue from a BCF file',
   );

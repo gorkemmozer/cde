@@ -1,19 +1,7 @@
 import { createPdfViewer, styleForScale, type PdfViewer, type PdfViewerState } from '@cde/viewer2d';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.mjs?url';
+import { Button, Loader, NumberInput, TextInput } from '@mantine/core';
 import {
-  ActionIcon,
-  Anchor,
-  Box,
-  Button,
-  Group,
-  Loader,
-  NumberInput,
-  Text,
-  TextInput,
-  Title,
-} from '@mantine/core';
-import {
-  ISSUE_STATUS_LABELS,
   MARKUP_KIND_LABELS,
   markupAnchor,
   markupShapeSchema,
@@ -21,12 +9,10 @@ import {
   stampTextLines,
   type Markup,
   type Issue,
-  type IssueStatus,
   type PlacementInput,
 } from '@cde/shared';
-import { Badge, Paper, ScrollArea, Stack, UnstyledButton } from '@mantine/core';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import {
   useFileIssues,
   useIssueMutations,
@@ -34,13 +20,22 @@ import {
   useMarkups,
   useMe,
   usePlaceStamp,
+  useVersionInfo,
   useViewUrl,
 } from '../../api/hooks.js';
 import { StampModal, type StampPreset } from './markups/StampModal.js';
+import {
+  ViewerDock,
+  ViewerHeader,
+  ViewerHint,
+  type DockItem,
+} from '../../components/apc/Viewer.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
+import { Icon } from '../../components/Icon.js';
 import { CreateIssueModal } from '../project/issues/CreateIssueModal.js';
-import { IssueDrawer } from '../project/issues/IssueDrawer.js';
-import { ISSUE_STATUS_COLORS, issuePinColor } from '../project/issues/labels.js';
+import { IssueInspector } from '../project/issues/IssueInspector.js';
+import { issuePinColor } from '../project/issues/labels.js';
+import { ViewerIssueList } from '../project/issues/ViewerIssueList.js';
 import {
   DEFAULT_MARKUP_FILTER,
   filterMarkups,
@@ -64,6 +59,8 @@ declare global {
 export function PdfViewerPage() {
   const { projectId = '', versionId = '' } = useParams();
   const viewUrl = useViewUrl(versionId);
+  const info = useVersionInfo(versionId);
+  const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<PdfViewer | null>(null);
   const [state, setState] = useState<PdfViewerState | null>(null);
@@ -224,7 +221,7 @@ export function PdfViewerPage() {
     void (async () => {
       try {
         const res = await fetch(url);
-        if (!res.ok) throw new Error(`Dosya indirilemedi (HTTP ${res.status})`);
+        if (!res.ok) throw new Error(`The file could not be downloaded (HTTP ${res.status})`);
         await viewer.open(await res.arrayBuffer());
       } catch (err) {
         if (!cancelled) setLoadError(err);
@@ -325,145 +322,179 @@ export function PdfViewerPage() {
     setSearched(query);
   };
 
-  return (
-    <Box h="calc(100vh - 90px)" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <Group justify="space-between" wrap="wrap" gap="xs">
-        <Group gap="sm">
-          <Anchor component={Link} to={`/projects/${projectId}`} size="sm">
-            ← Dosyalar
-          </Anchor>
-          <Title order={4}>PDF görüntüleyici</Title>
-          <Button
-            size="xs"
-            variant="default"
-            component={Link}
-            to={`/projects/${projectId}/compare/${versionId}?pa=${state?.page ?? 1}`}
-          >
-            Karşılaştır
-          </Button>
-          {fileIssues.data && (
-            <Button
-              size="xs"
-              variant={listOpen ? 'filled' : 'default'}
-              onClick={() => {
+  const doc = info.data;
+  const dockGroups: DockItem[][] = [
+    [
+      { id: 'fit', icon: 'fit', label: 'Fit to view', onClick: () => v?.fit(), disabled: !state },
+      {
+        id: 'rotate',
+        icon: 'rotate',
+        label: 'Rotate',
+        onClick: () => v?.rotate(),
+        disabled: !state,
+      },
+      {
+        id: 'compare',
+        icon: 'compare',
+        label: 'Compare versions',
+        onClick: () =>
+          void navigate(`/projects/${projectId}/compare/${versionId}?pa=${state?.page ?? 1}`),
+      },
+    ],
+    [
+      ...(fileIssues.data
+        ? [
+            {
+              id: 'issues',
+              icon: 'issue' as const,
+              label: 'Issues',
+              count: placed.length,
+              active: listOpen,
+              onClick: () => {
                 setListOpen((o) => !o);
                 setMarkupListOpen(false);
-              }}
-            >
-              Issues ({placed.length})
-            </Button>
-          )}
-          {stampPreset && (
-            <Button size="xs" color="orange" onClick={() => setStampPreset(null)}>
-              İptal – damgayı yerleştirmek için paftaya tıklayın
-            </Button>
-          )}
-          {fileIssues.data?.canCreate && (
-            <Button
-              size="xs"
-              color={placing ? 'orange' : 'blue'}
-              onClick={() => setPlacing((p) => (p ? null : 'new'))}
-            >
-              {placing ? 'İptal – paftada noktaya tıklayın' : 'Issue ekle'}
-            </Button>
-          )}
-          {markups.data && (
-            <Button
-              size="xs"
-              variant={markupListOpen ? 'filled' : 'default'}
-              onClick={() => {
+              },
+            },
+          ]
+        : []),
+      ...(fileIssues.data?.canCreate
+        ? [
+            {
+              id: 'place',
+              icon: 'pin' as const,
+              label: 'Add issue',
+              active: placing !== null,
+              onClick: () => setPlacing((p) => (p ? null : 'new')),
+            },
+          ]
+        : []),
+    ],
+    [
+      ...(markups.data
+        ? [
+            {
+              id: 'markups',
+              icon: 'layers' as const,
+              label: 'Markups',
+              count: markups.data.items.length,
+              active: markupListOpen,
+              onClick: () => {
                 setMarkupListOpen((o) => !o);
                 setListOpen(false);
-              }}
-            >
-              İşaretlemeler ({markups.data.items.length})
-            </Button>
-          )}
-          {markups.data?.canCreate && (
-            <Button
-              size="xs"
-              variant={markupsOpen ? 'filled' : 'default'}
-              aria-pressed={markupsOpen}
-              onClick={() => setMarkupsOpen((o) => !o)}
-            >
-              İşaretle
-            </Button>
-          )}
-        </Group>
+              },
+            },
+          ]
+        : []),
+      ...(markups.data?.canCreate
+        ? [
+            {
+              id: 'markup',
+              icon: 'markup' as const,
+              label: 'Markup tools',
+              active: markupsOpen,
+              onClick: () => setMarkupsOpen((o) => !o),
+            },
+          ]
+        : []),
+    ],
+  ];
+
+  return (
+    <div className="apc-viewer-page">
+      <ViewerHeader
+        back={{
+          to: doc
+            ? `/projects/${projectId}/folders/${doc.document.folderId}`
+            : `/projects/${projectId}`,
+          label: 'Back to folder',
+        }}
+        title={doc?.document.name ?? 'PDF'}
+        meta={doc ? `v${doc.version.number}` : undefined}
+      >
         {state && (
-          <Group gap="xs">
-            <Button
-              size="xs"
-              variant="default"
+          <>
+            <button
+              type="button"
+              className="apc-iconbtn"
+              aria-label="Previous page"
               disabled={state.page <= 1}
               onClick={() => void v?.goToPage(state.page - 1)}
             >
-              Önceki
-            </Button>
+              <Icon name="chevron-left" size={16} />
+            </button>
             <NumberInput
               size="xs"
-              w={64}
+              w={56}
               min={1}
               max={state.pageCount}
               value={state.page}
-              aria-label="Sayfa"
+              aria-label="Page"
+              hideControls
               onChange={(n) => typeof n === 'number' && void v?.goToPage(n)}
             />
-            <Text size="sm" data-testid="pdf-page">
-              Sayfa {state.page} / {state.pageCount}
-            </Text>
-            <Button
-              size="xs"
-              variant="default"
+            <span className="apc-viewer-readout" data-testid="pdf-page">
+              Page {state.page} of {state.pageCount}
+            </span>
+            <button
+              type="button"
+              className="apc-iconbtn"
+              aria-label="Next page"
               disabled={state.page >= state.pageCount}
               onClick={() => void v?.goToPage(state.page + 1)}
             >
-              Sonraki
-            </Button>
-            <ActionIcon variant="default" aria-label="Uzaklaştır" onClick={() => v?.zoom(1 / 1.25)}>
-              −
-            </ActionIcon>
-            <Text size="sm" w={52} ta="center" data-testid="pdf-zoom">
-              %{Math.round(state.scale * 100)}
-            </Text>
-            <ActionIcon variant="default" aria-label="Yakınlaştır" onClick={() => v?.zoom(1.25)}>
-              +
-            </ActionIcon>
-            <Button size="xs" variant="default" onClick={() => v?.fit()}>
-              Sığdır
-            </Button>
-            <Button size="xs" variant="default" onClick={() => v?.rotate()} aria-label="Döndür">
-              Döndür ↻
-            </Button>
-            <form onSubmit={(e) => void search(e)}>
-              <Group gap={4}>
-                <TextInput
-                  size="xs"
-                  placeholder="Metin ara"
-                  aria-label="Metin ara"
-                  value={query}
-                  onChange={(e) => setQuery(e.currentTarget.value)}
-                />
-                <Button size="xs" type="submit">
-                  Ara
+              <Icon name="chevron-right" size={16} />
+            </button>
+            <button
+              type="button"
+              className="apc-iconbtn"
+              aria-label="Zoom out"
+              onClick={() => v?.zoom(1 / 1.25)}
+            >
+              <Icon name="minus" size={16} />
+            </button>
+            <span className="apc-viewer-readout" data-testid="pdf-zoom">
+              {Math.round(state.scale * 100)}%
+            </span>
+            <button
+              type="button"
+              className="apc-iconbtn"
+              aria-label="Zoom in"
+              onClick={() => v?.zoom(1.25)}
+            >
+              <Icon name="plus" size={16} />
+            </button>
+            <form
+              onSubmit={(e) => void search(e)}
+              style={{ display: 'flex', gap: 6, alignItems: 'center' }}
+            >
+              <TextInput
+                size="xs"
+                placeholder="Find in document"
+                aria-label="Find in document"
+                leftSection={<Icon name="search" size={14} />}
+                value={query}
+                onChange={(e) => setQuery(e.currentTarget.value)}
+                w={180}
+              />
+              <Button size="xs" variant="default" type="submit">
+                Find
+              </Button>
+              {searched !== null && (
+                <span className="apc-viewer-readout" data-testid="pdf-matches">
+                  {state.matchCount === 0
+                    ? 'No matches'
+                    : `${state.matchIndex + 1} of ${state.matchCount}`}
+                </span>
+              )}
+              {state.matchCount > 1 && (
+                <Button size="xs" variant="subtle" onClick={() => void v?.nextMatch()}>
+                  Next match
                 </Button>
-                {searched !== null && (
-                  <Text size="xs" c="dimmed" data-testid="pdf-matches">
-                    {state.matchCount === 0
-                      ? 'Bulunamadı'
-                      : `${state.matchIndex + 1} / ${state.matchCount}`}
-                  </Text>
-                )}
-                {state.matchCount > 1 && (
-                  <Button size="xs" variant="subtle" onClick={() => void v?.nextMatch()}>
-                    Sonraki eşleşme
-                  </Button>
-                )}
-              </Group>
+              )}
             </form>
-          </Group>
+          </>
         )}
-      </Group>
+      </ViewerHeader>
       <ErrorAlert
         error={
           viewUrl.error ??
@@ -475,17 +506,31 @@ export function PdfViewerPage() {
           placeStamp.error
         }
       />
-      <Box pos="relative" style={{ flex: 1, minHeight: 0, overflow: 'hidden', borderRadius: 4 }}>
+      <div className="apc-viewer">
         <div
           ref={containerRef}
           data-testid="pdf-canvas"
           style={{ position: 'absolute', inset: 0 }}
         />
         {!state && !loadError && (
-          <Loader pos="absolute" top="50%" left="50%" aria-label="PDF yükleniyor" />
+          <Loader pos="absolute" top="50%" left="50%" aria-label="Loading PDF" />
+        )}
+        <ViewerDock label="Viewer tools" groups={dockGroups} />
+        {placing && (
+          <ViewerHint onCancel={() => setPlacing(null)}>
+            Click a point on the sheet to place the issue
+          </ViewerHint>
+        )}
+        {stampPreset && (
+          <ViewerHint onCancel={() => setStampPreset(null)}>
+            Click the sheet to place the stamp
+          </ViewerHint>
         )}
         {markupsOpen && !placing && !stampPreset && (
-          <Box pos="absolute" top={8} right={8}>
+          <div
+            className="apc-viewer-float"
+            style={{ top: 12, left: '50%', transform: 'translateX(-50%)' }}
+          >
             <MarkupToolbar
               tool={markupTool}
               onTool={setMarkupTool}
@@ -493,10 +538,10 @@ export function PdfViewerPage() {
               onStyle={changeStyle}
               {...(markups.data?.canStamp ? { onStamp: () => setStampOpen(true) } : {})}
             />
-          </Box>
+          </div>
         )}
         {selectedMarkup && (
-          <Box pos="absolute" bottom={8} right={8}>
+          <div className="apc-viewer-float" style={{ bottom: 12, left: 64 }}>
             <MarkupPanel
               markup={selectedMarkup}
               pending={markupOps.update.isPending}
@@ -509,10 +554,10 @@ export function PdfViewerPage() {
               }
               onOpenIssue={setOpenIssue}
             />
-          </Box>
+          </div>
         )}
         {markupListOpen && (
-          <Box pos="absolute" top={8} left={8}>
+          <div className="apc-viewer-float" style={{ top: 12, left: 64 }}>
             <MarkupList
               items={markupItems ?? []}
               filter={markupFilter}
@@ -521,63 +566,43 @@ export function PdfViewerPage() {
               selectedId={selectedMarkupId}
               onPick={(m) => void showMarkup(m.id)}
             />
-          </Box>
+          </div>
         )}
         {listOpen && (
-          <Paper
-            pos="absolute"
-            top={8}
-            left={8}
-            w={300}
-            shadow="md"
-            p="xs"
-            withBorder
-            aria-label="Bu dosyanın Issue'ları"
-          >
-            <ScrollArea.Autosize mah={420}>
-              <Stack gap={4}>
-                {placed.length === 0 && (
-                  <Text size="sm" c="dimmed">
-                    Bu dosyada Issue yok.
-                  </Text>
-                )}
-                {placed.map((i) => (
-                  <UnstyledButton
-                    key={i.id}
-                    data-testid={`file-issue-${i.number}`}
-                    onClick={() => {
-                      focusIssue(i);
-                      setOpenIssue(i.id);
-                    }}
-                  >
-                    <Group gap={6} wrap="nowrap">
-                      <Text size="sm" fw={600}>
-                        #{i.number}
-                      </Text>
-                      <Text size="sm" truncate style={{ flex: 1 }}>
-                        {i.title}
-                      </Text>
-                      <Badge
-                        size="xs"
-                        variant="light"
-                        tt="none"
-                        color={ISSUE_STATUS_COLORS[i.status]}
-                      >
-                        {ISSUE_STATUS_LABELS[i.status as IssueStatus]}
-                      </Badge>
-                    </Group>
-                    {i.placement && i.placement.versionId !== versionId && (
-                      <Text size="xs" c="dimmed">
-                        v{i.placement.versionNumber} sürümünde konuldu
-                      </Text>
-                    )}
-                  </UnstyledButton>
-                ))}
-              </Stack>
-            </ScrollArea.Autosize>
-          </Paper>
+          <ViewerIssueList
+            issues={placed}
+            versionId={versionId}
+            onClose={() => setListOpen(false)}
+            onPick={(i) => {
+              focusIssue(i);
+              setOpenIssue(i.id);
+            }}
+          />
         )}
-      </Box>
+        {openIssue && (
+          <IssueInspector
+            projectId={projectId}
+            issueId={openIssue}
+            onClose={() => setOpenIssue(null)}
+            viewer={{
+              versionId,
+              onRelocate: (id) => {
+                setOpenIssue(null);
+                setPlacing(id);
+              },
+              onFocus: focusIssue,
+              linkedMarkups: (issueId) =>
+                (markupItems ?? [])
+                  .filter((m) => m.issue?.id === issueId)
+                  .map((m) => ({
+                    id: m.id,
+                    label: `${MARKUP_KIND_LABELS[m.shape.kind]} · p.${m.page}`,
+                  })),
+              onShowMarkup: (id) => void showMarkup(id),
+            }}
+          />
+        )}
+      </div>
       <StampModal
         projectId={projectId}
         me={me.data?.name ?? me.data?.username ?? ''}
@@ -604,27 +629,6 @@ export function PdfViewerPage() {
           setOpenIssue(issue.id);
         }}
       />
-      <IssueDrawer
-        projectId={projectId}
-        issueId={openIssue}
-        onClose={() => setOpenIssue(null)}
-        viewer={{
-          versionId,
-          onRelocate: (id) => {
-            setOpenIssue(null);
-            setPlacing(id);
-          },
-          onFocus: focusIssue,
-          linkedMarkups: (issueId) =>
-            (markupItems ?? [])
-              .filter((m) => m.issue?.id === issueId)
-              .map((m) => ({
-                id: m.id,
-                label: `${MARKUP_KIND_LABELS[m.shape.kind]} · s.${m.page}`,
-              })),
-          onShowMarkup: (id) => void showMarkup(id),
-        }}
-      />
-    </Box>
+    </div>
   );
 }

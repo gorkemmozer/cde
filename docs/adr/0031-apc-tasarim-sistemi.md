@@ -58,7 +58,8 @@ kalır.
 | U2b   | Issues sayfası (FilterChips dahil)                                                                                                                                   |
 | U2c   | RFI sayfası                                                                                                                                                          |
 | U2d   | Proje yönetim sayfaları: People, proje ayarları (Issue/RFI ayarları, araç yetkileri, konumlar), yetki raporu, işlem kaydı                                            |
-| U3    | Görüntüleyici (ViewerDock, IssueMarker)                                                                                                                              |
+| U3a   | Görüntüleyici kabuğu (ViewerHeader, ViewerDock, Issue Inspector) ve görüntüleyici sayfalarının metinleri                                                             |
+| U3b   | İşaretleme araçları, damgalar, BCF içe aktarma, IssueMarker                                                                                                          |
 | U4    | Keycloak giriş teması (SignInPage; geliştirme ve üretim realm'i birlikte)                                                                                            |
 | U5    | CommandPalette (Ctrl K: dosya, Issue, RFI, kişi)                                                                                                                     |
 | U6    | API ve paylaşılan şema iletileri, bildirim cümleleri ve e-postalar, ana sayfa (proje listesi, yeni proje) İngilizce                                                  |

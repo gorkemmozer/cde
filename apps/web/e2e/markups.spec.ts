@@ -19,7 +19,7 @@ async function session(browser: Browser, user: string): Promise<Page> {
 async function openViewer(page: Page) {
   await page.goto(`/projects/${project.id}`);
   await page.getByRole('link', { name: `View ${NAME}` }).click();
-  await expect(page.getByTestId('pdf-page')).toContainText('Sayfa 1 / 3');
+  await expect(page.getByTestId('pdf-page')).toContainText('Page 1 of 3');
 }
 
 async function canvasBox(page: Page) {
@@ -66,7 +66,7 @@ test('dikdörtgen çizilir, kalıcıdır, taşınır; taslak başkasına görün
   await expect(page.getByTestId(`upload-${NAME}`)).toHaveAttribute('data-status', 'done');
   await openViewer(page);
 
-  await page.getByRole('button', { name: 'İşaretle', exact: true }).click();
+  await page.getByRole('button', { name: 'Markup tools', exact: true }).click();
   const tools = page.getByRole('toolbar', { name: 'İşaretleme araçları' });
   await tools.getByRole('button', { name: 'Renk: Mavi' }).click();
   await tools.getByRole('button', { name: 'Dikdörtgen' }).click();
@@ -91,7 +91,7 @@ test('dikdörtgen çizilir, kalıcıdır, taşınır; taslak başkasına görün
   expect(Math.abs(before.x - a.x)).toBeLessThan(4);
 
   // Seç kipinde kenarına tıklanınca seçilir; sürükleyince taşınır
-  await page.getByRole('button', { name: 'İşaretle', exact: true }).click();
+  await page.getByRole('button', { name: 'Markup tools', exact: true }).click();
   const edge = { x: before.x + 1, y: before.y + before.height / 2 };
   await page.mouse.click(edge.x, edge.y);
   const panel = page.getByTestId('markup-panel');
@@ -134,7 +134,7 @@ test('yayımlanan işaretlemeyi herkes görür; view seviyesi metin ekler ama ya
   await expect(panel).toContainText('Yayımlandı');
   await expect(panel.getByRole('button')).toHaveCount(0);
 
-  await viewer.getByRole('button', { name: 'İşaretle', exact: true }).click();
+  await viewer.getByRole('button', { name: 'Markup tools', exact: true }).click();
   await viewer.getByRole('button', { name: 'Metin' }).click();
   const box = await canvasBox(viewer);
   await viewer.mouse.click(box.x + box.width / 2 - 100, box.y + box.height / 2 + 120);
@@ -174,7 +174,7 @@ test('yeni sürüm yüklenince işaretlemeler aktarılır; Delete ile silinir', 
   await page.keyboard.press('Delete');
   await expect(markups(page)).toHaveCount(0);
   await openViewer(page);
-  await expect(page.getByTestId('pdf-page')).toContainText('Sayfa 1 / 3');
+  await expect(page.getByTestId('pdf-page')).toContainText('Page 1 of 3');
   await expect(markups(page)).toHaveCount(0);
   await page.context().close();
 
