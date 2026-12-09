@@ -1427,6 +1427,10 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      notifications".
 308. **Docker yine düştü (entegrasyon testleri bağlanamadı)** → `infra-up.sh` (konteynerleri
      yeniden oluşturduğu için Keycloak tema bağlaması da düzelir, ders 304).
+309. **Worker günlük satırı çevrilince e2e hiç başlamadı** ("Timed out waiting 60000ms from
+     config.webServer"): Playwright worker'ın hazır olduğunu `kuyruğu dinleniyor` satırından
+     anlıyordu → `playwright.config.ts` `wait.stdout: /queue listening/`. Ders: günlük metni
+     değiştirilmeden önce ona bakan beklemeler (`wait.stdout`, betikler) aranır.
 
 ### 5.60 Dilim U5'te eklenenler
 

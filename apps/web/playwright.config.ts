@@ -43,7 +43,7 @@ export default defineConfig({
         {
           // Dönüştürme worker'ı (HTTP yok; hazır olduğunu log satırından anlar)
           command: 'pnpm --dir ../worker dev',
-          wait: { stdout: /kuyruğu dinleniyor/ },
+          wait: { stdout: /queue listening/ },
           reuseExistingServer: !isCI,
           timeout: 60_000,
         },
