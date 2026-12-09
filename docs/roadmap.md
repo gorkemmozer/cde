@@ -1431,6 +1431,9 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      config.webServer"): Playwright worker'ın hazır olduğunu `kuyruğu dinleniyor` satırından
      anlıyordu → `playwright.config.ts` `wait.stdout: /queue listening/`. Ders: günlük metni
      değiştirilmeden önce ona bakan beklemeler (`wait.stdout`, betikler) aranır.
+310. **e2e'de çok satırlı ve Türkçe karaktersiz ileti beklentileri ilk taramada kaçtı** (ör. "…
+     doğrulaması gerekir" bir sonraki satırda, `-yetki-raporu.csv`) → tam e2e çalıştırılıp kalan
+     beklentiler tek tek güncellendi; "used in 1 Issues" gibi sayılı iletilere tekil/çoğul eklendi.
 
 ### 5.60 Dilim U5'te eklenenler
 

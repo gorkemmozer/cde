@@ -57,7 +57,7 @@ test('admin proje açar, klasör oluşturur ve üye ekler', async ({ browser }) 
   await page.getByRole('dialog').getByLabel('Folder name').fill('Mimari');
   await page.getByRole('dialog').getByRole('button', { name: 'Create' }).click();
   await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(
-    '"Mimari" adlı bir öğe zaten var',
+    'An item named "Mimari" already exists',
   );
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
 
@@ -99,14 +99,14 @@ test('admin proje açar, klasör oluşturur ve üye ekler', async ({ browser }) 
   // Kayıtlı olmayan kullanıcı
   await addMember('kimse@cde.local', 'View + download');
   await expect(page.getByRole('alert')).toContainText(
-    'önce bir kez giriş yapması ve e-postasını doğrulaması gerekir',
+    'must sign in once and verify their email first',
   );
 
   // Son yönetici kendini yöneticilikten çıkaramaz; iyimser anahtar geri döner
   const adminSwitch = page.getByRole('switch', { name: 'admin project admin' });
   await expect(adminSwitch).toBeChecked();
   await adminSwitch.click({ force: true });
-  await expect(page.getByRole('alert')).toHaveText('Projenin son yöneticisi kaldırılamaz');
+  await expect(page.getByRole('alert')).toHaveText('The project’s last administrator cannot be removed');
   await expect(adminSwitch).toBeChecked();
 
   // Şirket değişikliği kalıcıdır

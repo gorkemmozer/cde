@@ -83,7 +83,7 @@ test('yetki raporu etkin seviyeleri gösterir ve CSV indirilir', async ({ browse
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Download CSV' }).click(),
   ]);
-  expect(download.suggestedFilename()).toBe(`${project.code}-yetki-raporu.csv`);
+  expect(download.suggestedFilename()).toBe(`${project.code}-permission-report.csv`);
   await page.context().close();
 });
 

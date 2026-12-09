@@ -102,6 +102,6 @@ test('Issue konuma bağlanır, yol gösterilir ve üst konumla süzülür', asyn
   await page.goto(`/projects/${project.id}/settings`);
   const panel = page.getByLabel('Locations');
   await panel.getByRole('button', { name: 'Delete location A Blok' }).click();
-  await expect(panel.getByText(/Issue'da kullanılıyor/)).toBeVisible();
+  await expect(panel.getByText(/is used in 1 Issue;/)).toBeVisible();
   await page.context().close();
 });

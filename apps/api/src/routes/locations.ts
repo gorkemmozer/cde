@@ -188,12 +188,12 @@ export function locationRoutes({ db, users }: { db: PrismaClient; users: UserSto
         const used = await tx.issue.count({ where: { locationId: { in: ids } } });
         if (used)
           throw conflict(
-            `The location (or a sub-location) is used in ${used} Issues; it cannot be deleted`,
+            `The location (or a sub-location) is used in ${used} ${used === 1 ? 'Issue' : 'Issues'}; it cannot be deleted`,
           );
         const rfis = await tx.rfi.count({ where: { locationId: { in: ids } } });
         if (rfis)
           throw conflict(
-            `The location (or a sub-location) is used in ${rfis} RFIs; it cannot be deleted`,
+            `The location (or a sub-location) is used in ${rfis} ${rfis === 1 ? 'RFI' : 'RFIs'}; it cannot be deleted`,
           );
         await tx.location.delete({ where: { id: row.id } });
         await audit(tx, {

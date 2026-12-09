@@ -69,15 +69,15 @@ test('yönetici özel alan ekler, tipte zorunlu/gizli alanları ve durumları ay
   await expect(page.getByLabel('In progress status active')).toBeChecked();
 
   // Kök neden pasife alınır
-  const tasarim = page.getByTestId('root-cause-category-Tasarım');
-  await tasarim.getByLabel('Eksik detay root cause active').click({ force: true });
-  await expect(tasarim.getByLabel('Eksik detay root cause active')).not.toBeChecked();
+  const tasarim = page.getByTestId('root-cause-category-Design');
+  await tasarim.getByLabel('Missing detail root cause active').click({ force: true });
+  await expect(tasarim.getByLabel('Missing detail root cause active')).not.toBeChecked();
 
   // Sayfa yenilenince ayarlar kalıcı
   await page.reload();
   await expect(page.getByLabel('In progress status active')).toBeChecked();
   await expect(
-    page.getByTestId('root-cause-category-Tasarım').getByLabel('Eksik detay root cause active'),
+    page.getByTestId('root-cause-category-Design').getByLabel('Missing detail root cause active'),
   ).not.toBeChecked();
   await page.context().close();
 });
@@ -99,7 +99,7 @@ test('form tipin alanlarını izler; zorunlu alan eksikse yayımlanmaz', async (
 
   // Pasif kök neden listede yok
   await dialog.getByRole('combobox', { name: 'Root cause' }).click();
-  await expect(page.getByRole('option', { name: 'Eksik detay' })).toHaveCount(0);
+  await expect(page.getByRole('option', { name: 'Missing detail' })).toHaveCount(0);
   await page.getByRole('option', { name: 'Workmanship error', exact: true }).click();
   await dialog.getByLabel('Due date').fill('2027-01-15');
   await pick(page, 'Blok', 'B Blok');

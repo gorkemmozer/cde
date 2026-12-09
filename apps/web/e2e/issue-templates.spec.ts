@@ -68,7 +68,7 @@ test('yönetici şablon oluşturur ve bir üyenin görebildiği tipleri sınırl
   await page.getByRole('button', { name: 'Zeynep Görüntüleyici visible types' }).click();
   const vis = page.getByRole('dialog', { name: /Visible issue types/ });
   await vis.getByLabel('All types (including new ones)').uncheck();
-  await vis.getByLabel('Kalite category visible').check();
+  await vis.getByLabel('Quality category visible').check();
   await vis.getByRole('button', { name: 'Save' }).click();
   await expect(vis).toBeHidden();
   await expect(page.getByRole('button', { name: 'Zeynep Görüntüleyici visible types' })).toHaveText(
