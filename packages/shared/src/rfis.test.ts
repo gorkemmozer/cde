@@ -283,7 +283,7 @@ describe('RFI zorunlu alanları (3.1e)', () => {
         values,
         [{ id: F, name: 'Paket' }],
       ),
-    ).toEqual(['İnceleyenler', 'Konum ayrıntısı', 'Paket']);
+    ).toEqual(['Reviewers', 'Location detail', 'Paket']);
     expect(missingRfiFields(EMPTY_RFI_TYPE_FIELDS, values, [])).toEqual([]);
   });
   it('tipte olmayan özel alan zorunlu yapılamaz', () => {

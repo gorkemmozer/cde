@@ -23,9 +23,9 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Son güncelleme     | 2026-12-08                                                                                                                                                                                                                                                        |
 | Faz                | **Faz 3** (RFI; Faz 2'de 2.1/2.8 bekliyor)                                                                                                                                                                                                                        |
-| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–c, 2.12a–b, 3.1a–c, 3.1e, U1, U2a–b (2.1 bekliyor)                                                                                                                        |
-| **Sıradaki dilim** | **U2c** RFI sayfası (PageHeader, FilterChips, Inspector; metinler İngilizce), **U2d** proje yönetim sayfaları, sonra U3–U6; **3.1f** RFI pini, **3.2** Reviews (3.1d canlıya alırken). Açıklar: DWG kararı (ADR 0026) → 2.8, Revit BCF denemesi, 3B karşılaştırma |
-| `main`             | CI yeşil; birim 298, entegrasyon 279, e2e 97 (+ prod yığınına karşı)                                                                                                                                                                                              |
+| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–c, 2.12a–b, 3.1a–c, 3.1e, U1, U2a–c (2.1 bekliyor)                                                                                                                        |
+| **Sıradaki dilim** | **U2d** proje yönetim sayfaları (People, ayarlar, yetki raporu, işlem kaydı), sonra U3–U6; **3.1f** RFI pini, **3.2** Reviews (3.1d canlıya alırken). Açıklar: DWG kararı (ADR 0026) → 2.8, Revit BCF denemesi, 3B karşılaştırma |
+| `main`             | CI yeşil; birim 300, entegrasyon 279, e2e 97 (+ prod yığınına karşı)                                                                                                                                                                                              |
 
 ### Şu an çalışan özellikler
 
@@ -738,7 +738,7 @@ rapor üreticisinde de ayarla atlanır), diğerleri öldü.
 | U1    | ADR; token'lar (CSS değişkenleri, açık/koyu), IBM Plex (yerel), Mantine teması; Sidebar + sheet kabuğu (proje kartı, Ctrl K, daraltma), kabuk metinleri İngilizce; favicon ve manifest | ✅    |
 | U2a   | Ortak sayfa bileşenleri (`components/apc`) ve Files: sayfa başlığı, klasör ağacı, liste, toplu işlem çubuğu, dosya inspector'ı; Files metinleri İngilizce                              | ✅    |
 | U2b   | Issues sayfası (FilterChips, DataList, Inspector) ve metinleri                                                                                                                         | ✅    |
-| U2c   | RFI sayfası ve metinleri                                                                                                                                                               | ⏳    |
+| U2c   | RFI sayfası ve metinleri                                                                                                                                                               | ✅    |
 | U2d   | Proje yönetim sayfaları: People, proje ayarları (Issue/RFI ayarları, araç yetkileri, konumlar), yetki raporu, işlem kaydı                                                              | ⏳    |
 | U3    | Görüntüleyici (ViewerDock, IssueMarker)                                                                                                                                                | ⏳    |
 | U4    | Keycloak giriş teması (SignInPage; geliştirme ve üretim realm'i birlikte)                                                                                                              | ⏳    |
@@ -790,6 +790,16 @@ U3'e kadar aynı içeriği `IssueDrawer` çekmecesinde gösterir. Paylaşılan I
 araç yetkileri proje ayarlarında kaldığı için U2d'ye bırakıldı; orada etiketler geçici olarak
 karışık ("Due date zorunlu"). e2e: Issues sayfasındaki panel `getByRole('region', { name: 'Issue #n' })`,
 görüntüleyicide çekmece `dialog`.
+
+**U2c notu:** RFI (`pages/project/rfis/RfisPage.tsx`) Issues ile aynı düzende: `PageHeader`
+(Export, Create RFI, arama), süzgeç çipleri ("Ball in court: me", "Hide closed" aç/kapa; durum
+süzgeci panelden, değeriyle; `rfiChips` saf ve testli), `apc-list`; seçilen RFI `RfiInspector`
+(Details / Responses / Activity). Durum `StatusDot` (`RFI_STATUS_TOKENS`, Issue ile ortak
+`status-*` paleti), topun sahibi parantezde ("In review (with reviewers)"). RFI'nın kapatma eylemi
+"Close RFI" (inspector'ın "Close" düğmesiyle karışmasın). Paylaşılan RFI etiketleri (durum, eylem,
+öncelik, etki, iş akışı, alan adları, zorunlu alan iletisi), form, yanıtlar, dosya referansları ve
+RFI raporları (XLSX/PDF) İngilizce. RFI ayarları ve araç yetki seviyeleri (`RFI_LEVEL_LABELS`)
+proje ayarlarında: U2d.
 
 ### Faz 4 – Forms, Meetings, hub yönetimi, mobil, canlıya alma ⏳
 
@@ -1338,6 +1348,14 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      tıklama sırasında düğme değişip tık kaybolabilirdi. → `useMemo` ile yalnızca veri değişince.
 141. **Mutasyon "başka projenin sürümü" denetimini yakalamadı:** test rastgele kimlik kullandığı
      için istek o satıra hiç ulaşmıyordu. → kişinin gerçekten görebildiği başka projedeki PDF ile test.
+
+### 5.55 Dilim U2c'de eklenenler
+
+285. **RFI'nın "Close" eylemi inspector'ın kapatma düğmesiyle aynı adı taşıdı** (kullanıcı için de
+     belirsiz; testte çift eşleşme) → eylem etiketi "Close RFI" (`RFI_ACTION_LABELS.close`).
+286. **"Reviewers" "Optional reviewers"ı da buldu** → `exact: true` (ders 275).
+287. **Tam e2e sürerken kaynak dosyada mutasyon denemesi yapılmaz**: Vite değişikliği anında
+     yükler, çalışan testleri bozar → mutasyon kontrolü e2e bitince.
 
 ### 5.54 Dilim U2b'de eklenenler
 

@@ -48,7 +48,7 @@ export interface RfiReportData {
 const names = (list: readonly { name: string }[]) => list.map((p) => p.name).join(', ');
 const reviewersText = (r: Rfi) =>
   r.reviewers
-    .map((x) => `${x.name}${x.responded ? ' ✓' : x.skipped ? ' (atlandı)' : ''}`)
+    .map((x) => `${x.name}${x.responded ? ' ✓' : x.skipped ? ' (skipped)' : ''}`)
     .join(', ');
 const impact = (v: Rfi['costImpact']) => (v ? RFI_IMPACT_LABELS[v] : '');
 const reportFields = (d: RfiReportData) => (d.options.customFields ? d.customFields : []);
@@ -67,36 +67,36 @@ export async function rfisXlsx(d: RfiReportData): Promise<Buffer> {
     value: (r: Rfi) => string | number | Date | null;
   }[] = [
     { header: 'No', width: 7, value: (r) => r.number },
-    { header: 'Başlık', width: 40, value: (r) => r.title },
-    { header: 'Durum', width: 16, value: (r) => RFI_STATUS_LABELS[r.status] },
-    { header: 'Tip', width: 18, value: (r) => r.type.name },
-    { header: 'Top kimde', width: 22, value: (r) => names(r.ballInCourt) },
-    { header: 'RFI yöneticisi', width: 20, value: (r) => r.manager?.name ?? '' },
-    { header: 'Koordinatör', width: 20, value: (r) => r.coordinator?.name ?? '' },
-    { header: 'İnceleyenler', width: 30, value: reviewersText },
+    { header: 'Title', width: 40, value: (r) => r.title },
+    { header: 'Status', width: 16, value: (r) => RFI_STATUS_LABELS[r.status] },
+    { header: 'Type', width: 18, value: (r) => r.type.name },
+    { header: 'Ball in court', width: 22, value: (r) => names(r.ballInCourt) },
+    { header: 'RFI manager', width: 20, value: (r) => r.manager?.name ?? '' },
+    { header: 'Coordinator', width: 20, value: (r) => r.coordinator?.name ?? '' },
+    { header: 'Reviewers', width: 30, value: reviewersText },
     {
-      header: 'Öncelik',
+      header: 'Priority',
       width: 10,
       value: (r) => (r.priority ? RFI_PRIORITY_LABELS[r.priority] : ''),
     },
-    { header: 'Termin', width: 12, value: (r) => date(r.dueDate) },
-    { header: 'Soru', width: 50, value: (r) => r.question },
-    { header: 'Önerilen yanıt', width: 40, value: (r) => r.suggestedAnswer ?? '' },
-    { header: 'Resmi yanıt', width: 50, value: (r) => r.officialResponse ?? '' },
-    { header: 'Maliyet etkisi', width: 12, value: (r) => impact(r.costImpact) },
-    { header: 'Süre etkisi', width: 12, value: (r) => impact(r.scheduleImpact) },
-    { header: 'Disiplin', width: 14, value: (r) => r.discipline ?? '' },
-    { header: 'Kategori', width: 14, value: (r) => r.category ?? '' },
+    { header: 'Due date', width: 12, value: (r) => date(r.dueDate) },
+    { header: 'Question', width: 50, value: (r) => r.question },
+    { header: 'Suggested answer', width: 40, value: (r) => r.suggestedAnswer ?? '' },
+    { header: 'Official response', width: 50, value: (r) => r.officialResponse ?? '' },
+    { header: 'Cost impact', width: 12, value: (r) => impact(r.costImpact) },
+    { header: 'Schedule impact', width: 12, value: (r) => impact(r.scheduleImpact) },
+    { header: 'Discipline', width: 14, value: (r) => r.discipline ?? '' },
+    { header: 'Category', width: 14, value: (r) => r.category ?? '' },
     {
-      header: 'Konum',
+      header: 'Location',
       width: 28,
       value: (r) => r.location?.path.join(LOCATION_PATH_SEPARATOR) ?? '',
     },
-    { header: 'Dış numara', width: 14, value: (r) => r.externalId ?? '' },
-    { header: 'Oluşturan', width: 20, value: (r) => r.createdBy.name },
-    { header: 'Oluşturma', width: 17, value: (r) => new Date(r.createdAt) },
-    { header: 'Gönderim', width: 17, value: (r) => date(r.submittedAt) },
-    { header: 'Kapanış', width: 17, value: (r) => date(r.closedAt) },
+    { header: 'External ID', width: 14, value: (r) => r.externalId ?? '' },
+    { header: 'Created by', width: 20, value: (r) => r.createdBy.name },
+    { header: 'Created', width: 17, value: (r) => new Date(r.createdAt) },
+    { header: 'Submitted', width: 17, value: (r) => date(r.submittedAt) },
+    { header: 'Closed', width: 17, value: (r) => date(r.closedAt) },
     ...reportFields(d).map((f) => ({
       header: f.name,
       width: 18,
@@ -117,12 +117,14 @@ export async function rfisXlsx(d: RfiReportData): Promise<Buffer> {
     );
   ws.getRow(1).font = { bold: true };
   ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columns.length } };
-  for (const name of ['Termin', 'Oluşturma', 'Gönderim', 'Kapanış']) {
+  for (const name of ['Due date', 'Created', 'Submitted', 'Closed']) {
     const col = ws.getColumn(columns.findIndex((c) => c.header === name) + 1);
-    col.numFmt = name === 'Termin' ? 'dd.mm.yyyy' : 'dd.mm.yyyy hh:mm';
+    col.numFmt = name === 'Due date' ? 'dd/mm/yyyy' : 'dd/mm/yyyy hh:mm';
   }
   if (d.omitted)
-    ws.addRow([`Sınır nedeniyle ${d.omitted} RFI rapora alınmadı.`]).font = { italic: true };
+    ws.addRow([`${d.omitted} RFIs were left out because of the format limit.`]).font = {
+      italic: true,
+    };
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
 
@@ -135,16 +137,16 @@ function cover(doc: PDFKit.PDFDocument, d: RfiReportData) {
   doc.font('b').fontSize(24).fillColor('black').text(d.title);
   doc.moveDown(0.5);
   doc.font('r').fontSize(12).fillColor(GRAY);
-  doc.text(`Proje: ${d.projectName}`);
-  doc.text(`Hazırlayan: ${d.exportedBy}`);
-  doc.text(`Tarih: ${dateTime(d.exportedAt)}`);
-  doc.text(`RFI sayısı: ${d.rfis.length}`);
+  doc.text(`Project: ${d.projectName}`);
+  doc.text(`Prepared by: ${d.exportedBy}`);
+  doc.text(`Date: ${dateTime(d.exportedAt)}`);
+  doc.text(`RFIs: ${d.rfis.length}`);
   doc.moveDown();
   doc.fillColor('black');
   for (const [status, n] of counts) doc.text(`${RFI_STATUS_LABELS[status]}: ${n}`);
   if (d.omitted) {
     doc.moveDown();
-    doc.fillColor('#c92a2a').text(`Sınır nedeniyle ${d.omitted} RFI rapora alınmadı.`);
+    doc.fillColor('#c92a2a').text(`${d.omitted} RFIs were left out because of the format limit.`);
   }
   doc.addPage();
 }
@@ -159,12 +161,12 @@ export function rfisSummaryPdf(d: RfiReportData): Promise<Buffer> {
     doc,
     [
       { h: 'No', w: 40, v: (r) => String(r.number) },
-      { h: 'Başlık', w: 220, v: (r) => r.title },
-      { h: 'Durum', w: 90, v: (r) => RFI_STATUS_LABELS[r.status] },
-      { h: 'Top kimde', w: 110, v: (r) => names(r.ballInCourt) },
-      { h: 'Yönetici', w: 100, v: (r) => r.manager?.name ?? '' },
-      { h: 'Termin', w: 60, v: (r) => day(r.dueDate) },
-      { h: 'Oluşturan', w: 0, v: (r) => r.createdBy.name },
+      { h: 'Title', w: 220, v: (r) => r.title },
+      { h: 'Status', w: 90, v: (r) => RFI_STATUS_LABELS[r.status] },
+      { h: 'Ball in court', w: 110, v: (r) => names(r.ballInCourt) },
+      { h: 'Manager', w: 100, v: (r) => r.manager?.name ?? '' },
+      { h: 'Due date', w: 60, v: (r) => day(r.dueDate) },
+      { h: 'Created by', w: 0, v: (r) => r.createdBy.name },
     ],
     d.rfis,
   );
@@ -208,33 +210,33 @@ export function rfisDetailPdf(d: RfiReportData): Promise<Buffer> {
       });
     doc.moveDown(0.3);
     pdfFieldPairs(doc, [
-      ['Durum', RFI_STATUS_LABELS[r.status]],
-      ['Tip', r.type.name],
-      ['Top kimde', names(r.ballInCourt)],
-      ['RFI yöneticisi', r.manager?.name ?? ''],
-      ...(r.coordinator ? [['Koordinatör', r.coordinator.name] as [string, string]] : []),
-      ['İnceleyenler', reviewersText(r)],
-      ['Termin', day(r.dueDate)],
-      ['Öncelik', r.priority ? RFI_PRIORITY_LABELS[r.priority] : ''],
-      ['Maliyet etkisi', impact(r.costImpact)],
-      ['Süre etkisi', impact(r.scheduleImpact)],
-      ['Konum', r.location?.path.join(LOCATION_PATH_SEPARATOR) ?? ''],
-      ['Disiplin', r.discipline ?? ''],
-      ['Oluşturan', `${r.createdBy.name} · ${dateTime(r.createdAt)}`],
-      ['Kapanış', r.closedAt ? dateTime(r.closedAt) : ''],
+      ['Status', RFI_STATUS_LABELS[r.status]],
+      ['Type', r.type.name],
+      ['Ball in court', names(r.ballInCourt)],
+      ['RFI manager', r.manager?.name ?? ''],
+      ...(r.coordinator ? [['Coordinator', r.coordinator.name] as [string, string]] : []),
+      ['Reviewers', reviewersText(r)],
+      ['Due date', day(r.dueDate)],
+      ['Priority', r.priority ? RFI_PRIORITY_LABELS[r.priority] : ''],
+      ['Cost impact', impact(r.costImpact)],
+      ['Schedule impact', impact(r.scheduleImpact)],
+      ['Location', r.location?.path.join(LOCATION_PATH_SEPARATOR) ?? ''],
+      ['Discipline', r.discipline ?? ''],
+      ['Created by', `${r.createdBy.name} · ${dateTime(r.createdAt)}`],
+      ['Closed', r.closedAt ? dateTime(r.closedAt) : ''],
       ...reportFields(d)
         .filter((f) => r.custom[f.id] !== undefined)
         .map((f): [string, string] => [f.name, customText(r.custom[f.id])]),
     ]);
-    block('Soru', r.question);
-    if (r.suggestedAnswer) block('Önerilen yanıt', r.suggestedAnswer);
-    if (r.officialResponse) block('Resmi yanıt', r.officialResponse);
+    block('Question', r.question);
+    if (r.suggestedAnswer) block('Suggested answer', r.suggestedAnswer);
+    if (r.officialResponse) block('Official response', r.officialResponse);
 
     const responses = d.options.responses ? (d.responses.get(r.id) ?? []) : [];
     if (responses.length) {
       ensure(30);
       doc.moveDown(0.5);
-      doc.font('b').fontSize(10).fillColor('black').text('Yanıtlar', MARGIN, doc.y, { width });
+      doc.font('b').fontSize(10).fillColor('black').text('Responses', MARGIN, doc.y, { width });
       for (const x of responses) {
         ensure(30);
         doc
@@ -252,7 +254,7 @@ export function rfisDetailPdf(d: RfiReportData): Promise<Buffer> {
     if (photos.length) {
       ensure(30);
       doc.moveDown(0.5);
-      doc.font('b').fontSize(10).fillColor('black').text('Fotoğraflar', MARGIN, doc.y, { width });
+      doc.font('b').fontSize(10).fillColor('black').text('Photos', MARGIN, doc.y, { width });
       const pw = (width - 20) / 3;
       const ph = pw * 0.75;
       photos.forEach((img, k) => {
@@ -268,7 +270,7 @@ export function rfisDetailPdf(d: RfiReportData): Promise<Buffer> {
             .font('r')
             .fontSize(8)
             .fillColor(GRAY)
-            .text('(görsel okunamadı)', x, doc.y + 4);
+            .text('(image could not be read)', x, doc.y + 4);
         }
       });
       doc.y += ph + 12;
@@ -279,7 +281,7 @@ export function rfisDetailPdf(d: RfiReportData): Promise<Buffer> {
     if (comments.length) {
       ensure(30);
       doc.moveDown(0.5);
-      doc.font('b').fontSize(10).fillColor('black').text('Yorumlar', MARGIN, doc.y, { width });
+      doc.font('b').fontSize(10).fillColor('black').text('Comments', MARGIN, doc.y, { width });
       for (const c of comments) {
         ensure(30);
         doc

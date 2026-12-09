@@ -4,14 +4,13 @@ import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router'
 import { useArchiveProject, useProject } from '../../api/hooks.js';
 import { ErrorAlert } from '../../components/ErrorAlert.js';
 
-/** Proje sayfalarının başlıkları (Files ve Issues kendi sayfa başlığını çizer; proje adı kenar çubuğunda) */
+/** Proje sayfalarının başlıkları (Files, Issues ve RFI kendi sayfa başlığını çizer; proje adı kenar çubuğunda) */
 const TITLES: [RegExp, string][] = [
   [/\/members$/, 'People'],
   [/\/search$/, 'Search'],
   [/\/permissions$/, 'Permission report'],
   [/\/activity$/, 'Activity log'],
   [/\/settings$/, 'Project settings'],
-  [/\/rfis(\/[^/]+)?$/, 'RFIs'],
 ];
 
 /**
@@ -38,7 +37,7 @@ export function ProjectLayout() {
   }
   if (!project.data) return <Skeleton h={32} w={300} />;
   const p = project.data;
-  // Liste sayfaları (Files, Issues) kendi sayfa başlığını çizer ve sheet'i doldurur
+  // Liste sayfaları (Files, Issues, RFI) kendi sayfa başlığını çizer ve sheet'i doldurur
   if (!title) return <Outlet context={p} />;
   return (
     <Stack>

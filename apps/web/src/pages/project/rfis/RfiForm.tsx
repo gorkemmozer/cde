@@ -187,6 +187,7 @@ export function RfiForm({
   submitting,
   onCancel,
   actions,
+  compact = false,
 }: {
   projectId: string;
   types: RfiType[];
@@ -197,6 +198,8 @@ export function RfiForm({
   onCancel: () => void;
   /** Gönderim düğmeleri: değerlerle çağrılır */
   actions: { label: string; variant?: string; onClick: (v: RfiFormValues) => void }[];
+  /** Dar alan (inspector): alanlar tek sütun */
+  compact?: boolean;
 }) {
   const [v, setV] = useState<RfiFormValues>(initial);
   const set = <K extends keyof RfiFormValues>(key: K, value: RfiFormValues[K]) =>
@@ -223,8 +226,8 @@ export function RfiForm({
     <Stack>
       {typeEditable && (
         <Select
-          label="Tip"
-          aria-label="RFI tipi"
+          label="Type"
+          aria-label="RFI type"
           data={types.map((t) => ({ value: t.id, label: t.name }))}
           value={v.typeId}
           allowDeselect={false}
@@ -240,7 +243,7 @@ export function RfiForm({
         </Text>
       )}
       <TextInput
-        label="Başlık"
+        label="Title"
         withAsterisk
         maxLength={RFI_LIMITS.title}
         value={v.title}
@@ -250,7 +253,7 @@ export function RfiForm({
         }}
       />
       <Textarea
-        label="Soru"
+        label="Question"
         withAsterisk
         autosize
         minRows={3}
@@ -262,7 +265,7 @@ export function RfiForm({
         }}
       />
       <Textarea
-        label="Önerilen yanıt"
+        label="Suggested answer"
         withAsterisk={req('suggestedAnswer')}
         autosize
         minRows={2}
@@ -273,21 +276,21 @@ export function RfiForm({
           set('suggestedAnswer', value);
         }}
       />
-      <SimpleGrid cols={{ base: 1, sm: 2 }}>
+      <SimpleGrid cols={compact ? 1 : { base: 1, sm: 2 }}>
         <Select
-          label="RFI yöneticisi"
-          aria-label="RFI yöneticisi"
+          label="RFI manager"
+          aria-label="RFI manager"
           data={people}
           value={v.managerId}
           onChange={(id) => set('managerId', id)}
           searchable
           clearable
-          placeholder="Göndermek için gerekli"
+          placeholder="Required to submit"
         />
         {coordinatorFlow && (
           <Select
-            label="Koordinatör"
-            aria-label="Koordinatör"
+            label="Coordinator"
+            aria-label="Coordinator"
             data={people}
             value={v.coordinatorId}
             onChange={(id) => set('coordinatorId', id)}
@@ -296,9 +299,9 @@ export function RfiForm({
           />
         )}
         <MultiSelect
-          label="İnceleyenler"
+          label="Reviewers"
           withAsterisk={req('reviewers')}
-          aria-label="İnceleyenler"
+          aria-label="Reviewers"
           data={people}
           value={v.reviewers}
           onChange={(ids) => set('reviewers', ids)}
@@ -306,24 +309,24 @@ export function RfiForm({
           searchable
         />
         <MultiSelect
-          label="İsteğe bağlı inceleyenler"
-          aria-label="İsteğe bağlı inceleyenler"
+          label="Optional reviewers"
+          aria-label="Optional reviewers"
           data={people}
           value={v.optionalReviewers}
           onChange={(ids) => set('optionalReviewers', ids)}
           searchable
         />
         <MultiSelect
-          label="İzleyiciler"
+          label="Watchers"
           withAsterisk={req('watchers')}
-          aria-label="İzleyiciler"
+          aria-label="Watchers"
           data={principals}
           value={v.watchers.map(fromRef)}
           onChange={(vals) => set('watchers', vals.map(toRef) as Watcher[])}
           searchable
         />
         <TextInput
-          label="Termin"
+          label="Due date"
           withAsterisk={req('dueDate')}
           type="date"
           value={v.dueDate ?? ''}
@@ -333,18 +336,18 @@ export function RfiForm({
           }}
         />
         <Select
-          label="Konum"
+          label="Location"
           withAsterisk={req('location')}
-          aria-label="Konum"
+          aria-label="Location"
           data={locationOptions(locations.data?.items ?? [])}
           value={v.locationId}
           onChange={(l) => set('locationId', l)}
           searchable
           clearable
-          placeholder={locations.data?.items.length ? 'Yok' : 'Projede konum tanımlı değil'}
+          placeholder={locations.data?.items.length ? 'None' : 'No locations in this project'}
         />
         <TextInput
-          label="Konum ayrıntısı"
+          label="Location detail"
           withAsterisk={req('locationDetail')}
           value={v.locationDetail}
           onChange={(e) => {
@@ -353,34 +356,34 @@ export function RfiForm({
           }}
         />
         <Select
-          label="Öncelik"
+          label="Priority"
           withAsterisk={req('priority')}
-          aria-label="Öncelik"
+          aria-label="Priority"
           data={RFI_PRIORITIES.map((p) => ({ value: p, label: RFI_PRIORITY_LABELS[p] }))}
           value={v.priority}
           onChange={(p) => set('priority', p as RfiFormValues['priority'])}
           clearable
         />
         <Select
-          label="Maliyet etkisi"
+          label="Cost impact"
           withAsterisk={req('costImpact')}
-          aria-label="Maliyet etkisi"
+          aria-label="Cost impact"
           data={impact}
           value={v.costImpact}
           onChange={(p) => set('costImpact', p as RfiFormValues['costImpact'])}
           clearable
         />
         <Select
-          label="Süre etkisi"
+          label="Schedule impact"
           withAsterisk={req('scheduleImpact')}
-          aria-label="Süre etkisi"
+          aria-label="Schedule impact"
           data={impact}
           value={v.scheduleImpact}
           onChange={(p) => set('scheduleImpact', p as RfiFormValues['scheduleImpact'])}
           clearable
         />
         <TextInput
-          label="Disiplin"
+          label="Discipline"
           withAsterisk={req('discipline')}
           maxLength={100}
           value={v.discipline}
@@ -390,7 +393,7 @@ export function RfiForm({
           }}
         />
         <TextInput
-          label="Kategori"
+          label="Category"
           withAsterisk={req('category')}
           maxLength={100}
           value={v.category}
@@ -400,7 +403,7 @@ export function RfiForm({
           }}
         />
         <TextInput
-          label="Dış numara"
+          label="External ID"
           withAsterisk={req('externalId')}
           maxLength={100}
           value={v.externalId}
@@ -430,12 +433,12 @@ export function RfiForm({
       </SimpleGrid>
       {required.size > 0 && (
         <Text size="xs" c="dimmed">
-          * Göndermek için gerekli; taslak eksik alanlarla kaydedilir.
+          * Required to submit; a draft can be saved with missing fields.
         </Text>
       )}
       <Group justify="flex-end">
         <Button variant="default" onClick={onCancel}>
-          Vazgeç
+          Cancel
         </Button>
         {actions.map((a) => (
           <Button

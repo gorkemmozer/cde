@@ -574,13 +574,13 @@ describe('RFI özel ve zorunlu alanları (3.1e)', () => {
     const direct = await create({ draft: false, custom: { [paket]: 'A' } });
     expect(direct.status).toBe(400);
     expect(direct.body).toMatchObject({ error: 'required_fields' });
-    expect(direct.body.message).toContain('Termin');
+    expect(direct.body.message).toContain('Due date');
 
     let r = (await create({ custom: { [cizim]: 'A-101' } })).body as Rfi;
     expect(r.custom).toEqual({ [cizim]: 'A-101' });
     const sub = await act('ali', r.id, 'submit');
     expect(sub.status).toBe(400);
-    expect(sub.body.message).toContain('Termin, Paket');
+    expect(sub.body.message).toContain('Due date, Paket');
     r = (
       await call('ali', 'PATCH', `/rfis/${r.id}`, {
         dueDate: '2026-12-31',
@@ -654,7 +654,7 @@ describe('RFI raporları (3.1e)', () => {
     await wb.xlsx.load(res.bytes as unknown as ArrayBuffer);
     const ws = wb.getWorksheet('RFI');
     const header = (ws?.getRow(1).values as unknown[]).slice(1);
-    expect(header).toEqual(expect.arrayContaining(['Resmi yanıt', 'Top kimde', 'Paket']));
+    expect(header).toEqual(expect.arrayContaining(['Official response', 'Ball in court', 'Paket']));
     const list = (await call('admin', 'GET', `${base()}/rfis`)).body.items as Rfi[];
     expect((ws?.rowCount ?? 0) - 1).toBe(list.length);
     const titles = (ws?.getColumn(2).values as unknown[]).slice(2);
@@ -684,7 +684,7 @@ describe('RFI raporları (3.1e)', () => {
         })
       ).bytes,
     );
-    expect(detail).toMatch(/RFI sayısı: 1\n|RFI sayısı: 1 /);
+    expect(detail).toMatch(/RFIs: 1\n|RFIs: 1 /);
     expect(detail).not.toContain('Cephe');
     expect(detail).toContain('RFI #1 Kolon donatısı');
     expect(detail).toContain('Ø8/10 sıklaştırma');
@@ -701,7 +701,7 @@ describe('RFI raporları (3.1e)', () => {
     );
     expect(bare).not.toContain('Bence 10 cm');
     const none = await pdfText((await exportFile('yok', { format: 'pdf' })).bytes);
-    expect(none).toContain('RFI sayısı: 0');
+    expect(none).toContain('RFIs: 0');
     const log = await db.auditLog.findFirst({
       where: { projectId: project.id, action: 'rfi.export', actorId: id('göz') },
     });

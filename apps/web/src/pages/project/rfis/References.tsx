@@ -1,5 +1,6 @@
 import { isBrowserViewable, type Rfi, type RfiReference } from '@cde/shared';
-import { Anchor, Button, Group, Modal, Stack, Table, Text, TextInput, Title } from '@mantine/core';
+import { Anchor, Button, Group, Modal, Stack, Table, Text, TextInput } from '@mantine/core';
+import { Icon } from '../../../components/Icon.js';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useProjectSearch, useRfiMutations } from '../../../api/hooks.js';
@@ -33,23 +34,25 @@ export function References({
   return (
     <Stack gap="xs" data-testid="rfi-references">
       <Group justify="space-between">
-        <Title order={5}>Bağlı dosyalar</Title>
+        <Text fw={600} size="sm">
+          Linked files
+        </Text>
         {rfi.can.attach && (
           <Button size="xs" variant="light" onClick={() => setPicking(true)}>
-            Dosya bağla
+            Link a file
           </Button>
         )}
       </Group>
       <ErrorAlert error={m.removeReference.error} />
       {references.length === 0 && (
         <Text size="sm" c="dimmed">
-          Bağlı dosya yok.
+          No linked files.
         </Text>
       )}
       {references.map((r) => (
         <Group key={r.id} gap="xs" data-testid={`rfi-reference-${r.name}`}>
           <Anchor component={Link} to={referenceLink(projectId, r)} size="sm">
-            📄 {r.name}
+            <Icon name="file" size={14} /> {r.name}
           </Anchor>
           {r.latestVersionNumber !== null && (
             <Text size="xs" c="dimmed">
@@ -61,11 +64,11 @@ export function References({
               size="compact-xs"
               variant="subtle"
               color="red"
-              aria-label={`${r.name} bağını kaldır`}
+              aria-label={`Unlink ${r.name}`}
               loading={m.removeReference.isPending}
               onClick={() => m.removeReference.mutate({ id: rfi.id, refId: r.id })}
             >
-              Kaldır
+              Unlink
             </Button>
           )}
         </Group>
@@ -108,11 +111,11 @@ function PickDocument({
   const search = useProjectSearch(projectId, { q: q.trim().length >= 2 ? q.trim() : '' });
   const docs = search.data?.documents ?? [];
   return (
-    <Modal opened onClose={onClose} title="Dosya bağla" size="lg">
+    <Modal opened onClose={onClose} title="Link a file" size="lg">
       <Stack>
         <TextInput
-          label="Dosya ara"
-          placeholder="En az 2 karakter"
+          label="Search files"
+          placeholder="At least 2 characters"
           data-autofocus
           value={q}
           onChange={(e) => {
@@ -123,7 +126,7 @@ function PickDocument({
         <ErrorAlert error={error ?? search.error} />
         {search.data && docs.length === 0 && (
           <Text size="sm" c="dimmed">
-            Dosya bulunamadı.
+            No files found.
           </Text>
         )}
         {docs.length > 0 && (
@@ -132,7 +135,9 @@ function PickDocument({
               {docs.map(({ document: d, path }) => (
                 <Table.Tr key={d.id} data-testid={`pick-${d.name}`}>
                   <Table.Td>
-                    <Text size="sm">📄 {d.name}</Text>
+                    <Text size="sm">
+                      <Icon name="file" size={14} /> {d.name}
+                    </Text>
                     <Text size="xs" c="dimmed">
                       {path.map((p) => p.name).join(' / ')}
                     </Text>
@@ -144,7 +149,7 @@ function PickDocument({
                       loading={pending}
                       onClick={() => onPick(d.id)}
                     >
-                      {linked.includes(d.id) ? 'Bağlı' : 'Bağla'}
+                      {linked.includes(d.id) ? 'Linked' : 'Link'}
                     </Button>
                   </Table.Td>
                 </Table.Tr>

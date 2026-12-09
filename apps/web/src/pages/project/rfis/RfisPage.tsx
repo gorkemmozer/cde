@@ -6,28 +6,33 @@ import {
   type Project,
   type Rfi,
   type CustomField,
+  type RfiStatus,
   type RfiType,
 } from '@cde/shared';
 import {
   Button,
   Checkbox,
+  Drawer,
   Group,
   Modal,
   MultiSelect,
   Select,
   Skeleton,
   Stack,
-  Table,
   Text,
   TextInput,
 } from '@mantine/core';
 import { useState } from 'react';
 import { useNavigate, useOutletContext, useParams } from 'react-router';
 import { useMe, useRfiConfig, useRfiExport, useRfiMutations, useRfis } from '../../../api/hooks.js';
+import { EmptyState } from '../../../components/apc/EmptyState.js';
+import { FilterChips, type Chip } from '../../../components/apc/FilterChips.js';
+import { PageHeader } from '../../../components/apc/PageHeader.js';
 import { ErrorAlert } from '../../../components/ErrorAlert.js';
-import { formatDate } from '../../../labels.js';
+import { Icon } from '../../../components/Icon.js';
+import { formatDay } from '../../../labels.js';
 import { StatusBadge } from './StatusBadge.js';
-import { RfiDrawer } from './RfiDrawer.js';
+import { RfiInspector } from './RfiDrawer.js';
 import { RfiForm, toRfiInput, valuesForType, type RfiFormValues } from './RfiForm.js';
 
 /** Liste süzgeci (istemcide; liste görünürlüğü API'de) */
@@ -45,9 +50,37 @@ export function filterRfis(
   );
 }
 
+/** "Hide closed": kapalı ve geçersiz dışındaki durumlar */
+export const RFI_OPEN_FILTER: readonly RfiStatus[] = RFI_STATUSES.filter(
+  (s) => s !== 'closed' && s !== 'void',
+);
+const sameSet = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((x) => b.includes(x));
+
+/** Süzgeç çipleri: "Ball in court: me" ve "Hide closed" aç/kapa, durum süzgeci değeriyle */
+export function rfiChips(statuses: readonly string[], mine: boolean): Chip[] {
+  const hideClosed = sameSet(statuses, RFI_OPEN_FILTER);
+  return [
+    { id: 'mine', label: 'Ball in court: me', toggle: true, on: mine },
+    { id: 'hideClosed', label: 'Hide closed', toggle: true, on: hideClosed },
+    ...(statuses.length && !hideClosed
+      ? [
+          {
+            id: 'status',
+            label: 'Status',
+            value: statuses.map((s) => RFI_STATUS_LABELS[s as RfiStatus] ?? s).join(', '),
+          },
+        ]
+      : []),
+  ];
+}
+
+const rfiCount = (n: number) => `${n} RFI${n === 1 ? '' : 's'}`;
+
 /**
- * RFI listesi (dilim 3.1b, ADR 0030): arama, durum süzgeci, "top bende"; yeni RFI (taslak ya da
- * doğrudan gönder); ayrıntı paneli `/rfis/:rfiId`.
+ * RFI listesi (3.1b, ADR 0030; görünüm U2c): sayfa başlığı, arama, süzgeç çipleri ("top bende",
+ * kapalıları gizle, durum), liste; yeni RFI (taslak ya da doğrudan gönder); seçilen RFI
+ * inspector'da (`/rfis/:rfiId`).
  */
 export function RfisPage() {
   const project = useOutletContext<Project>();
@@ -59,112 +92,186 @@ export function RfisPage() {
   const [q, setQ] = useState('');
   const [statuses, setStatuses] = useState<string[]>([]);
   const [mine, setMine] = useState(false);
+  const [panel, setPanel] = useState(false);
   const [creating, setCreating] = useState(false);
   const [exporting, setExporting] = useState(false);
   const base = `/projects/${project.id}/rfis`;
-  const items = filterRfis(rfis.data?.items ?? [], { q, statuses, mine }, me.data?.id ?? null);
+  const all = rfis.data?.items ?? [];
+  const items = filterRfis(all, { q, statuses, mine }, me.data?.id ?? null);
   const today = new Date().toISOString().slice(0, 10);
+  const chips = rfiChips(statuses, mine);
+  const filtered = chips.some((c) => c.value ?? c.on);
+  const clear = () => {
+    setStatuses([]);
+    setMine(false);
+  };
 
   return (
-    <Stack>
-      <Group align="flex-end">
-        <TextInput
-          label="Ara"
-          aria-label="RFI ara"
-          placeholder="Başlık veya numara"
-          value={q}
-          onChange={(e) => {
-            const value = e.currentTarget.value;
-            setQ(value);
+    <div className="apc-page">
+      <PageHeader
+        title="RFIs"
+        meta={rfis.data ? rfiCount(items.length) : undefined}
+        actions={
+          <>
+            <Button
+              variant="default"
+              leftSection={<Icon name="download" size={16} />}
+              disabled={items.length === 0}
+              onClick={() => setExporting(true)}
+            >
+              Export
+            </Button>
+            {rfis.data?.canCreate && (
+              <Button
+                leftSection={<Icon name="plus" size={16} />}
+                onClick={() => setCreating(true)}
+                disabled={!config.data}
+              >
+                Create RFI
+              </Button>
+            )}
+          </>
+        }
+        filters={
+          <TextInput
+            aria-label="Search RFIs"
+            placeholder="Search title or number"
+            leftSection={<Icon name="search" size={14} />}
+            size="xs"
+            value={q}
+            onChange={(e) => {
+              const value = e.currentTarget.value;
+              setQ(value);
+            }}
+            w={220}
+          />
+        }
+      />
+      <div className="apc-page-filters">
+        <FilterChips
+          chips={chips}
+          onOpen={(id) => {
+            if (id === 'mine') setMine((m) => !m);
+            else if (id === 'hideClosed')
+              setStatuses((s) => (sameSet(s, RFI_OPEN_FILTER) ? [] : [...RFI_OPEN_FILTER]));
+            else setPanel(true);
           }}
-          w={220}
+          onRemove={(id) => id === 'status' && setStatuses([])}
+          onClear={clear}
         />
-        <MultiSelect
-          label="Durum"
-          aria-label="Durum süzgeci"
-          data={RFI_STATUSES.map((s) => ({ value: s, label: RFI_STATUS_LABELS[s] }))}
-          value={statuses}
-          onChange={setStatuses}
-          searchable
-          clearable
-          w={280}
-        />
-        <Checkbox
-          label="Top bende"
-          checked={mine}
-          onChange={(e) => {
-            const on = e.currentTarget.checked;
-            setMine(on);
-          }}
-          mb={8}
-        />
-        <Button
-          ml="auto"
-          variant="default"
-          disabled={items.length === 0}
-          onClick={() => setExporting(true)}
-        >
-          Dışa aktar
-        </Button>
-        {rfis.data?.canCreate && (
-          <Button onClick={() => setCreating(true)} disabled={!config.data}>
-            Yeni RFI
-          </Button>
+      </div>
+      <div className="apc-page-notices">
+        <ErrorAlert error={rfis.error} />
+      </div>
+
+      <div className="apc-page-body">
+        <div className="apc-page-main">
+          {rfis.isPending && <Skeleton h={160} m="lg" />}
+          {rfis.data && items.length === 0 && (
+            <EmptyState
+              icon="rfi"
+              title={all.length || q ? 'No RFIs match these filters' : 'No RFIs yet'}
+              action={
+                filtered && (
+                  <Button variant="default" onClick={clear}>
+                    Clear filters
+                  </Button>
+                )
+              }
+            >
+              {!all.length && rfis.data.canCreate
+                ? 'Create an RFI to ask the design team a question.'
+                : null}
+            </EmptyState>
+          )}
+          {items.length > 0 && (
+            <table className="apc-list" aria-label="RFIs">
+              <thead>
+                <tr>
+                  <th>RFI</th>
+                  <th>Title</th>
+                  <th>Status</th>
+                  <th>Ball in court</th>
+                  <th>Manager</th>
+                  <th>Priority</th>
+                  <th>Due date</th>
+                  <th>Created by</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((r) => {
+                  const overdue =
+                    r.dueDate !== null &&
+                    r.dueDate < today &&
+                    r.status !== 'closed' &&
+                    r.status !== 'void';
+                  const open = () => void navigate(`${base}/${r.id}`);
+                  return (
+                    <tr
+                      key={r.id}
+                      data-testid={`rfi-row-${r.number}`}
+                      className={r.id === rfiId ? 'is-active' : undefined}
+                      style={{ cursor: 'pointer' }}
+                      onClick={open}
+                    >
+                      <td className="is-mono">#{r.number}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="apc-cell-link"
+                          aria-label={`Open RFI #${r.number} ${r.title}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            open();
+                          }}
+                        >
+                          <span className="apc-cell-file-name">{r.title}</span>
+                        </button>
+                      </td>
+                      <td>
+                        <StatusBadge status={r.status} />
+                      </td>
+                      <td>{r.ballInCourt.map((p) => p.name).join(', ') || '—'}</td>
+                      <td>{r.manager?.name ?? '—'}</td>
+                      <td>{r.priority ? RFI_PRIORITY_LABELS[r.priority] : '—'}</td>
+                      <td
+                        className={overdue ? 'is-mono apc-late' : 'is-mono'}
+                        title={overdue ? 'Overdue' : undefined}
+                      >
+                        {r.dueDate ? formatDay(r.dueDate) : '—'}
+                      </td>
+                      <td>{r.createdBy.name}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+        {rfiId && (
+          <RfiInspector projectId={project.id} rfiId={rfiId} onClose={() => void navigate(base)} />
         )}
-      </Group>
-      <ErrorAlert error={rfis.error} />
-      {rfis.isPending && <Skeleton h={160} />}
-      {rfis.data && items.length === 0 && (
-        <Text c="dimmed">
-          {rfis.data.items.length ? 'Süzgece uyan RFI yok.' : 'Henüz RFI yok.'}
-        </Text>
-      )}
-      {items.length > 0 && (
-        <Table highlightOnHover>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>#</Table.Th>
-              <Table.Th>Başlık</Table.Th>
-              <Table.Th>Durum</Table.Th>
-              <Table.Th>Top kimde</Table.Th>
-              <Table.Th>Yönetici</Table.Th>
-              <Table.Th>Öncelik</Table.Th>
-              <Table.Th>Termin</Table.Th>
-              <Table.Th>Oluşturan</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {items.map((r) => {
-              const overdue =
-                r.dueDate !== null &&
-                r.dueDate < today &&
-                r.status !== 'closed' &&
-                r.status !== 'void';
-              return (
-                <Table.Tr
-                  key={r.id}
-                  data-testid={`rfi-row-${r.number}`}
-                  style={{ cursor: 'pointer' }}
-                  onClick={() => void navigate(`${base}/${r.id}`)}
-                >
-                  <Table.Td>{r.number}</Table.Td>
-                  <Table.Td>{r.title}</Table.Td>
-                  <Table.Td>
-                    <StatusBadge status={r.status} />
-                  </Table.Td>
-                  <Table.Td>{r.ballInCourt.map((p) => p.name).join(', ') || '—'}</Table.Td>
-                  <Table.Td>{r.manager?.name ?? '—'}</Table.Td>
-                  <Table.Td>{r.priority ? RFI_PRIORITY_LABELS[r.priority] : '—'}</Table.Td>
-                  <Table.Td {...(overdue && { c: 'red' })}>
-                    {r.dueDate ? formatDate(r.dueDate) : '—'}
-                  </Table.Td>
-                  <Table.Td>{r.createdBy.name}</Table.Td>
-                </Table.Tr>
-              );
-            })}
-          </Table.Tbody>
-        </Table>
-      )}
+      </div>
+
+      <Drawer opened={panel} onClose={() => setPanel(false)} position="right" title="Filters">
+        <Stack gap="sm">
+          <MultiSelect
+            label="Status"
+            aria-label="Status filter"
+            data={RFI_STATUSES.map((s) => ({ value: s, label: RFI_STATUS_LABELS[s] }))}
+            value={statuses}
+            onChange={setStatuses}
+            searchable
+            clearable
+          />
+          <Group justify="space-between">
+            <Button variant="subtle" onClick={clear}>
+              Clear all
+            </Button>
+            <Button onClick={() => setPanel(false)}>Done</Button>
+          </Group>
+        </Stack>
+      </Drawer>
       {config.data && (
         <CreateRfiModal
           key={creating ? 'open' : 'closed'}
@@ -186,8 +293,7 @@ export function RfisPage() {
           onClose={() => setExporting(false)}
         />
       )}
-      <RfiDrawer projectId={project.id} rfiId={rfiId} onClose={() => void navigate(base)} />
-    </Stack>
+    </div>
   );
 }
 
@@ -214,7 +320,7 @@ function CreateRfiModal({
       { onSuccess: onCreated },
     );
   return (
-    <Modal opened={opened} onClose={onClose} title="Yeni RFI" size="xl">
+    <Modal opened={opened} onClose={onClose} title="Create RFI" size="xl">
       <ErrorAlert error={m.create.error} />
       <RfiForm
         projectId={projectId}
@@ -225,8 +331,8 @@ function CreateRfiModal({
         submitting={m.create.isPending}
         onCancel={onClose}
         actions={[
-          { label: 'Taslak kaydet', variant: 'default', onClick: (v) => create(v, true) },
-          { label: 'Gönder', onClick: (v) => create(v, false) },
+          { label: 'Save as draft', variant: 'default', onClick: (v) => create(v, true) },
+          { label: 'Submit', onClick: (v) => create(v, false) },
         ]}
       />
     </Modal>
@@ -234,9 +340,9 @@ function CreateRfiModal({
 }
 
 const EXPORT_KINDS = [
-  { value: 'xlsx', label: 'Excel (liste)' },
-  { value: 'pdf-summary', label: 'PDF özet (tablo)' },
-  { value: 'pdf-detail', label: 'PDF ayrıntılı (RFI başına)' },
+  { value: 'xlsx', label: 'Excel (list)' },
+  { value: 'pdf-summary', label: 'PDF summary (table)' },
+  { value: 'pdf-detail', label: 'PDF detailed (one section per RFI)' },
 ];
 
 /** Listede görünen (süzülmüş) RFI'ların raporu (3.1e) */
@@ -251,7 +357,7 @@ function ExportModal({
 }) {
   const exp = useRfiExport(projectId);
   const [kind, setKind] = useState('xlsx');
-  const [title, setTitle] = useState('RFI raporu');
+  const [title, setTitle] = useState('RFI report');
   const [opts, setOpts] = useState({
     cover: true,
     customFields: true,
@@ -272,21 +378,21 @@ function ExportModal({
       />
     );
   return (
-    <Modal opened onClose={onClose} title="RFI raporu">
+    <Modal opened onClose={onClose} title="Export RFIs">
       <Stack>
         <Text size="sm" c="dimmed">
-          Listede görünen {ids.length} RFI rapora alınır.
+          The {rfiCount(ids.length)} in the list will be exported.
         </Text>
         <Select
-          label="Biçim"
-          aria-label="Rapor biçimi"
+          label="Format"
+          aria-label="Report format"
           data={EXPORT_KINDS}
           value={kind}
           allowDeselect={false}
           onChange={(k) => k && setKind(k)}
         />
         <TextInput
-          label="Başlık"
+          label="Report title"
           value={title}
           maxLength={200}
           onChange={(e) => {
@@ -294,15 +400,15 @@ function ExportModal({
             setTitle(value);
           }}
         />
-        {toggle('cover', 'Kapak sayfası', kind !== 'xlsx')}
-        {toggle('customFields', 'Özel alanlar', kind !== 'pdf-summary')}
-        {toggle('responses', 'Yanıtlar', detail)}
-        {toggle('comments', 'Yorumlar', detail)}
-        {toggle('photos', 'Fotoğraflar', detail)}
+        {toggle('cover', 'Cover page', kind !== 'xlsx')}
+        {toggle('customFields', 'Custom fields', kind !== 'pdf-summary')}
+        {toggle('responses', 'Responses', detail)}
+        {toggle('comments', 'Comments', detail)}
+        {toggle('photos', 'Photos', detail)}
         <ErrorAlert error={exp.error} />
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>
-            Vazgeç
+            Cancel
           </Button>
           <Button
             disabled={!title.trim()}
@@ -320,7 +426,7 @@ function ExportModal({
               )
             }
           >
-            İndir
+            Download report
           </Button>
         </Group>
       </Stack>

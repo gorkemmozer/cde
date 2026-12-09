@@ -43,12 +43,12 @@ export const RFI_STATUSES = [
 export const rfiStatusSchema = z.enum(RFI_STATUSES);
 export type RfiStatus = z.infer<typeof rfiStatusSchema>;
 export const RFI_STATUS_LABELS: Record<RfiStatus, string> = {
-  draft: 'Taslak',
-  submitted: 'Gönderim bekliyor',
-  in_review: 'İncelemede',
-  answered: 'Cevaplandı',
-  closed: 'Kapalı',
-  void: 'Geçersiz',
+  draft: 'Draft',
+  submitted: 'Submitted',
+  in_review: 'In review',
+  answered: 'Answered',
+  closed: 'Closed',
+  void: 'Void',
 };
 export const RFI_STATUS_COLORS: Record<RfiStatus, string> = {
   draft: 'gray',
@@ -65,8 +65,8 @@ export const RFI_WORKFLOWS = ['default', 'coordinator'] as const;
 export const rfiWorkflowSchema = z.enum(RFI_WORKFLOWS);
 export type RfiWorkflow = z.infer<typeof rfiWorkflowSchema>;
 export const RFI_WORKFLOW_LABELS: Record<RfiWorkflow, string> = {
-  default: 'Varsayılan iş akışı',
-  coordinator: 'Koordinatörlü iş akışı',
+  default: 'Standard workflow',
+  coordinator: 'Workflow with coordinator',
 };
 
 /** İncelemede/cevaplandı durumunun sahibi (koordinatörlü akışta ayrışır) */
@@ -75,9 +75,9 @@ export const rfiHolderSchema = z.enum(RFI_HOLDERS);
 export type RfiHolder = z.infer<typeof rfiHolderSchema>;
 
 export const RFI_IMPACTS = ['yes', 'no', 'unknown'] as const;
-export const RFI_IMPACT_LABELS = { yes: 'Evet', no: 'Hayır', unknown: 'Bilinmiyor' } as const;
+export const RFI_IMPACT_LABELS = { yes: 'Yes', no: 'No', unknown: 'Unknown' } as const;
 export const RFI_PRIORITIES = ['high', 'normal', 'low'] as const;
-export const RFI_PRIORITY_LABELS = { high: 'Yüksek', normal: 'Normal', low: 'Düşük' } as const;
+export const RFI_PRIORITY_LABELS = { high: 'High', normal: 'Normal', low: 'Low' } as const;
 
 export const RFI_LIMITS = {
   reviewers: 10,
@@ -176,14 +176,14 @@ export const RFI_ACTIONS = [
 export const rfiActionSchema = z.enum(RFI_ACTIONS);
 export type RfiAction = z.infer<typeof rfiActionSchema>;
 export const RFI_ACTION_LABELS: Record<RfiAction, string> = {
-  submit: 'Gönder',
-  open: 'İncelemeye aç',
-  forward: 'İnceleyenlere yönlendir',
-  answer: 'Yanıtla',
-  return: 'Geri gönder',
-  close: 'Kapat',
-  reopen: 'Yeniden aç',
-  void: 'Geçersiz say',
+  submit: 'Submit',
+  open: 'Start review',
+  forward: 'Send to reviewers',
+  answer: 'Answer',
+  return: 'Send back',
+  close: 'Close RFI',
+  reopen: 'Reopen',
+  void: 'Void',
 };
 
 export interface RfiTransition {
@@ -373,18 +373,18 @@ export const RFI_STANDARD_FIELDS = [
 ] as const;
 export type RfiStandardField = (typeof RFI_STANDARD_FIELDS)[number];
 export const RFI_FIELD_LABELS: Record<RfiStandardField, string> = {
-  suggestedAnswer: 'Önerilen yanıt',
-  reviewers: 'İnceleyenler',
-  watchers: 'İzleyiciler',
-  dueDate: 'Termin',
-  location: 'Konum',
-  locationDetail: 'Konum ayrıntısı',
-  priority: 'Öncelik',
-  costImpact: 'Maliyet etkisi',
-  scheduleImpact: 'Süre etkisi',
-  discipline: 'Disiplin',
-  category: 'Kategori',
-  externalId: 'Dış numara',
+  suggestedAnswer: 'Suggested answer',
+  reviewers: 'Reviewers',
+  watchers: 'Watchers',
+  dueDate: 'Due date',
+  location: 'Location',
+  locationDetail: 'Location detail',
+  priority: 'Priority',
+  costImpact: 'Cost impact',
+  scheduleImpact: 'Schedule impact',
+  discipline: 'Discipline',
+  category: 'Category',
+  externalId: 'External ID',
 };
 const isStandard = (k: string): k is RfiStandardField =>
   (RFI_STANDARD_FIELDS as readonly string[]).includes(k);
@@ -417,14 +417,14 @@ export function missingRfiFields(
     if (isStandard(key)) {
       if (isEmptyValue(values[key])) out.push(RFI_FIELD_LABELS[key]);
     } else if (isEmptyValue(values.custom[key])) {
-      out.push(customFields.find((f) => f.id === key)?.name ?? 'Özel alan');
+      out.push(customFields.find((f) => f.id === key)?.name ?? 'Custom field');
     }
   }
   return out;
 }
 
 export const rfiRequiredMessage = (missing: string[]) =>
-  `Zorunlu alanlar eksik: ${missing.join(', ')}. RFI taslak olarak kaydedilebilir.`;
+  `Required fields are missing: ${missing.join(', ')}. You can save the RFI as a draft.`;
 
 // --- API şemaları ---
 
@@ -642,7 +642,7 @@ export const rfiExportSchema = z
     format: z.enum(['xlsx', 'pdf']),
     /** Özet (tablo) ya da ayrıntılı (RFI başına bölüm; yalnızca PDF) */
     layout: z.enum(['summary', 'detail']).default('summary'),
-    title: z.string().trim().min(1, 'Başlık boş olamaz').max(200).default('RFI raporu'),
+    title: z.string().trim().min(1, 'Başlık boş olamaz').max(200).default('RFI report'),
     /** Seçilen RFI'lar; verilmezse görebildiği tümü */
     ids: z.array(z.uuid()).max(RFI_EXPORT_LIMITS.xlsx).optional(),
     options: z

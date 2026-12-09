@@ -9,8 +9,8 @@ import {
 type Transition = Rfi['can']['transitions'][number];
 
 const RETURN_TARGET_LABELS: Record<string, string> = {
-  coordinator_answer: 'Koordinatöre geri gönder (yanıt)',
-  coordinator_review: 'Koordinatöre geri gönder (inceleme)',
+  coordinator_answer: 'Send back to coordinator (answer)',
+  coordinator_review: 'Send back to coordinator (review)',
 };
 
 /** Durum düğmesinin metni (aynı eylemin birden çok hedefi ayrı düğmedir) */
@@ -19,15 +19,25 @@ export function transitionLabel(t: Transition): string {
   return RFI_ACTION_LABELS[t.action];
 }
 
+/** Durum noktası rengi: `status-*` token'ları (Issue durumlarıyla ortak palet) */
+export const RFI_STATUS_TOKENS: Record<RfiStatus, string> = {
+  draft: 'var(--status-draft)',
+  submitted: 'var(--status-pending)',
+  in_review: 'var(--status-in-review)',
+  answered: 'var(--status-completed)',
+  closed: 'var(--status-closed)',
+  void: 'var(--status-void)',
+};
+
 /** Topun kimde olduğu / durumun sahibi, kısaca */
 export function holderText(rfi: Pick<Rfi, 'status' | 'holder'>): string | null {
   if (rfi.status !== 'in_review' && rfi.status !== 'answered') return null;
   return rfi.holder === 'coordinator'
-    ? 'koordinatörde'
+    ? 'with coordinator'
     : rfi.holder === 'reviewers'
-      ? 'inceleyenlerde'
+      ? 'with reviewers'
       : rfi.holder === 'manager'
-        ? 'yöneticide'
+        ? 'with manager'
         : null;
 }
 
@@ -35,24 +45,24 @@ const statusLabel = (s: unknown) =>
   RFI_STATUSES.includes(s as RfiStatus) ? RFI_STATUS_LABELS[s as RfiStatus] : String(s);
 
 const FIELD_LABELS: Record<string, string> = {
-  title: 'başlık',
-  question: 'soru',
-  suggestedAnswer: 'önerilen yanıt',
-  managerId: 'yönetici',
-  coordinatorId: 'koordinatör',
-  reviewers: 'inceleyenler',
-  optionalReviewers: 'isteğe bağlı inceleyenler',
-  watchers: 'izleyiciler',
-  dueDate: 'termin',
-  locationId: 'konum',
-  locationDetail: 'konum ayrıntısı',
-  costImpact: 'maliyet etkisi',
-  scheduleImpact: 'süre etkisi',
-  priority: 'öncelik',
-  discipline: 'disiplin',
-  category: 'kategori',
-  externalId: 'dış numara',
-  typeId: 'tip',
+  title: 'title',
+  question: 'question',
+  suggestedAnswer: 'suggested answer',
+  managerId: 'manager',
+  coordinatorId: 'coordinator',
+  reviewers: 'reviewers',
+  optionalReviewers: 'optional reviewers',
+  watchers: 'watchers',
+  dueDate: 'due date',
+  locationId: 'location',
+  locationDetail: 'location detail',
+  costImpact: 'cost impact',
+  scheduleImpact: 'schedule impact',
+  priority: 'priority',
+  discipline: 'discipline',
+  category: 'category',
+  externalId: 'external ID',
+  typeId: 'type',
 };
 
 /** Etkinlik satırı metni (yapan kişinin adından sonra) */
@@ -63,33 +73,31 @@ export function rfiActivityText(
 ): string {
   switch (kind) {
     case 'created':
-      return 'oluşturdu';
+      return 'created the RFI';
     case 'published':
-      return 'gönderdi';
+      return 'submitted the RFI';
     case 'comment':
-      return 'yorum yazdı';
+      return 'commented';
     case 'rfi_status': {
       const action = String(data.action ?? '');
       const label = (RFI_ACTION_LABELS as Record<string, string>)[action] ?? action;
       return `"${label}" · ${statusLabel(data.from)} → ${statusLabel(data.to)}`;
     }
     case 'rfi_response':
-      return data.kind === 'coordinator' ? 'koordinatör yanıtı yazdı' : 'yanıt yazdı';
+      return data.kind === 'coordinator' ? 'wrote the coordinator response' : 'responded';
     case 'rfi_skip':
-      return `${names(String(data.reviewerId ?? ''))} adlı inceleyeni atladı`;
+      return `skipped reviewer ${names(String(data.reviewerId ?? ''))}`;
     case 'attachment':
-      return `ek ekledi: ${String(data.name ?? '')}`;
+      return `added an attachment: ${String(data.name ?? '')}`;
     case 'attachment.remove':
-      return `eki kaldırdı: ${String(data.name ?? '')}`;
+      return `removed an attachment: ${String(data.name ?? '')}`;
     case 'reference':
-      return typeof data.name === 'string' ? `dosya bağladı: ${data.name}` : 'bir dosya bağladı';
+      return typeof data.name === 'string' ? `linked a file: ${data.name}` : 'linked a file';
     case 'reference.remove':
-      return typeof data.name === 'string'
-        ? `dosya bağını kaldırdı: ${data.name}`
-        : 'bir dosya bağını kaldırdı';
+      return typeof data.name === 'string' ? `unlinked a file: ${data.name}` : 'unlinked a file';
     case 'rfi_fields': {
       const fields = Array.isArray(data.fields) ? (data.fields as string[]) : [];
-      return `düzenledi: ${fields.map((f) => FIELD_LABELS[f] ?? f).join(', ')}`;
+      return `edited ${fields.map((f) => FIELD_LABELS[f] ?? f).join(', ')}`;
     }
     default:
       return kind;

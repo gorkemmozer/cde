@@ -230,7 +230,8 @@ kodu `spikes/`'ten içe aktarmaz.
   Ball in court durumdan hesaplanıp her yazışta `assignee` katılımcısına yazılır (`syncBallInCourt`);
   geçiş/yanıt/atlama satır kilidinde güncel durumla yeniden denetlenir (409). Yeni katılımcı türleri
   `manager/coordinator/reviewer/optional_reviewer`; konum RFI'da kullanılıyorsa da silinmez
-- RFI arayüzü 3.1b: `apps/web/src/pages/project/rfis/` (`RfisPage`, `RfiDrawer`, `RfiForm`);
+- RFI arayüzü 3.1b: `apps/web/src/pages/project/rfis/` (`RfisPage`, `RfiInspector` (`RfiDrawer.tsx`), `RfiForm`;
+  U2c: Issues ile aynı düzen, çipler `rfiChips`);
   sekme `tools/me` `rfis` seviyesine göre. Düzenleme yalnızca değişen alanları gönderir
   (`changedRfiFields`). Ayarlarda araç yetki paneli tek bölge (`section`, aria-label
   "<araç> yetkileri"): testler o bölge içinde arar

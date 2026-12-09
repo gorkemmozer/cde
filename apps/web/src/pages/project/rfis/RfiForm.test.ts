@@ -1,6 +1,6 @@
 import type { Rfi, RfiType } from '@cde/shared';
 import { describe, expect, it } from 'vitest';
-import { filterRfis } from './RfisPage.js';
+import { filterRfis, RFI_OPEN_FILTER, rfiChips } from './RfisPage.js';
 import { changedRfiFields, toRfiInput, valuesForType, valuesFromRfi } from './RfiForm.js';
 
 const U = (n: number) => `00000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
@@ -170,5 +170,23 @@ describe('RFI tipi gövdesi', () => {
     expect(typeBody({ ...v, workflow: 'coordinator' }).defaults.coordinatorId).toBe(U(5));
     // Tipten çıkarılan özel alan zorunlu listesinden düşer
     expect(typeBody(v).fields).toEqual({ required: ['dueDate', U(70)], custom: [U(70)] });
+  });
+});
+
+describe('RFI süzgeç çipleri', () => {
+  it('"Hide closed" kapalı ve geçersiz dışındaki durumlardır; o zaman durum çipi yok', () => {
+    expect(RFI_OPEN_FILTER).toEqual(['draft', 'submitted', 'in_review', 'answered']);
+    const hidden = rfiChips([...RFI_OPEN_FILTER].reverse(), false);
+    expect(hidden.find((c) => c.id === 'hideClosed')?.on).toBe(true);
+    expect(hidden.some((c) => c.id === 'status')).toBe(false);
+  });
+  it('durum süzgeci değeriyle, "top bende" aç/kapa', () => {
+    const chips = rfiChips(['answered', 'closed'], true);
+    expect(chips.map((c) => [c.label, c.value ?? c.on])).toEqual([
+      ['Ball in court: me', true],
+      ['Hide closed', false],
+      ['Status', 'Answered, Closed'],
+    ]);
+    expect(rfiChips([], false).some((c) => c.value ?? c.on)).toBe(false);
   });
 });
