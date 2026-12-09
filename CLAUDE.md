@@ -103,7 +103,8 @@ kodu `spikes/`'ten içe aktarmaz.
   Google Fonts yok). **Büyük harfe çevirme yok** (`text-transform: uppercase` Türkçede İ'yi bozar).
   Kodlar ve sayılar (`BGK-24`, `#128`, `v4`) mono. Kabuk: üst bar yok, `Sidebar` + `.apc-sheet`.
   Sayfa bileşenleri `apps/web/src/components/apc/` (`PageHeader`, `Segmented`, `Inspector`,
-  `PropertyList`, `BulkBar`…; stiller `theme/components.css`); sayfa başlığı `ProjectLayout`
+  `PropertyList`, `BulkBar`…; stiller `theme/components.css`); Ctrl K komut paleti
+  `layout/CommandPalette.tsx` (sonuçlar saf `palette.ts` `paletteResults`, yeni uç nokta yok); sayfa başlığı `ProjectLayout`
   `TITLES`'ta (`PageHeader` + `.apc-page-content`) ya da sayfanın kendi `PageHeader`'ında; proje
   ayarları tek sayfada `SettingsSection` bölümleri. e2e: modüle `sidebarLink`, klasör menüsü
   `folderAction`, dosya inspector'ı `openFile`; bir etiket diğerinin önekiyse `exact: true`

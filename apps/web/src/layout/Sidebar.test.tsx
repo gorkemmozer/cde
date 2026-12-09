@@ -84,12 +84,17 @@ describe('kenar çubuğu', () => {
     expect(screen.getByRole('link', { name: 'Files' })).toBeInTheDocument();
   });
 
-  it('Ctrl K "Search or jump to" penceresini açar; Enter proje aramasına gider', async () => {
+  it('Ctrl K komut paletini açar; Enter seçili sonuca (proje araması) gider', async () => {
     render();
     await screen.findByRole('link', { name: 'People' });
     await userEvent.keyboard('{Control>}k{/Control}');
-    const input = await screen.findByLabelText('Search');
-    await userEvent.type(input, 'çelik{Enter}');
+    const input = await screen.findByRole('combobox', { name: 'Search or jump to' });
+    await userEvent.type(input, 'çelik');
+    // Hiçbir kayıt eşleşmese de proje içi dosya aramasına gitme seçeneği kalır
+    expect(
+      await screen.findByRole('option', { name: 'Search all files for “çelik”' }),
+    ).toBeInTheDocument();
+    await userEvent.keyboard('{Enter}');
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Search or jump to' })).not.toBeInTheDocument(),
     );

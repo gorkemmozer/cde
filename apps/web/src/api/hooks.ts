@@ -1053,6 +1053,47 @@ export function useIssues(projectId: string, query: IssueListQuery) {
   });
 }
 
+/**
+ * Komut paleti (U5) araması: yalnızca palet açıkken ve en az 2 karakterle. Dosya/klasör araması
+ * ve Issue listesi sunucuda süzülür (görünmeyen gelmez), RFI listesi istemcide süzülür; araç
+ * sekmesi görünmüyorsa o araç sorgulanmaz. Anahtarlar liste sayfalarıyla aynı (önbellek ortak).
+ */
+export function usePaletteSearch(
+  projectId: string | null,
+  q: string,
+  tools: { issues: boolean; rfis: boolean },
+) {
+  const { getToken, enabled } = useToken();
+  const on = enabled && !!projectId && q.trim().length >= 2;
+  const pid = projectId ?? '';
+  const params = new URLSearchParams({ q: q.trim() }).toString();
+  const files = useQuery({
+    queryKey: ['projects', pid, 'search', params],
+    queryFn: () =>
+      apiFetch(`/projects/${pid}/search?${params}`, getToken, (d) => searchResultSchema.parse(d)),
+    enabled: on,
+  });
+  const issues = useQuery({
+    queryKey: [...issueKeys.list(pid), params],
+    queryFn: () =>
+      apiFetch(`/projects/${pid}/issues?${params}`, getToken, (d) => issueListSchema.parse(d)),
+    enabled: on && tools.issues,
+  });
+  const rfis = useQuery({
+    queryKey: rfiKeys.list(pid),
+    queryFn: () => apiFetch(`/projects/${pid}/rfis`, getToken, (d) => rfiListSchema.parse(d)),
+    enabled: on && tools.rfis,
+  });
+  // Kişiler tek karakterle de aranır (liste küçük, istemcide süzülür)
+  const members = useQuery({
+    queryKey: queryKeys.members(pid),
+    queryFn: () =>
+      apiFetch(`/projects/${pid}/members`, getToken, (d) => z.array(memberSchema).parse(d)),
+    enabled: enabled && !!projectId,
+  });
+  return { files, issues, rfis, members };
+}
+
 export function useIssueDetail(id: string | null) {
   const { getToken, enabled } = useToken();
   return useQuery({

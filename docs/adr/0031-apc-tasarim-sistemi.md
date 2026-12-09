@@ -73,6 +73,10 @@ henüz çevrilmemiş sayfalarda (proje ayarları U2d'ye kadar, görüntüleyicil
 olarak karışık metin görünür (2026-12-08, U2b). E-posta bildirimleri ve raporlar (PDF/XLSX) da arayüz dilini izler;
 çevirileri kendi dilimlerinde yapılır.
 
+U5 (2026-12-09): komut paleti yeni bir arama uç noktası eklemez; dosyalar proje araması, Issue ve
+RFI'lar mevcut liste uç noktalarıyla (görünürlük oralarda) gelir, eşleşme istemcide `searchKey`
+ile. Tam sonuç her zaman arama sayfasındadır.
+
 ## Sonuçlar
 
 - Yeni arayüz öğesi tasarım sisteminin bileşenine göre kurulur (Mantine üzerinde, `apc-` sınıfları

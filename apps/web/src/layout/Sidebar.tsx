@@ -1,15 +1,5 @@
-import { canProject, searchKey, sortByName, type Project } from '@cde/shared';
-import {
-  Menu,
-  Modal,
-  Skeleton,
-  Stack,
-  Text,
-  TextInput,
-  Tooltip,
-  UnstyledButton,
-  VisuallyHidden,
-} from '@mantine/core';
+import { canProject, sortByName, type Project } from '@cde/shared';
+import { Menu, Skeleton, Text, Tooltip, VisuallyHidden } from '@mantine/core';
 import { useHotkeys } from '@mantine/hooks';
 import { useState, type ReactNode } from 'react';
 import { useAuth } from 'react-oidc-context';
@@ -17,6 +7,7 @@ import { NavLink, useMatch, useNavigate } from 'react-router';
 import { useMe, useMyToolLevels, useProject, useProjects } from '../api/hooks.js';
 import { Icon, type IconName } from '../components/Icon.js';
 import { NotificationBell } from '../components/NotificationBell.js';
+import { CommandPalette } from './CommandPalette.js';
 
 const COLLAPSED_KEY = 'apc.sidebar.collapsed';
 const readCollapsed = () => {
@@ -180,7 +171,7 @@ export function Sidebar({ forceCollapsed = false }: { forceCollapsed?: boolean }
         <UserRow collapsed={collapsed} />
       </div>
 
-      <SearchModal
+      <CommandPalette
         opened={searching}
         onClose={() => setSearching(false)}
         project={projectId ? (project.data ?? null) : null}
@@ -317,86 +308,5 @@ function UserRow({ collapsed }: { collapsed: boolean }) {
         </Hint>
       </span>
     </div>
-  );
-}
-
-/**
- * "Search or jump to" (Ctrl K): proje içinde dosya araması sayfasına gider, modüllere ve
- * projelere atlar. Tam komut paleti (Issue, RFI, kişi) U5 diliminde.
- */
-function SearchModal({
-  opened,
-  onClose,
-  project,
-  nav,
-}: {
-  opened: boolean;
-  onClose: () => void;
-  project: Project | null;
-  nav: ReturnType<typeof projectNav> | null;
-}) {
-  const [q, setQ] = useState('');
-  const navigate = useNavigate();
-  const projects = useProjects();
-  const key = searchKey(q.trim());
-  const go = (to: string) => {
-    onClose();
-    setQ('');
-    void navigate(to);
-  };
-  const targets = [
-    ...(nav ? [...nav.main, ...nav.project, ...nav.footer] : []).map((i) => ({
-      to: i.to,
-      label: i.label,
-      hint: project?.code ?? '',
-    })),
-    ...sortByName(projects.data ?? []).map((p) => ({
-      to: `/projects/${p.id}`,
-      label: p.name,
-      hint: p.code,
-    })),
-  ].filter((t) => !key || searchKey(t.label).includes(key) || searchKey(t.hint).includes(key));
-  return (
-    <Modal opened={opened} onClose={onClose} title="Search or jump to" size="lg">
-      <Stack gap="xs">
-        <TextInput
-          label="Search"
-          placeholder={
-            project ? 'Search files and folders, or jump to a page' : 'Jump to a project'
-          }
-          data-autofocus
-          leftSection={<Icon name="search" size={16} />}
-          value={q}
-          onChange={(e) => {
-            const value = e.currentTarget.value;
-            setQ(value);
-          }}
-          onKeyDown={(e) => {
-            const text = e.currentTarget.value.trim();
-            if (e.key !== 'Enter' || !text) return;
-            if (project) go(`/projects/${project.id}/search?q=${encodeURIComponent(text)}`);
-            else if (targets[0]) go(targets[0].to);
-          }}
-        />
-        {project && q.trim() && (
-          <Text size="xs" c="dimmed">
-            Press Enter to search files and folders in {project.name}.
-          </Text>
-        )}
-        <Stack gap={2} role="list" aria-label="Jump to">
-          {targets.slice(0, 10).map((t) => (
-            <UnstyledButton
-              key={t.to}
-              role="listitem"
-              className="apc-side-item"
-              onClick={() => go(t.to)}
-            >
-              <span className="apc-side-label">{t.label}</span>
-              <span className="apc-side-count apc-mono">{t.hint}</span>
-            </UnstyledButton>
-          ))}
-        </Stack>
-      </Stack>
-    </Modal>
   );
 }

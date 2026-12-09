@@ -1041,3 +1041,118 @@
   width: 280px;
   padding: var(--space-3) var(--space-4);
 }
+
+/* ---------- Komut paleti (U5): "Search or jump to", Ctrl K ---------- */
+.apc-cmd {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 20px;
+  border-radius: var(--radius-sheet);
+  box-shadow: var(--shadow-modal);
+}
+.apc-cmd-input {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-4);
+  height: 52px;
+  border-bottom: 1px solid var(--border);
+  color: var(--ink-muted);
+}
+.apc-cmd-input input {
+  flex: 1;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-size: 15px;
+  color: var(--ink);
+}
+.apc-cmd-input input::placeholder {
+  color: var(--ink-muted);
+}
+.apc-cmd-list {
+  padding: var(--space-2);
+  max-height: min(420px, 60vh);
+  overflow: auto;
+}
+.apc-cmd-group {
+  padding: 8px 10px 4px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+.apc-cmd-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 38px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.apc-cmd-item .apc-icon {
+  color: var(--ink-muted);
+  flex: none;
+}
+.apc-cmd-item.is-active {
+  background: var(--surface-selected);
+}
+.apc-cmd-item.is-active .apc-icon {
+  color: var(--primary);
+}
+.apc-cmd-label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.apc-cmd-meta {
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.apc-cmd-empty {
+  padding: var(--space-5) var(--space-3);
+  text-align: center;
+  color: var(--ink-muted);
+}
+.apc-cmd-foot {
+  display: flex;
+  gap: var(--space-4);
+  padding: 8px var(--space-4);
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--ink-muted);
+  background: var(--surface-sunken);
+}
+.apc-cmd-foot kbd {
+  margin-right: 2px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--sheet);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.apc-spinner {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: var(--radius-full);
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: apc-spin 0.7s linear infinite;
+}
+@keyframes apc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

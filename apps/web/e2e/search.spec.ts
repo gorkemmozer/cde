@@ -39,8 +39,11 @@ test('"Search or jump to" (Ctrl K) Türkçe büyük harfle arama klasörü bulur
   await expect(page.getByTestId('project-card')).toContainText(project.code);
   await page.keyboard.press('Control+K');
   const dialog = page.getByRole('dialog', { name: 'Search or jump to' });
-  await dialog.getByLabel('Search').fill('ÇELİK');
-  await dialog.getByLabel('Search').press('Enter');
+  const box = dialog.getByRole('combobox', { name: 'Search or jump to' });
+  await box.fill('ÇELİK');
+  // The palette finds the folder itself (accent-insensitive) without a full search.
+  await expect(dialog.getByRole('option', { name: /Çelik Detaylar/ })).toBeVisible();
+  await dialog.getByRole('option', { name: 'Search all files for “ÇELİK”' }).click();
   await expect(page).toHaveURL(/\/search\?q=/);
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId('search-results')).toContainText('Çelik Detaylar');
