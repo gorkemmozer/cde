@@ -81,7 +81,7 @@ describe('projeler', () => {
   it('geçersiz kod reddedilir', async () => {
     const res = await call('creator', 'POST', '/projects', { name: 'X', code: 'a b!' });
     expect(res.status).toBe(400);
-    expect(res.body.message).toMatch(/Kod/);
+    expect(res.body.message).toMatch(/Code: 2–20 characters/);
   });
 
   it('proje açan yönetici olur, kök klasör oluşur, kod büyük harfe çevrilir', async () => {
