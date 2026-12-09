@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                                                                                                               |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Son güncelleme     | 2026-12-09                                                                                                                                                    |
-| Faz                | **Faz 3** (RFI; Faz 2'de 2.1/2.8 bekliyor)                                                                                                                    |
-| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–c, 2.12a–b, 3.1a–c, 3.1e, U1, U2a–d, U3a–b, U4, U5, U6 (2.1 bekliyor) |
-| **Sıradaki dilim** | **3.1f** RFI pini, **3.2** Reviews (3.1d canlıya alırken). Açıklar: DWG kararı (ADR 0026) → 2.8, Revit BCF denemesi, 3B karşılaştırma                         |
-| `main`             | CI yeşil; birim 309, entegrasyon 279, e2e 97 (+ prod yığınına karşı)                                                                                          |
+|                    |                                                                                                                                                                      |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Son güncelleme     | 2026-12-09                                                                                                                                                           |
+| Faz                | **Faz 3** (RFI; Faz 2'de 2.1/2.8 bekliyor)                                                                                                                           |
+| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–c, 2.12a–b, 3.1a–c, 3.1e, U1, U2a–d, U3a–b, U4, U5, U6 (2.1 bekliyor)        |
+| **Sıradaki dilim** | **3.1f** RFI pini, **3.1g** RFI kapanış dağıtımı, **3.2** Reviews (3.1d canlıya alırken). Açıklar: DWG kararı (ADR 0026) → 2.8, Revit BCF denemesi, 3B karşılaştırma |
+| `main`             | CI yeşil; birim 309, entegrasyon 279, e2e 97 (+ prod yığınına karşı)                                                                                                 |
 
 ### Şu an çalışan özellikler
 
@@ -652,9 +652,20 @@ formunda yol etiketli "Konum", ayrıntıda yol, süzgeçte "Konum".
 | 3.1d  | E-postayla yanıt (gelen posta altyapısı kararı canlıya alırken, kullanıcıyla)                    | ⏳    |
 | 3.1e  | RFI özel/zorunlu alanlar (tip başına), PDF/Excel rapor                                           | ✅    |
 | 3.1f  | RFI pafta/model pini (görüntüleyicide RFI pinleri)                                               | ⏳    |
+| 3.1g  | RFI kapanış dağıtımı ve kapanışta PDF raporunu klasöre kaydetme                                  | ⏳    |
 | 3.2   | Reviews (onay iş akışları)                                                                       | ⏳    |
 | 3.3   | Transmittals                                                                                     | ⏳    |
 | 3.4   | Revit eklentisi (+ BimRv denemesi)                                                               | ⏳    |
+
+**RFI'ı bitirme planı (2026-12-09, kullanıcıyla):** 3.1f orta büyüklükte; Issue pin altyapısı
+(2.4a–b, 2.5b: PDF'te sayfa + oran, modelde nokta + kamera + IFC GUID, `setPins`) RFI'ya taşınır:
+RFI'ya yerleşim verisi ve API (pin yalnızca dosyayı görebilene), görüntüleyicide Issue'dan ayırt
+edilen RFI pinleri, paftadan/modelden "bu noktaya RFI", inspector'da "konuma git", testler.
+Gerekirse 3.1f-a (PDF) ve 3.1f-b (model) olarak bölünür. Ardından 3.1g: RFI kapanınca seçilen
+kişilere dağıtım bildirimi ve PDF raporunun (3.1e raporu) bir klasöre kaydedilmesi. 3.1f ve 3.1g
+ile RFI, e-postayla yanıt (3.1d, canlıya alırken) ve projeler arası paylaşım (Bridge, Faz 3
+sonrası) dışında tamamlanır. 3.1f'nin belge adımında `docs/kapsam-forma.md` RFI tablosu güncel
+duruma getirilir (biten satırlar hâlâ 🟡). Başlangıç kullanıcı onayıyla (kota yenilenince).
 
 **3.1a notu:** RFI ortak kayıt altyapısında (`records` + `rfis`, `rfi_responses`, `rfi_types`,
 `rfi_settings`). Seviyeler `none < creator < reviewer < coordinator < manager < admin` (araç
