@@ -1411,6 +1411,9 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      de içerir) → palet yalnızca üst klasörleri gösterir; birim testi ve mutasyon kontrolü.
 303. **Render içinde artan sayaç (seçili satır sırası) lint hatası verdi** ("Cannot reassign variable
      after render") → grup başlangıç sıraları önceden `starts` dizisiyle hesaplanır.
+304. **Docker yeniden başladıktan sonra yerel e2e'de giriş teması testleri düştü** (Keycloak
+     varsayılan sayfayı gösterdi): konteynerdeki tema bağlaması boş kalmıştı → `docker compose up -d
+--force-recreate keycloak`. Ders: Docker düşüşünden sonra tema gibi bağlanan klasörler denetlenir.
 
 ### 5.59 Dilim U4'te eklenenler
 
