@@ -67,9 +67,9 @@ test('dikdörtgen çizilir, kalıcıdır, taşınır; taslak başkasına görün
   await openViewer(page);
 
   await page.getByRole('button', { name: 'Markup tools', exact: true }).click();
-  const tools = page.getByRole('toolbar', { name: 'İşaretleme araçları' });
-  await tools.getByRole('button', { name: 'Renk: Mavi' }).click();
-  await tools.getByRole('button', { name: 'Dikdörtgen' }).click();
+  const tools = page.getByRole('toolbar', { name: 'Markup tools' });
+  await tools.getByRole('button', { name: 'Colour: Blue' }).click();
+  await tools.getByRole('button', { name: 'Rectangle' }).click();
   const box = await canvasBox(page);
   const a = { x: box.x + box.width / 2 - 80, y: box.y + box.height / 2 - 40 };
   const b = { x: a.x + 160, y: a.y + 80 };
@@ -80,7 +80,7 @@ test('dikdörtgen çizilir, kalıcıdır, taşınır; taslak başkasına görün
 
   await expect(markups(page)).toHaveCount(1);
   const rect = markups(page).first();
-  await expect(rect).toHaveAttribute('aria-label', /^Dikdörtgen – /);
+  await expect(rect).toHaveAttribute('aria-label', /^Rectangle – /);
   await expect(rect).toHaveAttribute('stroke', '#1971c2');
 
   // Kalıcı: yeniden açınca aynı yerde
@@ -95,7 +95,7 @@ test('dikdörtgen çizilir, kalıcıdır, taşınır; taslak başkasına görün
   const edge = { x: before.x + 1, y: before.y + before.height / 2 };
   await page.mouse.click(edge.x, edge.y);
   const panel = page.getByTestId('markup-panel');
-  await expect(panel).toContainText('Yalnızca siz görüyorsunuz');
+  await expect(panel).toContainText('Only you can see this');
   await page.mouse.move(edge.x, edge.y);
   await page.mouse.down();
   await page.mouse.move(edge.x + 60, edge.y + 30, { steps: 5 });
@@ -120,8 +120,8 @@ test('yayımlanan işaretlemeyi herkes görür; view seviyesi metin ekler ama ya
   const rb = await shapeBox(page);
   if (!rb) throw new Error('işaretleme yok');
   await page.mouse.click(rb.x + 1, rb.y + rb.height / 2);
-  await page.getByTestId('markup-panel').getByRole('button', { name: 'Yayımla' }).click();
-  await expect(page.getByTestId('markup-panel')).toContainText('Yayımlandı');
+  await page.getByTestId('markup-panel').getByRole('button', { name: 'Publish' }).click();
+  await expect(page.getByTestId('markup-panel')).toContainText('Published');
   await page.context().close();
 
   const viewer = await session(browser, 'viewer');
@@ -131,19 +131,19 @@ test('yayımlanan işaretlemeyi herkes görür; view seviyesi metin ekler ama ya
   if (!vb) throw new Error('işaretleme yok');
   await viewer.mouse.click(vb.x + 1, vb.y + vb.height / 2);
   const panel = viewer.getByTestId('markup-panel');
-  await expect(panel).toContainText('Yayımlandı');
+  await expect(panel).toContainText('Published');
   await expect(panel.getByRole('button')).toHaveCount(0);
 
   await viewer.getByRole('button', { name: 'Markup tools', exact: true }).click();
-  await viewer.getByRole('button', { name: 'Metin' }).click();
+  await viewer.getByRole('button', { name: 'Text', exact: true }).click();
   const box = await canvasBox(viewer);
   await viewer.mouse.click(box.x + box.width / 2 - 100, box.y + box.height / 2 + 120);
-  const input = viewer.getByRole('textbox', { name: 'İşaretleme metni' });
+  const input = viewer.getByRole('textbox', { name: 'Markup text' });
   await input.fill('Kot farkını kontrol edin');
   await input.press('Enter');
   await expect(markups(viewer)).toHaveCount(2);
   await expect(viewer.getByTestId('markup-layer')).toContainText('Kot farkını kontrol edin');
-  await viewer.getByRole('button', { name: 'Seç' }).click();
+  await viewer.getByRole('button', { name: 'Select' }).click();
   // Metin isabet alanının altında (pointer-events: none); kutunun ortasına tıklanır
   const tb = await viewer
     .getByTestId('markup-layer')
@@ -151,9 +151,9 @@ test('yayımlanan işaretlemeyi herkes görür; view seviyesi metin ekler ama ya
     .boundingBox();
   if (!tb) throw new Error('metin yok');
   await viewer.mouse.click(tb.x + tb.width / 2, tb.y + tb.height / 2);
-  await expect(viewer.getByTestId('markup-panel')).toContainText('Yalnızca siz görüyorsunuz');
+  await expect(viewer.getByTestId('markup-panel')).toContainText('Only you can see this');
   await expect(
-    viewer.getByTestId('markup-panel').getByRole('button', { name: 'Yayımla' }),
+    viewer.getByTestId('markup-panel').getByRole('button', { name: 'Publish' }),
   ).toHaveCount(0);
   await viewer.context().close();
 });
@@ -170,7 +170,7 @@ test('yeni sürüm yüklenince işaretlemeler aktarılır; Delete ile silinir', 
   const rb = await shapeBox(page);
   if (!rb) throw new Error('işaretleme yok');
   await page.mouse.click(rb.x + 1, rb.y + rb.height / 2);
-  await expect(page.getByTestId('markup-panel')).toContainText('Yayımlandı');
+  await expect(page.getByTestId('markup-panel')).toContainText('Published');
   await page.keyboard.press('Delete');
   await expect(markups(page)).toHaveCount(0);
   await openViewer(page);

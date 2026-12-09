@@ -1,4 +1,5 @@
-import { Anchor, Badge, Button, Group, Paper, Stack, Text } from '@mantine/core';
+import { Anchor, Badge, Button, Group, Stack, Text } from '@mantine/core';
+import { formatDateTime } from '../../../labels.js';
 import { MARKUP_KIND_LABELS, type Markup } from '@cde/shared';
 
 /** Seçili işaretlemenin bilgisi ve işlemleri (yayımla, yayımdan kaldır, sil) */
@@ -14,24 +15,28 @@ export function MarkupPanel({
   pending: boolean;
   onPublish: (published: boolean) => void;
   onDelete: () => void;
-  /** Verilmişse "Issue oluştur" gösterilir (Issue açma yetkisi ve düzenlenebilir işaretleme) */
+  /** Verilmişse "Create issue" gösterilir (Issue açma yetkisi ve düzenlenebilir işaretleme) */
   onCreateIssue?: (() => void) | undefined;
   onOpenIssue: (issueId: string) => void;
 }) {
   const temp = markup.id.startsWith('tmp-');
   return (
-    <Paper withBorder shadow="sm" p="xs" w={260} data-testid="markup-panel">
+    <section
+      className="apc-viewer-card apc-markup-panel"
+      data-testid="markup-panel"
+      aria-label="Selected markup"
+    >
       <Stack gap={6}>
         <Group justify="space-between" gap={4}>
           <Text size="sm" fw={600}>
             {MARKUP_KIND_LABELS[markup.shape.kind]}
           </Text>
           <Badge size="sm" variant="light" tt="none" color={markup.published ? 'green' : 'gray'}>
-            {markup.published ? 'Yayımlandı' : 'Yalnızca siz görüyorsunuz'}
+            {markup.published ? 'Published' : 'Only you can see this'}
           </Badge>
         </Group>
         <Text size="xs" c="dimmed">
-          {markup.createdBy.name} · {new Date(markup.createdAt).toLocaleString('tr-TR')}
+          {markup.createdBy.name} · {formatDateTime(markup.createdAt)}
         </Text>
         {markup.issue && (
           <Anchor
@@ -48,7 +53,7 @@ export function MarkupPanel({
           <Group gap={6}>
             {markup.can.publish && (
               <Button size="compact-xs" loading={pending} onClick={() => onPublish(true)}>
-                Yayımla
+                Publish
               </Button>
             )}
             {markup.can.unpublish && (
@@ -58,29 +63,29 @@ export function MarkupPanel({
                 loading={pending}
                 onClick={() => onPublish(false)}
               >
-                Yayımdan kaldır
+                Unpublish
               </Button>
             )}
             {onCreateIssue && !markup.issue && markup.can.edit && (
               <Button size="compact-xs" variant="light" onClick={onCreateIssue}>
-                Issue oluştur
+                Create issue
               </Button>
             )}
             {markup.can.delete && (
               <Button size="compact-xs" color="red" variant="light" onClick={onDelete}>
-                Sil
+                Delete
               </Button>
             )}
           </Group>
         )}
         {markup.can.edit && (
           <Text size="xs" c="dimmed">
-            Sürükleyerek taşıyın, köşelerden boyutlandırın
-            {markup.shape.kind === 'text' ? '; metni çift tıklayarak düzenleyin' : ''}. Renk ve
-            kalınlık seçimi bu işaretlemeye de uygulanır.
+            Drag to move, resize from the corners
+            {markup.shape.kind === 'text' ? ', double-click to edit the text' : ''}. Colour and line
+            width choices apply to this markup too.
           </Text>
         )}
       </Stack>
-    </Paper>
+    </section>
   );
 }

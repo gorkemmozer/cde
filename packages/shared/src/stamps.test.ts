@@ -25,9 +25,9 @@ const content: StampContent = {
 describe('damga', () => {
   it('onaylayan satırı Türkiye saatiyle (sunucu UTC olsa da)', () => {
     expect(approverLine('Ali Veli', new Date('2026-12-04T12:54:00Z'))).toBe(
-      'Ali Veli · 04.12.2026 15:54',
+      'Ali Veli · 04/12/2026 15:54',
     );
-    expect(approverLine('A', new Date('2026-12-31T22:30:00Z'))).toBe('A · 01.01.2027 01:30');
+    expect(approverLine('A', new Date('2026-12-31T22:30:00Z'))).toBe('A · 01/01/2027 01:30');
   });
 
   it('boş satırlar atlanır; başlık ve durum kalın', () => {

@@ -2,7 +2,6 @@ import {
   Badge,
   Checkbox,
   Group,
-  Paper,
   ScrollArea,
   SegmentedControl,
   Select,
@@ -11,6 +10,8 @@ import {
   UnstyledButton,
 } from '@mantine/core';
 import { MARKUP_KIND_LABELS, MARKUP_KINDS, sortByName, type Markup } from '@cde/shared';
+import { ViewerCard } from '../../../components/apc/Viewer.js';
+import { formatDateTime } from '../../../labels.js';
 
 export interface MarkupFilter {
   /** all: yayımlanmış + benim taslaklarım; published / mine: yalnızca o */
@@ -47,6 +48,7 @@ export function MarkupList({
   meId,
   selectedId,
   onPick,
+  onClose,
 }: {
   items: Markup[];
   filter: MarkupFilter;
@@ -54,13 +56,14 @@ export function MarkupList({
   meId: string | undefined;
   selectedId: string | null;
   onPick: (m: Markup) => void;
+  onClose: () => void;
 }) {
   const authors = sortByName([
     ...new Map(items.map((m) => [m.createdBy.id, m.createdBy])).values(),
   ]);
   const shown = filterMarkups(items, { ...filter, hidden: false }, meId);
   return (
-    <Paper withBorder shadow="md" p="xs" w={320} aria-label="İşaretlemeler">
+    <ViewerCard title="Markups" onClose={onClose} width={320}>
       <Stack gap={6}>
         <SegmentedControl
           size="xs"
@@ -68,16 +71,16 @@ export function MarkupList({
           value={filter.show}
           onChange={(v) => onFilter({ ...filter, show: v as MarkupFilter['show'] })}
           data={[
-            { value: 'all', label: 'Tümü' },
-            { value: 'published', label: 'Yayımlanmış' },
-            { value: 'mine', label: 'Taslaklarım' },
+            { value: 'all', label: 'All' },
+            { value: 'published', label: 'Published' },
+            { value: 'mine', label: 'My drafts' },
           ]}
         />
         <Group gap={6} grow>
           <Select
             size="xs"
-            aria-label="Oluşturan"
-            placeholder="Oluşturan"
+            aria-label="Created by"
+            placeholder="Created by"
             clearable
             value={filter.author}
             onChange={(v) => onFilter({ ...filter, author: v })}
@@ -85,8 +88,8 @@ export function MarkupList({
           />
           <Select
             size="xs"
-            aria-label="Tür"
-            placeholder="Tür"
+            aria-label="Type"
+            placeholder="Type"
             clearable
             value={filter.kind}
             onChange={(v) => onFilter({ ...filter, kind: v as MarkupFilter['kind'] })}
@@ -95,7 +98,7 @@ export function MarkupList({
         </Group>
         <Checkbox
           size="xs"
-          label="Paftada gizle"
+          label="Hide on sheet"
           checked={filter.hidden}
           onChange={(e) => {
             const hidden = e.currentTarget.checked;
@@ -106,7 +109,7 @@ export function MarkupList({
           <Stack gap={2}>
             {shown.length === 0 && (
               <Text size="sm" c="dimmed">
-                İşaretleme yok.
+                No markups.
               </Text>
             )}
             {shown.map((m) => (
@@ -117,7 +120,7 @@ export function MarkupList({
                 p={4}
                 style={{
                   borderRadius: 4,
-                  background: m.id === selectedId ? 'var(--mantine-color-blue-light)' : undefined,
+                  background: m.id === selectedId ? 'var(--surface-selected)' : undefined,
                 }}
                 onClick={() => onPick(m)}
               >
@@ -126,14 +129,14 @@ export function MarkupList({
                     {MARKUP_KIND_LABELS[m.shape.kind]}
                   </Text>
                   <Text size="xs" c="dimmed">
-                    s.{m.page}
+                    p.{m.page}
                   </Text>
                   <Text size="xs" truncate style={{ flex: 1 }}>
                     {m.createdBy.name}
                   </Text>
                   {!m.published && (
                     <Badge size="xs" variant="light" color="gray" tt="none">
-                      Taslak
+                      Draft
                     </Badge>
                   )}
                   {m.issue && (
@@ -143,13 +146,13 @@ export function MarkupList({
                   )}
                 </Group>
                 <Text size="xs" c="dimmed">
-                  {new Date(m.createdAt).toLocaleString('tr-TR')}
+                  {formatDateTime(m.createdAt)}
                 </Text>
               </UnstyledButton>
             ))}
           </Stack>
         </ScrollArea.Autosize>
       </Stack>
-    </Paper>
+    </ViewerCard>
   );
 }

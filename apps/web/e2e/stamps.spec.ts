@@ -52,32 +52,32 @@ test('editor şablon oluşturur, doldurur ve damgayı paftaya yerleştirir', asy
 
   await page.getByRole('button', { name: 'Markup tools', exact: true }).click();
   await page
-    .getByRole('toolbar', { name: 'İşaretleme araçları' })
-    .getByRole('button', { name: 'Damga' })
+    .getByRole('toolbar', { name: 'Markup tools' })
+    .getByRole('button', { name: 'Stamp' })
     .click();
-  let modal = page.getByRole('dialog', { name: 'Damgalar' });
-  await expect(modal).toContainText('Projede damga şablonu yok.');
-  await modal.getByRole('button', { name: 'Şablon oluştur' }).click();
+  let modal = page.getByRole('dialog', { name: 'Stamps' });
+  await expect(modal).toContainText('No stamp templates in this project.');
+  await modal.getByRole('button', { name: 'Create template' }).click();
 
-  modal = page.getByRole('dialog', { name: 'Damga şablonu oluştur' });
-  await modal.getByLabel('Şablon adı').fill('Uygulama onayı');
-  await modal.getByLabel('Damga başlığı').fill('Uygulama Onayı');
-  await modal.getByLabel('Onaylayan ve tarih').check();
-  await modal.getByRole('button', { name: 'Damga rengi: Mavi' }).click();
+  modal = page.getByRole('dialog', { name: 'Create stamp template' });
+  await modal.getByLabel('Template name').fill('Uygulama onayı');
+  await modal.getByLabel('Stamp title').fill('Uygulama Onayı');
+  await modal.getByLabel('Approver and date').check();
+  await modal.getByRole('button', { name: 'Stamp colour: Blue' }).click();
   await expect(modal.getByTestId('stamp-preview')).toContainText('Uygulama Onayı');
-  await modal.getByRole('button', { name: 'Kaydet' }).click();
+  await modal.getByRole('button', { name: 'Save' }).click();
 
-  modal = page.getByRole('dialog', { name: 'Damgalar' });
+  modal = page.getByRole('dialog', { name: 'Stamps' });
   await modal.getByRole('radio', { name: 'Uygulama onayı' }).check();
-  await modal.getByRole('button', { name: 'İleri' }).click();
-  modal = page.getByRole('dialog', { name: 'Damga: Uygulama onayı' });
-  await modal.getByRole('combobox', { name: 'Onay durumu' }).click();
-  await page.getByRole('option', { name: 'Yorumlarla onaylandı', exact: true }).click();
-  await modal.getByLabel('Yorumlar').fill('Kapı ölçüsü kontrol edilecek');
+  await modal.getByRole('button', { name: 'Next' }).click();
+  modal = page.getByRole('dialog', { name: 'Stamp: Uygulama onayı' });
+  await modal.getByRole('combobox', { name: 'Approval status' }).click();
+  await page.getByRole('option', { name: 'Approved with comments', exact: true }).click();
+  await modal.getByLabel('Comments').fill('Kapı ölçüsü kontrol edilecek');
   await expect(modal.getByTestId('stamp-preview')).toContainText(
-    'Yorum: Kapı ölçüsü kontrol edilecek',
+    'Comment: Kapı ölçüsü kontrol edilecek',
   );
-  await modal.getByRole('button', { name: 'Yerleştir' }).click();
+  await modal.getByRole('button', { name: 'Place' }).click();
 
   const cancel = page.getByRole('button', { name: 'Cancel' });
   await expect(cancel).toBeVisible();
@@ -89,7 +89,7 @@ test('editor şablon oluşturur, doldurur ve damgayı paftaya yerleştirir', asy
   await expect(stamps(page)).toHaveCount(1);
   const stamp = stamps(page).first();
   await expect(stamp).toContainText('Uygulama Onayı');
-  await expect(stamp).toContainText('Yorumlarla onaylandı');
+  await expect(stamp).toContainText('Approved with comments');
   await expect(stamp).toContainText('Mehmet Düzenleyici ·');
   // Sol üst köşe tıklanan noktada
   const at = await stamp.boundingBox();
@@ -105,9 +105,7 @@ test('damga yayımlanmış görünür; Görüntüle seviyesi yerleştiremez', as
   await expect(stamps(page)).toHaveCount(1);
   await page.getByRole('button', { name: 'Markup tools', exact: true }).click();
   await expect(
-    page
-      .getByRole('toolbar', { name: 'İşaretleme araçları' })
-      .getByRole('button', { name: 'Damga' }),
+    page.getByRole('toolbar', { name: 'Markup tools' }).getByRole('button', { name: 'Stamp' }),
   ).toHaveCount(0);
   await page.context().close();
 });

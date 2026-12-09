@@ -19,13 +19,13 @@ dosyayı okur. Her dilim bittiğinde güncellenir.
 
 > Kapsam 2026-11-30'da Autodesk Forma eşdeğerine genişletildi: `docs/kapsam-forma.md`.
 
-|                    |                                                                                                                                                                                                                                         |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Son güncelleme     | 2026-12-08                                                                                                                                                                                                                              |
-| Faz                | **Faz 3** (RFI; Faz 2'de 2.1/2.8 bekliyor)                                                                                                                                                                                              |
-| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–c, 2.12a–b, 3.1a–c, 3.1e, U1, U2a–d, U3a (2.1 bekliyor)                                                                                         |
-| **Sıradaki dilim** | **U3b** işaretleme araçları, damgalar, BCF içe aktarma, Issue pinleri (IssueMarker), sonra U4–U6; **3.1f** RFI pini, **3.2** Reviews (3.1d canlıya alırken). Açıklar: DWG kararı (ADR 0026) → 2.8, Revit BCF denemesi, 3B karşılaştırma |
-| `main`             | CI yeşil; birim 301, entegrasyon 279, e2e 97 (+ prod yığınına karşı)                                                                                                                                                                    |
+|                    |                                                                                                                                                                                                                                                     |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Son güncelleme     | 2026-12-08                                                                                                                                                                                                                                          |
+| Faz                | **Faz 3** (RFI; Faz 2'de 2.1/2.8 bekliyor)                                                                                                                                                                                                          |
+| Tamamlanan         | Faz 0, Faz 1 (1.1a–1.8b), 2.2, 2.3a–b, 2.4a–b, 2.5a–b, 2.6a–c, 2.7, 2.9, 2.10a–e, 2.11a–c, 2.12a–b, 3.1a–c, 3.1e, U1, U2a–d, U3a–b (2.1 bekliyor)                                                                                                   |
+| **Sıradaki dilim** | **U4** Keycloak giriş teması, **U5** CommandPalette, **U6** API iletileri, bildirimler, e-posta ve ana sayfa; **3.1f** RFI pini, **3.2** Reviews (3.1d canlıya alırken). Açıklar: DWG kararı (ADR 0026) → 2.8, Revit BCF denemesi, 3B karşılaştırma |
+| `main`             | CI yeşil; birim 302, entegrasyon 279, e2e 97 (+ prod yığınına karşı)                                                                                                                                                                                |
 
 ### Şu an çalışan özellikler
 
@@ -741,7 +741,7 @@ rapor üreticisinde de ayarla atlanır), diğerleri öldü.
 | U2c   | RFI sayfası ve metinleri                                                                                                                                                               | ✅    |
 | U2d   | Proje yönetim sayfaları: People, proje ayarları (Issue/RFI ayarları, araç yetkileri, konumlar), yetki raporu, işlem kaydı                                                              | ✅    |
 | U3a   | Görüntüleyici kabuğu: ince başlık (dosya, sürüm, sayfa/yakınlaştırma/arama), soldaki araç çubuğu (ViewerDock), Issue için Inspector; PDF, 3B ve karşılaştırma sayfalarının metinleri   | ✅    |
-| U3b   | İşaretleme araç çubuğu, listesi ve paneli, damgalar, BCF içe aktarma; Issue pinleri (IssueMarker: sivri köşeli etiket, mono numara)                                                    | ⏳    |
+| U3b   | İşaretleme araç çubuğu, listesi ve paneli, damgalar, BCF içe aktarma; Issue pinleri (IssueMarker: sivri köşeli etiket, mono numara)                                                    | ✅    |
 | U4    | Keycloak giriş teması (SignInPage; geliştirme ve üretim realm'i birlikte)                                                                                                              | ⏳    |
 | U5    | CommandPalette (Ctrl K: dosya, Issue, RFI, kişi)                                                                                                                                       | ⏳    |
 | U6    | API ve paylaşılan şema iletileri, bildirim cümleleri ve e-postalar, ana sayfa (proje listesi, yeni proje) İngilizce                                                                    | ⏳    |
@@ -824,6 +824,16 @@ solda `ViewerDock` (dikey, gruplu simge düğmeleri; etkin kil rengi, sayı roze
 (`IssueDrawer`) kaldırıldı, dosya `IssueInspector.tsx`. 3B'de eleman özellikleri sağda Inspector,
 ölçüler sol altta kart. Karşılaştırma aynı başlık + A/B çubuğu. İşaretleme araç çubuğu, listesi,
 paneli, damga ve BCF pencereleri U3b'de.
+
+**U3b notu:** İşaretleme araç çubuğu `apc-markupbar` (yatay, gruplu simge düğmeleri: araçlar, renk,
+kalınlık, yazı boyutu, dolgu; etkin araç kil rengi), tuvalin sağ üstünde, Issue inspector'ı açıkken
+onun solunda. Yeni simgeler `pen/line/arrow/rect/ellipse/text/stamp`. İşaretleme listesi
+`ViewerCard` ("Markups"), seçili işaretleme paneli kart. Issue pinleri hem 2B (`@cde/viewer2d`
+`drawPins`) hem 3B'de (`@cde/viewer3d` `setPins`) IssueMarker görünümünde (`MARKER_STYLE`: sivri
+köşeli etiket, mono numara). İşaretleme türü, damga öğe adları, varsayılan damga şablonu
+("Review", "Approved / Approved with comments / Rejected"), damga onay tarihi (`dd/mm/yyyy`) ve
+yorum öneki ("Comment: "), damga ve BCF pencereleri İngilizce. Önceden yerleştirilmiş damgaların
+dondurulmuş değerleri (başlık, durum) değişmez; yalnızca önek ve tarih biçimi yeni yerleştirmelerde.
 
 ### Faz 4 – Forms, Meetings, hub yönetimi, mobil, canlıya alma ⏳
 
@@ -1372,6 +1382,15 @@ prisma/schema.prisma --script` ile üretilip `migrations/<zaman>_<ad>/migration.
      tıklama sırasında düğme değişip tık kaybolabilirdi. → `useMemo` ile yalnızca veri değişince.
 141. **Mutasyon "başka projenin sürümü" denetimini yakalamadı:** test rastgele kimlik kullandığı
      için istek o satıra hiç ulaşmıyordu. → kişinin gerçekten görebildiği başka projedeki PDF ile test.
+
+### 5.58 Dilim U3b'de eklenenler
+
+294. **Ortalanmış işaretleme araç çubuğu açık işaretleme listesinin üstüne bindi** → çubuk tuvalin
+     sağ üstünde (inspector açıkken onun solunda); sol üst kartlara (listeler) ayrıldı.
+295. **"Text" aracı "Small/Medium/Large text" düğmeleriyle çakıştı** → testte `exact: true`
+     (ders 275, 286).
+296. **Varsayılan damga şablonu İngilizce olunca damga entegrasyon testi 400 verdi** (test
+     yerleştirmede eski "Onaylandı" durumunu gönderiyordu) → test varsayılan değerlere göre.
 
 ### 5.57 Dilim U3a'da eklenenler
 

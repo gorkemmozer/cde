@@ -60,7 +60,7 @@ function previewContent(
     lines: t.elements.map((e) => {
       switch (e.type) {
         case 'company':
-          return { type: e.type, value: 'Şirketiniz' };
+          return { type: e.type, value: 'Your company' };
         case 'title':
           return { type: e.type, value: e.text };
         case 'status':
@@ -122,7 +122,7 @@ function StyleFields({
   return (
     <Stack gap="xs">
       <Group gap={6}>
-        <Text size="sm">Renk</Text>
+        <Text size="sm">Colour</Text>
         {MARKUP_COLORS.map((c) => (
           <ColorSwatch
             key={c.hex}
@@ -130,7 +130,7 @@ function StyleFields({
             type="button"
             size={20}
             color={c.hex}
-            aria-label={`Damga rengi: ${c.name}`}
+            aria-label={`Stamp colour: ${c.name}`}
             aria-pressed={style.color === c.hex}
             style={{
               cursor: 'pointer',
@@ -141,19 +141,19 @@ function StyleFields({
           />
         ))}
       </Group>
-      <Text size="sm">Saydamlık</Text>
+      <Text size="sm">Opacity</Text>
       <Slider
-        aria-label="Saydamlık"
+        aria-label="Opacity"
         min={0.1}
         max={1}
         step={0.05}
         value={style.opacity}
-        label={(v) => `%${Math.round(v * 100)}`}
+        label={(v) => `${Math.round(v * 100)}%`}
         onChange={(opacity) => onChange({ ...style, opacity })}
       />
       <Group grow>
         <NumberInput
-          label="Kenar kalınlığı"
+          label="Border width"
           min={0}
           max={10}
           step={0.5}
@@ -161,27 +161,27 @@ function StyleFields({
           onChange={(v) => onChange({ ...style, borderWidth: typeof v === 'number' ? v : 0 })}
         />
         <Box>
-          <Text size="sm">Köşe</Text>
+          <Text size="sm">Corners</Text>
           <SegmentedControl
             size="xs"
             value={style.corner}
             data={[
-              { value: 'rounded', label: 'Yuvarlak' },
-              { value: 'square', label: 'Köşeli' },
+              { value: 'rounded', label: 'Rounded' },
+              { value: 'square', label: 'Square' },
             ]}
             onChange={(corner) => onChange({ ...style, corner: corner as StampStyle['corner'] })}
           />
         </Box>
       </Group>
       <Box>
-        <Text size="sm">Hizalama</Text>
+        <Text size="sm">Alignment</Text>
         <SegmentedControl
           size="xs"
           value={style.align}
           data={[
-            { value: 'left', label: 'Sol' },
-            { value: 'center', label: 'Orta' },
-            { value: 'right', label: 'Sağ' },
+            { value: 'left', label: 'Left' },
+            { value: 'center', label: 'Centre' },
+            { value: 'right', label: 'Right' },
           ]}
           onChange={(align) => onChange({ ...style, align: align as StampStyle['align'] })}
         />
@@ -221,11 +221,11 @@ export function StampModal({
       title={
         step.kind === 'edit'
           ? step.template
-            ? `Şablonu düzenle: ${step.template.name}`
-            : 'Damga şablonu oluştur'
+            ? `Edit template: ${step.template.name}`
+            : 'Create stamp template'
           : step.kind === 'fill'
-            ? `Damga: ${step.template.name}`
-            : 'Damgalar'
+            ? `Stamp: ${step.template.name}`
+            : 'Stamps'
       }
     >
       {opened && step.kind === 'list' && (
@@ -279,10 +279,10 @@ function TemplateList({
       <ErrorAlert error={query.error ?? remove.error} />
       {query.data && items.length === 0 && (
         <Text size="sm" c="dimmed">
-          Projede damga şablonu yok.
+          No stamp templates in this project.
         </Text>
       )}
-      <Radio.Group value={picked} onChange={setPicked} aria-label="Damga şablonları">
+      <Radio.Group value={picked} onChange={setPicked} aria-label="Stamp templates">
         <Stack gap="xs">
           {items.map((t) => (
             <Group key={t.id} justify="space-between" wrap="nowrap">
@@ -290,17 +290,17 @@ function TemplateList({
               {t.can.edit && (
                 <Group gap={4}>
                   <Button size="compact-xs" variant="subtle" onClick={() => onEdit(t)}>
-                    Düzenle
+                    Edit
                   </Button>
                   <Button
                     size="compact-xs"
                     variant="subtle"
                     color="red"
-                    aria-label={`${t.name} şablonunu sil`}
+                    aria-label={`Delete template ${t.name}`}
                     onClick={() => {
                       if (
                         window.confirm(
-                          `"${t.name}" şablonu silinsin mi? Yerleştirilmiş damgalar kalır.`,
+                          `Delete the template "${t.name}"? Stamps already placed stay.`,
                         )
                       )
                         remove.mutate(t.id);
@@ -317,13 +317,13 @@ function TemplateList({
       <Group justify="space-between">
         {query.data?.canCreate ? (
           <Button variant="default" onClick={onCreate}>
-            Şablon oluştur
+            Create template
           </Button>
         ) : (
           <span />
         )}
         <Button disabled={!chosen} onClick={() => chosen && onNext(chosen)}>
-          İleri
+          Next
         </Button>
       </Group>
     </Stack>
@@ -346,7 +346,7 @@ function TemplateForm({
   const find = <T extends StampElementType>(type: T) =>
     initial.find((e): e is Extract<StampElement, { type: T }> => e.type === type);
   const [name, setName] = useState(template?.name ?? '');
-  const [title, setTitle] = useState(find('title')?.text ?? 'İnceleme');
+  const [title, setTitle] = useState(find('title')?.text ?? 'Review');
   const [on, setOn] = useState<Record<StampElementType, boolean>>(
     () =>
       Object.fromEntries(ORDER.map((t) => [t, initial.some((e) => e.type === t)])) as Record<
@@ -355,7 +355,7 @@ function TemplateForm({
       >,
   );
   const [options, setOptions] = useState(
-    (find('status')?.options ?? ['Onaylandı', 'Yorumlarla onaylandı', 'Reddedildi']).join('\n'),
+    (find('status')?.options ?? ['Approved', 'Approved with comments', 'Rejected']).join('\n'),
   );
   const [comments, setComments] = useState(find('comments')?.text ?? '');
   const [legal, setLegal] = useState(find('legal')?.text ?? '');
@@ -392,7 +392,7 @@ function TemplateForm({
   return (
     <Stack>
       <TextInput
-        label="Şablon adı"
+        label="Template name"
         value={name}
         onChange={(e) => {
           const v = e.currentTarget.value;
@@ -400,7 +400,7 @@ function TemplateForm({
         }}
       />
       <TextInput
-        label="Damga başlığı"
+        label="Stamp title"
         withAsterisk
         value={title}
         onChange={(e) => {
@@ -412,8 +412,8 @@ function TemplateForm({
       {toggle('status')}
       {on.status && (
         <Textarea
-          label="Onay durumları"
-          description="Her satıra bir durum"
+          label="Approval statuses"
+          description="One status per line"
           autosize
           minRows={2}
           value={options}
@@ -426,8 +426,8 @@ function TemplateForm({
       {toggle('comments')}
       {on.comments && (
         <Textarea
-          label="Yorum metni"
-          description="Boş bırakılırsa damgayı yerleştiren yazar"
+          label="Comment text"
+          description="If left empty, the person placing the stamp writes it"
           value={comments}
           onChange={(e) => {
             const v = e.currentTarget.value;
@@ -439,8 +439,8 @@ function TemplateForm({
       {toggle('legal')}
       {on.legal && (
         <Textarea
-          label="Yasal açıklama metni"
-          description="Boş bırakılırsa damgayı yerleştiren yazar"
+          label="Legal notice text"
+          description="If left empty, the person placing the stamp writes it"
           value={legal}
           onChange={(e) => {
             const v = e.currentTarget.value;
@@ -450,12 +450,12 @@ function TemplateForm({
       )}
       <StyleFields style={style} onChange={setStyle} />
       <Text size="sm" fw={500}>
-        Önizleme
+        Preview
       </Text>
       <StampPreview
         content={previewContent(
           { name, elements },
-          { status: statusOptions[0] ?? null, comments: 'Yorum', legal: 'Açıklama' },
+          { status: statusOptions[0] ?? null, comments: 'Comment', legal: 'Notice' },
           style,
           me,
         )}
@@ -463,7 +463,7 @@ function TemplateForm({
       <ErrorAlert error={save.error} />
       <Group justify="flex-end">
         <Button variant="default" onClick={onDone}>
-          Vazgeç
+          Cancel
         </Button>
         <Button
           loading={save.isPending}
@@ -474,7 +474,7 @@ function TemplateForm({
             else m.create.mutate(body, { onSuccess: onDone });
           }}
         >
-          Kaydet
+          Save
         </Button>
       </Group>
     </Stack>
@@ -511,7 +511,7 @@ function FillForm({
     <Stack>
       {statusEl?.type === 'status' && (
         <Select
-          label="Onay durumu"
+          label="Approval status"
           data={statusEl.options}
           value={status}
           onChange={setStatus}
@@ -520,7 +520,7 @@ function FillForm({
       )}
       {commentsEl?.type === 'comments' && !commentsEl.text && (
         <Textarea
-          label="Yorumlar"
+          label="Comments"
           value={comments}
           maxLength={500}
           onChange={(e) => {
@@ -531,7 +531,7 @@ function FillForm({
       )}
       {legalEl?.type === 'legal' && !legalEl.text && (
         <Textarea
-          label="Yasal açıklama"
+          label="Legal notice"
           value={legal}
           maxLength={1000}
           onChange={(e) => {
@@ -542,19 +542,19 @@ function FillForm({
       )}
       <StyleFields style={style} onChange={setStyle} />
       <Text size="sm" fw={500}>
-        Önizleme
+        Preview
       </Text>
       <StampPreview content={preview} />
       <Text size="xs" c="dimmed">
-        Damga yerleştirilince yayımlanır; içeriği değiştirilemez, yalnızca taşınabilir. Yeni sürüme
-        aktarılmaz.
+        A stamp is published when placed; its content can't be changed, it can only be moved. It is
+        not carried over to a new version.
       </Text>
       <Group justify="space-between">
         <Button variant="default" onClick={onBack}>
-          Geri
+          Back
         </Button>
         <Button onClick={() => onPlace({ templateId: template.id, ...values, style, preview })}>
-          Yerleştir
+          Place
         </Button>
       </Group>
     </Stack>

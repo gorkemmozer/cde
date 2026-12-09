@@ -5,6 +5,15 @@ import * as THREE from 'three';
 import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { robustBounds } from './fit.js';
 
+/**
+ * Issue işareti (APC Tasarım Sistemi 2, IssueMarker): sivri köşeli etiket, mono numara, beyaz kenar.
+ * Renk duruma göre çağırandan gelir; yazı tipi sayfanın `--font-mono` token'ı.
+ */
+const MARKER_STYLE =
+  'box-sizing:border-box;min-width:26px;height:24px;padding:0 6px;border-radius:7px 7px 7px 2px;' +
+  'border:2px solid #fff;color:#fff;font:600 12px/1 var(--font-mono, ui-monospace, monospace);' +
+  'text-shadow:0 0 2px rgba(0,0,0,.55);filter:drop-shadow(0 1px 2px rgba(0,0,0,.3));cursor:pointer;';
+
 /** `place`: tıklanan yüzeye Issue yerleştirme (dilim 2.4b) */
 export type Tool = 'select' | 'length' | 'area' | 'angle' | 'clip' | 'place';
 
@@ -117,7 +126,7 @@ function toSelection(modelId: string, localId: number, data: Record<string, unkn
     const props =
       ((set.HasProperties ?? set.Quantities) as Record<string, unknown>[] | undefined) ?? [];
     groups.push({
-      name: str(valueOf(set.Name)) || 'Özellikler',
+      name: str(valueOf(set.Name)) || 'Properties',
       properties: props.map((p) => ({
         name: str(valueOf(p.Name)),
         value: str(
@@ -265,9 +274,7 @@ export function createViewer3d(container: HTMLElement, opts: Viewer3dOptions): V
       // 2B katman tıklamayı geçirmez (pointer-events:none); pin kendi üzerinde açar.
       // İğne: alt-orta nokta yüzeydeki noktayı gösterir
       el.style.cssText =
-        `pointer-events:auto;min-width:24px;height:24px;` +
-        `padding:0 6px;border-radius:12px 12px 12px 0;border:2px solid #fff;background:${p.color};` +
-        `color:#fff;font:600 11px sans-serif;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.4);` +
+        `pointer-events:auto;${MARKER_STYLE}background:${p.color};` +
         `opacity:${p.dimmed ? 0.45 : 1}`;
       el.addEventListener('click', (e) => {
         e.stopPropagation();

@@ -66,7 +66,7 @@ test('bulut çizilir ve ondan Issue açılır; işaretleme bağlanır ve yayıml
   await openViewer(page);
 
   await page.getByRole('button', { name: 'Markup tools', exact: true }).click();
-  await page.getByRole('button', { name: 'Bulut' }).click();
+  await page.getByRole('button', { name: 'Cloud' }).click();
   const box = await page.getByTestId('pdf-canvas').boundingBox();
   if (!box) throw new Error('canvas yok');
   const a = { x: box.x + box.width / 2 - 100, y: box.y + box.height / 2 - 50 };
@@ -76,13 +76,13 @@ test('bulut çizilir ve ondan Issue açılır; işaretleme bağlanır ve yayıml
   await page.mouse.up();
   await expect(markups(page)).toHaveCount(1);
 
-  await page.getByRole('button', { name: 'Seç' }).click();
+  await page.getByRole('button', { name: 'Select' }).click();
   const sb = await shapeBox(page);
   if (!sb) throw new Error('işaretleme yok');
   await page.mouse.click(sb.x + 2, sb.y + sb.height / 2);
   const panel = page.getByTestId('markup-panel');
-  await expect(panel).toContainText('Yalnızca siz görüyorsunuz');
-  await panel.getByRole('button', { name: 'Issue oluştur' }).click();
+  await expect(panel).toContainText('Only you can see this');
+  await panel.getByRole('button', { name: 'Create issue' }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Create issue' });
   await expect(dialog).toContainText('The selected markup is linked to the issue');
@@ -92,7 +92,7 @@ test('bulut çizilir ve ondan Issue açılır; işaretleme bağlanır ve yayıml
   await dialog.getByRole('button', { name: 'Create' }).click();
 
   const drawer = page.getByRole('region', { name: 'Issue #1' });
-  await expect(drawer.getByTestId('issue-markup')).toContainText('Linked markup: Bulut · p.1');
+  await expect(drawer.getByTestId('issue-markup')).toContainText('Linked markup: Cloud · p.1');
   await page.keyboard.press('Escape');
   // Pin bulutun üst kenarının ortasında (markupAnchor)
   const pin = page.getByTestId('pdf-canvas').getByRole('button', { name: `Issue #1: ${ISSUE}` });
@@ -105,9 +105,9 @@ test('bulut çizilir ve ondan Issue açılır; işaretleme bağlanır ve yayıml
   expect(tip - sb.y).toBeLessThan(14);
 
   await page.mouse.click(sb.x + 2, sb.y + sb.height / 2);
-  await expect(panel).toContainText('Yayımlandı');
+  await expect(panel).toContainText('Published');
   await expect(panel.getByRole('button', { name: `Issue #1: ${ISSUE}` })).toBeVisible();
-  await expect(panel.getByRole('button', { name: 'Issue oluştur' })).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'Create issue' })).toHaveCount(0);
   await page.context().close();
 });
 
@@ -118,20 +118,20 @@ test('listede süzülür ve gizlenir; Issue çekmecesinden işaretlemeye gidilir
   await openViewer(page);
   await expect(markups(page)).toHaveCount(1);
   await page.getByRole('button', { name: 'Markups (1)' }).click();
-  const list = page.getByLabel('İşaretlemeler', { exact: true });
+  const list = page.getByLabel('Markups', { exact: true });
   await expect(list.getByTestId('markup-row')).toHaveCount(1);
   await expect(list.getByTestId('markup-row')).toContainText('#1');
 
-  await page.getByRole('combobox', { name: 'Tür' }).click();
-  await page.getByRole('option', { name: 'Dikdörtgen', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Type' }).click();
+  await page.getByRole('option', { name: 'Rectangle', exact: true }).click();
   await expect(list.getByTestId('markup-row')).toHaveCount(0);
   await expect(markups(page)).toHaveCount(0);
-  await page.getByRole('combobox', { name: 'Tür' }).click();
-  await page.getByRole('option', { name: 'Bulut', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Type' }).click();
+  await page.getByRole('option', { name: 'Cloud', exact: true }).click();
   await expect(markups(page)).toHaveCount(1);
-  await page.getByLabel('Paftada gizle').check();
+  await page.getByLabel('Hide on sheet').check();
   await expect(markups(page)).toHaveCount(0);
-  await page.getByLabel('Paftada gizle').uncheck();
+  await page.getByLabel('Hide on sheet').uncheck();
   await expect(markups(page)).toHaveCount(1);
   await page.getByRole('button', { name: 'Markups (1)' }).click();
 
@@ -140,7 +140,7 @@ test('listede süzülür ve gizlenir; Issue çekmecesinden işaretlemeye gidilir
   await page.getByRole('link', { name: 'Show on sheet' }).click();
   const drawer = page.getByRole('region', { name: 'Issue #1' });
   await drawer.getByTestId('issue-markup').getByRole('button', { name: 'Show' }).click();
-  await expect(page.getByTestId('markup-panel')).toContainText('Bulut');
+  await expect(page.getByTestId('markup-panel')).toContainText('Cloud');
   await expect(page.getByTestId('markup-selection')).toBeAttached();
   await page.context().close();
 });

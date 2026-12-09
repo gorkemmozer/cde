@@ -109,7 +109,7 @@ test('görüntüleyicide içe aktarılır: elemana yerleşir; tekrar alınca gü
 
   const importOnce = async () => {
     await page.getByRole('button', { name: 'Import BCF' }).click();
-    const dialog = page.getByRole('dialog', { name: "BCF'den içe aktar" });
+    const dialog = page.getByRole('dialog', { name: 'Import from BCF' });
     await dialog.locator('input[type="file"]').setInputFiles(bcfPath);
     const row = dialog.getByTestId('bcf-topic-Kiriş bağlantı plakası');
     await expect(row).toBeVisible({ timeout: 30_000 });
@@ -118,14 +118,12 @@ test('görüntüleyicide içe aktarılır: elemana yerleşir; tekrar alınca gü
 
   const first = await importOnce();
   // Seçili eleman (GUID) bu modelde bulundu
-  await expect(first.row).toContainText('Elemana');
-  await expect(first.row).toContainText('Yeni');
-  await page.getByRole('combobox', { name: 'BCF Issue tipi' }).click();
+  await expect(first.row).toContainText('On element');
+  await expect(first.row).toContainText('New');
+  await page.getByRole('combobox', { name: 'BCF issue type' }).click();
   await page.getByRole('option', { name: 'Eksik iş', exact: true }).click();
-  await first.dialog.getByRole('button', { name: 'İçe aktar (1)' }).click();
-  await expect(first.dialog.getByTestId('bcf-result')).toContainText(
-    '1 Issue oluşturuldu, 0 güncellendi.',
-  );
+  await first.dialog.getByRole('button', { name: 'Import (1)' }).click();
+  await expect(first.dialog.getByTestId('bcf-result')).toContainText('1 created, 0 updated.');
   await first.dialog.getByRole('button', { name: 'Kapat' }).click();
 
   // Pin modelde; Issue yerleşimi bu sürüm ve elemanla
@@ -142,10 +140,8 @@ test('görüntüleyicide içe aktarılır: elemana yerleşir; tekrar alınca gü
   await page.keyboard.press('Escape');
 
   const second = await importOnce();
-  await expect(second.row).toContainText('#1 güncellenir');
-  await second.dialog.getByRole('button', { name: 'İçe aktar (1)' }).click();
-  await expect(second.dialog.getByTestId('bcf-result')).toContainText(
-    '0 Issue oluşturuldu, 1 güncellendi.',
-  );
+  await expect(second.row).toContainText('Updates #1');
+  await second.dialog.getByRole('button', { name: 'Import (1)' }).click();
+  await expect(second.dialog.getByTestId('bcf-result')).toContainText('0 created, 1 updated.');
   await page.context().close();
 });

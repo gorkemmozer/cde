@@ -169,7 +169,7 @@ describe('yerleştirme', () => {
       templateId: template.id,
       page: 1,
       points: box,
-      status: 'Onaylandı',
+      status: 'Approved',
       comments: 'Kapı ölçüsü kontrol edildi',
       ...over,
     });
@@ -183,8 +183,8 @@ describe('yerleştirme', () => {
     const lines = Object.fromEntries(stamp.shape.stamp.lines.map((l) => [l.type, l.value]));
     expect(lines).toMatchObject({
       company: `Örnek Mimarlık ${run}`,
-      title: 'İnceleme',
-      status: 'Onaylandı',
+      title: 'Review',
+      status: 'Approved',
       comments: 'Kapı ölçüsü kontrol edildi',
     });
     expect(stamp.shape.stamp.template).toBe('Uygulama onayı');

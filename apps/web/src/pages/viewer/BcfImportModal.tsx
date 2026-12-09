@@ -34,7 +34,7 @@ const toBase64 = (file: File) =>
   new Promise<string>((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result).replace(/^data:[^,]*,/, ''));
-    r.onerror = () => reject(new Error('Dosya okunamadı'));
+    r.onerror = () => reject(new Error('The file could not be read'));
     r.readAsDataURL(file);
   });
 
@@ -153,17 +153,17 @@ export function BcfImportModal({
   const needsType = importable.some((t) => !t.existing);
 
   return (
-    <Modal opened={opened} onClose={close} title="BCF'den içe aktar" size="xl">
+    <Modal opened={opened} onClose={close} title="Import from BCF" size="xl">
       <Stack>
         <Text size="sm" c="dimmed">
-          BCF 2.1 ya da 3.0 dosyası (en çok 100 konu). Konular bu modeldeki seçili elemana
-          yerleştirilir; daha önce dışa aktarılmış ya da alınmış konular güncellenir.
+          A BCF 2.1 or 3.0 file (at most 100 topics). Topics are placed on their selected element in
+          this model; topics exported or imported before are updated.
         </Text>
         <Group>
           <FileButton onChange={(f) => void choose(f)} accept=".bcf,.bcfzip,.zip">
             {(props) => (
               <Button {...props} variant="default" loading={bcf.preview.isPending}>
-                BCF dosyası seç
+                Choose a BCF file
               </Button>
             )}
           </FileButton>
@@ -180,10 +180,10 @@ export function BcfImportModal({
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th />
-                  <Table.Th>Başlık</Table.Th>
-                  <Table.Th>Durum</Table.Th>
-                  <Table.Th>Yerleşim</Table.Th>
-                  <Table.Th>İşlem</Table.Th>
+                  <Table.Th>Title</Table.Th>
+                  <Table.Th>Status</Table.Th>
+                  <Table.Th>Placement</Table.Th>
+                  <Table.Th>Action</Table.Th>
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
@@ -191,7 +191,7 @@ export function BcfImportModal({
                   <Table.Tr key={t.guid} data-testid={`bcf-topic-${t.title}`}>
                     <Table.Td>
                       <Checkbox
-                        aria-label={`${t.title} içe aktarılsın`}
+                        aria-label={`Import ${t.title}`}
                         disabled={!!t.error}
                         checked={selected.includes(t.guid)}
                         onChange={(e) => {
@@ -201,15 +201,15 @@ export function BcfImportModal({
                       />
                     </Table.Td>
                     <Table.Td>{t.title || '—'}</Table.Td>
-                    <Table.Td>{t.status === 'closed' ? 'Kapalı' : 'Açık'}</Table.Td>
+                    <Table.Td>{t.status === 'closed' ? 'Closed' : 'Open'}</Table.Td>
                     <Table.Td>
                       {t.error
                         ? '—'
                         : matched[t.guid]
-                          ? 'Elemana'
+                          ? 'On element'
                           : placements[t.guid]
-                            ? 'Görünüme (eleman yok)'
-                            : 'Yerleşimsiz'}
+                            ? 'In view (no element)'
+                            : 'Not placed'}
                     </Table.Td>
                     <Table.Td>
                       {t.error ? (
@@ -218,11 +218,11 @@ export function BcfImportModal({
                         </Text>
                       ) : t.existing ? (
                         <Badge variant="light" tt="none">
-                          #{t.existing.number} güncellenir
+                          Updates #{t.existing.number}
                         </Badge>
                       ) : (
                         <Badge variant="light" color="green" tt="none">
-                          Yeni
+                          New
                         </Badge>
                       )}
                     </Table.Td>
@@ -231,14 +231,14 @@ export function BcfImportModal({
               </Table.Tbody>
             </Table>
             <Checkbox
-              label="Seçili elemanı modelde bulunmayan konuları da al (görünümün ortasına yerleştirilir)"
+              label="Also import topics whose element is not in this model (placed in the middle of the view)"
               checked={includeUnplaced}
               onChange={(e) => setIncludeUnplaced(e.currentTarget.checked)}
             />
             <Group grow>
               <Select
-                label="Yeni Issue'ların tipi"
-                aria-label="BCF Issue tipi"
+                label="Type for new issues"
+                aria-label="BCF issue type"
                 data={typeOptions}
                 value={typeId}
                 onChange={setTypeId}
@@ -246,9 +246,9 @@ export function BcfImportModal({
                 withAsterisk={needsType}
               />
               <Select
-                label="Varsayılan atanan"
-                aria-label="BCF varsayılan atanan"
-                description="E-postası üyeyle eşleşmeyen konulara"
+                label="Default assignee"
+                aria-label="BCF default assignee"
+                description="For topics whose email does not match a member"
                 data={principals}
                 value={assignee}
                 onChange={setAssignee}
@@ -258,7 +258,7 @@ export function BcfImportModal({
             </Group>
             <Group justify="flex-end">
               <Button variant="default" onClick={close}>
-                Vazgeç
+                Cancel
               </Button>
               <Button
                 disabled={!file || importable.length === 0 || (needsType && !typeId)}
@@ -283,14 +283,14 @@ export function BcfImportModal({
                   );
                 }}
               >
-                İçe aktar ({importable.length})
+                Import ({importable.length})
               </Button>
             </Group>
           </>
         )}
         {result && (
           <Alert color={result.failed.length ? 'orange' : 'green'} data-testid="bcf-result">
-            {result.created.length} Issue oluşturuldu, {result.updated.length} güncellendi.
+            {result.created.length} created, {result.updated.length} updated.
             {result.failed.map((f) => (
               <Text key={f.guid} size="sm">
                 {preview?.topics.find((t) => t.guid === f.guid)?.title ?? f.guid}: {f.message}

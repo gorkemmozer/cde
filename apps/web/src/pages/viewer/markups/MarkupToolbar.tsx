@@ -1,14 +1,4 @@
-import {
-  ActionIcon,
-  Checkbox,
-  ColorSwatch,
-  Divider,
-  Group,
-  Paper,
-  Stack,
-  Text,
-  Tooltip,
-} from '@mantine/core';
+import { Switch } from '@mantine/core';
 import {
   DEFAULT_MARKUP_STYLE,
   MARKUP_KIND_LABELS,
@@ -16,39 +6,40 @@ import {
   type MarkupKind,
   type MarkupStyle,
 } from '@cde/shared';
+import { Icon, type IconName } from '../../../components/Icon.js';
 
 export type ToolChoice = MarkupKind | 'select';
 
-const TOOLS: { tool: ToolChoice; label: string; icon: string }[] = [
-  { tool: 'select', label: 'Seç', icon: '↖' },
-  { tool: 'pen', label: MARKUP_KIND_LABELS.pen, icon: '✎' },
-  { tool: 'line', label: MARKUP_KIND_LABELS.line, icon: '╱' },
-  { tool: 'arrow', label: MARKUP_KIND_LABELS.arrow, icon: '↗' },
-  { tool: 'rect', label: MARKUP_KIND_LABELS.rect, icon: '▭' },
-  { tool: 'ellipse', label: MARKUP_KIND_LABELS.ellipse, icon: '◯' },
-  { tool: 'cloud', label: MARKUP_KIND_LABELS.cloud, icon: '☁' },
-  { tool: 'text', label: MARKUP_KIND_LABELS.text, icon: 'T' },
+const TOOLS: { tool: ToolChoice; label: string; icon: IconName }[] = [
+  { tool: 'select', label: 'Select', icon: 'pointer' },
+  { tool: 'pen', label: MARKUP_KIND_LABELS.pen, icon: 'pen' },
+  { tool: 'line', label: MARKUP_KIND_LABELS.line, icon: 'line' },
+  { tool: 'arrow', label: MARKUP_KIND_LABELS.arrow, icon: 'arrow' },
+  { tool: 'rect', label: MARKUP_KIND_LABELS.rect, icon: 'rect' },
+  { tool: 'ellipse', label: MARKUP_KIND_LABELS.ellipse, icon: 'ellipse' },
+  { tool: 'cloud', label: MARKUP_KIND_LABELS.cloud, icon: 'cloud' },
+  { tool: 'text', label: MARKUP_KIND_LABELS.text, icon: 'text' },
 ];
 
 export const MARKUP_COLORS = [
-  { name: 'Kırmızı', hex: '#e03131' },
-  { name: 'Turuncu', hex: '#f08c00' },
-  { name: 'Sarı', hex: '#fcc419' },
-  { name: 'Yeşil', hex: '#2f9e44' },
-  { name: 'Mavi', hex: '#1971c2' },
-  { name: 'Siyah', hex: '#212529' },
+  { name: 'Red', hex: '#e03131' },
+  { name: 'Orange', hex: '#f08c00' },
+  { name: 'Yellow', hex: '#fcc419' },
+  { name: 'Green', hex: '#2f9e44' },
+  { name: 'Blue', hex: '#1971c2' },
+  { name: 'Black', hex: '#212529' },
 ];
 
 const WIDTHS = [
-  { label: 'İnce', value: 1 },
-  { label: 'Orta', value: 2 },
-  { label: 'Kalın', value: 4 },
+  { label: 'Thin', value: 1 },
+  { label: 'Medium', value: 2 },
+  { label: 'Thick', value: 4 },
 ];
 
 const FONT_SIZES = [
-  { label: 'Küçük yazı', short: 'A', value: 10 },
-  { label: 'Orta yazı', short: 'A', value: 14 },
-  { label: 'Büyük yazı', short: 'A', value: 20 },
+  { label: 'Small text', value: 10 },
+  { label: 'Medium text', value: 14 },
+  { label: 'Large text', value: 20 },
 ];
 
 const STYLE_KEY = 'cde.markupStyle';
@@ -86,92 +77,98 @@ export function MarkupToolbar({
   /** Damga penceresini açar (2.10e); yalnızca damga yerleştirebilene verilir */
   onStamp?: () => void;
 }) {
+  const btn = (pressed: boolean) => `apc-iconbtn apc-dock-btn${pressed ? ' is-active' : ''}`;
   return (
-    <Paper withBorder shadow="sm" p={6} role="toolbar" aria-label="İşaretleme araçları">
-      <Stack gap={6}>
-        <Group gap={4}>
-          {TOOLS.map((t) => (
-            <Tooltip key={t.tool} label={t.label} withArrow>
-              <ActionIcon
-                size="md"
-                variant={tool === t.tool ? 'filled' : 'default'}
-                aria-label={t.label}
-                aria-pressed={tool === t.tool}
-                onClick={() => onTool(t.tool)}
-              >
-                <span aria-hidden>{t.icon}</span>
-              </ActionIcon>
-            </Tooltip>
-          ))}
-          {onStamp && (
-            <Tooltip label={MARKUP_KIND_LABELS.stamp} withArrow>
-              <ActionIcon size="md" variant="default" aria-label="Damga" onClick={onStamp}>
-                <span aria-hidden>⎔</span>
-              </ActionIcon>
-            </Tooltip>
-          )}
-        </Group>
-        <Divider />
-        <Group gap={6}>
-          {MARKUP_COLORS.map((c) => (
-            <ColorSwatch
-              key={c.hex}
-              component="button"
-              type="button"
-              size={20}
-              color={c.hex}
-              aria-label={`Renk: ${c.name}`}
-              aria-pressed={style.stroke === c.hex}
+    <div className="apc-markupbar" role="toolbar" aria-label="Markup tools">
+      <div className="apc-markupbar-group">
+        {TOOLS.map((t) => (
+          <button
+            key={t.tool}
+            type="button"
+            className={btn(tool === t.tool)}
+            aria-label={t.label}
+            title={t.label}
+            aria-pressed={tool === t.tool}
+            onClick={() => onTool(t.tool)}
+          >
+            <Icon name={t.icon} size={18} />
+          </button>
+        ))}
+        {onStamp && (
+          <button
+            type="button"
+            className={btn(false)}
+            aria-label={MARKUP_KIND_LABELS.stamp}
+            title={MARKUP_KIND_LABELS.stamp}
+            onClick={onStamp}
+          >
+            <Icon name="stamp" size={18} />
+          </button>
+        )}
+      </div>
+      <div className="apc-markupbar-group">
+        {MARKUP_COLORS.map((c) => (
+          <button
+            key={c.hex}
+            type="button"
+            className={`apc-swatch${style.stroke === c.hex ? ' is-active' : ''}`}
+            style={{ background: c.hex }}
+            aria-label={`Colour: ${c.name}`}
+            title={c.name}
+            aria-pressed={style.stroke === c.hex}
+            onClick={() => onStyle({ ...style, stroke: c.hex, fill: style.fill && c.hex })}
+          />
+        ))}
+      </div>
+      <div className="apc-markupbar-group">
+        {WIDTHS.map((w) => (
+          <button
+            key={w.value}
+            type="button"
+            className={btn(style.width === w.value)}
+            aria-label={`Line width: ${w.label}`}
+            title={`Line width: ${w.label}`}
+            aria-pressed={style.width === w.value}
+            onClick={() => onStyle({ ...style, width: w.value })}
+          >
+            <span
+              aria-hidden
               style={{
-                cursor: 'pointer',
-                outline: style.stroke === c.hex ? '2px solid var(--mantine-color-blue-6)' : 'none',
-                outlineOffset: 2,
+                width: 14,
+                height: w.value + 1,
+                background: 'currentColor',
+                borderRadius: 1,
               }}
-              onClick={() => onStyle({ ...style, stroke: c.hex, fill: style.fill && c.hex })}
             />
-          ))}
-        </Group>
-        <Group gap={4} wrap="nowrap">
-          {WIDTHS.map((w) => (
-            <ActionIcon
-              key={w.value}
-              size="sm"
-              variant={style.width === w.value ? 'filled' : 'default'}
-              aria-label={`Kalınlık: ${w.label}`}
-              aria-pressed={style.width === w.value}
-              onClick={() => onStyle({ ...style, width: w.value })}
-            >
-              <span
-                aria-hidden
-                style={{ width: 12, height: w.value + 1, background: 'currentColor' }}
-              />
-            </ActionIcon>
-          ))}
-          {FONT_SIZES.map((f) => (
-            <ActionIcon
-              key={f.value}
-              size="sm"
-              variant={style.fontSize === f.value ? 'filled' : 'default'}
-              aria-label={f.label}
-              aria-pressed={style.fontSize === f.value}
-              onClick={() => onStyle({ ...style, fontSize: f.value })}
-            >
-              <Text span fz={f.value - 1} aria-hidden>
-                {f.short}
-              </Text>
-            </ActionIcon>
-          ))}
-        </Group>
-        <Checkbox
+          </button>
+        ))}
+        {FONT_SIZES.map((f) => (
+          <button
+            key={f.value}
+            type="button"
+            className={btn(style.fontSize === f.value)}
+            aria-label={f.label}
+            title={f.label}
+            aria-pressed={style.fontSize === f.value}
+            onClick={() => onStyle({ ...style, fontSize: f.value })}
+          >
+            <span aria-hidden style={{ fontSize: f.value + 1, fontWeight: 600, lineHeight: 1 }}>
+              A
+            </span>
+          </button>
+        ))}
+      </div>
+      <div className="apc-markupbar-group">
+        <Switch
           size="xs"
-          label="Dolgu"
+          label="Fill"
           checked={style.fill !== null}
           onChange={(e) => {
             const on = e.currentTarget.checked;
             onStyle({ ...style, fill: on ? style.stroke : null });
           }}
         />
-      </Stack>
-    </Paper>
+      </div>
+    </div>
   );
 }

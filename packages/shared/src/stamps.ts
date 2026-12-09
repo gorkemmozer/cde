@@ -16,12 +16,12 @@ export const stampElementTypeSchema = z.enum(STAMP_ELEMENT_TYPES);
 export type StampElementType = z.infer<typeof stampElementTypeSchema>;
 
 export const STAMP_ELEMENT_LABELS: Record<StampElementType, string> = {
-  company: 'Şirket adı',
-  title: 'Damga başlığı',
-  status: 'Onay durumu',
-  comments: 'Yorumlar',
-  approver: 'Onaylayan ve tarih',
-  legal: 'Yasal açıklama',
+  company: 'Company name',
+  title: 'Stamp title',
+  status: 'Approval status',
+  comments: 'Comments',
+  approver: 'Approver and date',
+  legal: 'Legal notice',
 };
 
 const text = (max: number) => z.string().trim().max(max);
@@ -68,8 +68,8 @@ export const DEFAULT_STAMP_STYLE: StampStyle = {
 /** Yeni şablonun öğeleri (Forma varsayılanları) */
 export const DEFAULT_STAMP_ELEMENTS: StampElement[] = [
   { type: 'company' },
-  { type: 'title', text: 'İnceleme' },
-  { type: 'status', options: ['Onaylandı', 'Yorumlarla onaylandı', 'Reddedildi'] },
+  { type: 'title', text: 'Review' },
+  { type: 'status', options: ['Approved', 'Approved with comments', 'Rejected'] },
   { type: 'comments', text: '' },
 ];
 
@@ -157,7 +157,7 @@ export function stampTextLines(content: StampContent): StampTextLine[] {
       case 'status':
         return [{ text: value, bold: true, scale: 1.1 }];
       case 'comments':
-        return [{ text: `Yorum: ${value}`, bold: false, scale: 1 }];
+        return [{ text: `Comment: ${value}`, bold: false, scale: 1 }];
       case 'legal':
         return [{ text: value, bold: false, scale: 0.8 }];
       default:
@@ -169,7 +169,7 @@ export function stampTextLines(content: StampContent): StampTextLine[] {
 /** Damgadaki tarih saat dilimi (sunucu UTC çalışsa da Türkiye saati yazılır) */
 export const STAMP_TIME_ZONE = 'Europe/Istanbul';
 
-/** "Ali Veli · 04.12.2026 14:05" */
+/** "Ali Veli · 04/12/2026 14:05" (arayüz dili, ADR 0031) */
 export function approverLine(name: string, at: Date, timeZone = STAMP_TIME_ZONE) {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat('tr-TR', {
@@ -184,7 +184,7 @@ export function approverLine(name: string, at: Date, timeZone = STAMP_TIME_ZONE)
       .formatToParts(at)
       .map((p) => [p.type, p.value]),
   );
-  return `${name} · ${parts.day}.${parts.month}.${parts.year} ${parts.hour}:${parts.minute}`;
+  return `${name} · ${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}`;
 }
 
 /**

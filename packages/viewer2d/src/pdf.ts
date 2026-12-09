@@ -22,6 +22,15 @@ import { rotateNorm, unrotateNorm, type Pin } from './pins.js';
 import { textRect } from './text-rect.js';
 import { fitView, pan, zoomAt, type View } from './view.js';
 
+/**
+ * Issue işareti (APC Tasarım Sistemi 2, IssueMarker): sivri köşeli etiket, mono numara, beyaz kenar.
+ * Renk duruma göre çağırandan gelir; yazı tipi sayfanın `--font-mono` token'ı.
+ */
+const MARKER_STYLE =
+  'box-sizing:border-box;min-width:26px;height:24px;padding:0 6px;border-radius:7px 7px 7px 2px;' +
+  'border:2px solid #fff;color:#fff;font:600 12px/1 var(--font-mono, ui-monospace, monospace);' +
+  'text-shadow:0 0 2px rgba(0,0,0,.55);filter:drop-shadow(0 1px 2px rgba(0,0,0,.3));cursor:pointer;';
+
 export interface PdfViewerState {
   page: number;
   pageCount: number;
@@ -139,7 +148,7 @@ export function createPdfViewer(container: HTMLElement, opts: PdfViewerOptions):
 
   const size = () => ({ w: container.clientWidth, h: container.clientHeight });
   const baseViewport = () => {
-    if (!page) throw new Error('PDF açık değil');
+    if (!page) throw new Error('No PDF is open');
     return page.getViewport({ scale: 1, rotation: (page.rotate + rotation) % 360 });
   };
   const state = (): PdfViewerState => ({
@@ -242,7 +251,7 @@ export function createPdfViewer(container: HTMLElement, opts: PdfViewerOptions):
     if (m.id) {
       g.dataset.markup = m.id;
       g.setAttribute('role', 'img');
-      g.setAttribute('aria-label', m.title ?? 'İşaretleme');
+      g.setAttribute('aria-label', m.title ?? 'Markup');
     }
     for (const el of geometry(shape, style, pts)) {
       el.setAttribute('pointer-events', 'none');
@@ -444,7 +453,7 @@ export function createPdfViewer(container: HTMLElement, opts: PdfViewerOptions):
     const box = boxOf(pts[0] as Pt, pts[1] as Pt);
     const ta = document.createElement('textarea');
     ta.value = initial;
-    ta.setAttribute('aria-label', 'İşaretleme metni');
+    ta.setAttribute('aria-label', 'Markup text');
     ta.style.cssText =
       `position:absolute;left:${box.x}px;top:${box.y}px;width:${Math.max(box.w, 80)}px;` +
       `height:${Math.max(box.h, 28)}px;box-sizing:border-box;padding:2px 4px;resize:none;` +
@@ -545,12 +554,10 @@ export function createPdfViewer(container: HTMLElement, opts: PdfViewerOptions):
       el.title = p.title ?? p.label;
       el.setAttribute('aria-label', p.title ?? p.label);
       el.dataset.pin = p.id;
-      // İğne: alt ucu noktayı gösterir
+      // İşaret (APC IssueMarker): sivri köşeli etiket, mono numara; alt-orta nokta yeri gösterir
       el.style.cssText =
         `position:absolute;left:${sx}px;top:${sy}px;transform:translate(-50%,-100%);` +
-        `pointer-events:auto;min-width:24px;height:24px;padding:0 6px;border-radius:12px 12px 12px 0;` +
-        `border:2px solid #fff;background:${p.color};color:#fff;font:600 11px sans-serif;cursor:pointer;` +
-        `box-shadow:0 1px 3px rgba(0,0,0,.4);opacity:${p.dimmed ? 0.45 : 1}`;
+        `pointer-events:auto;${MARKER_STYLE}background:${p.color};opacity:${p.dimmed ? 0.45 : 1}`;
       el.addEventListener('click', (e) => {
         e.stopPropagation();
         opts.onPinClick?.(p.id);

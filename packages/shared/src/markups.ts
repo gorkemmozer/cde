@@ -20,14 +20,14 @@ export const markupKindSchema = z.enum(MARKUP_KINDS);
 export type MarkupKind = z.infer<typeof markupKindSchema>;
 
 export const MARKUP_KIND_LABELS: Record<MarkupKind, string> = {
-  pen: 'Kalem',
-  line: 'Çizgi',
-  arrow: 'Ok',
-  rect: 'Dikdörtgen',
-  ellipse: 'Elips',
-  cloud: 'Bulut',
-  text: 'Metin',
-  stamp: 'Damga',
+  pen: 'Pen',
+  line: 'Line',
+  arrow: 'Arrow',
+  rect: 'Rectangle',
+  ellipse: 'Ellipse',
+  cloud: 'Cloud',
+  text: 'Text',
+  stamp: 'Stamp',
 };
 
 /** Sayfa oranı; sayfa dışına biraz taşmaya izin verilir (kenardaki çizimler) */

@@ -529,7 +529,8 @@ export function PdfViewerPage() {
         {markupsOpen && !placing && !stampPreset && (
           <div
             className="apc-viewer-float"
-            style={{ top: 12, left: '50%', transform: 'translateX(-50%)' }}
+            // Sağ üstte; Issue inspector'ı açıkken onun solunda (sol taraf liste kartlarına ayrılır)
+            style={{ top: 12, right: openIssue ? 'calc(var(--inspector-width) + 24px)' : 12 }}
           >
             <MarkupToolbar
               tool={markupTool}
@@ -557,16 +558,15 @@ export function PdfViewerPage() {
           </div>
         )}
         {markupListOpen && (
-          <div className="apc-viewer-float" style={{ top: 12, left: 64 }}>
-            <MarkupList
-              items={markupItems ?? []}
-              filter={markupFilter}
-              onFilter={setMarkupFilter}
-              meId={meId}
-              selectedId={selectedMarkupId}
-              onPick={(m) => void showMarkup(m.id)}
-            />
-          </div>
+          <MarkupList
+            items={markupItems ?? []}
+            filter={markupFilter}
+            onFilter={setMarkupFilter}
+            meId={meId}
+            selectedId={selectedMarkupId}
+            onPick={(m) => void showMarkup(m.id)}
+            onClose={() => setMarkupListOpen(false)}
+          />
         )}
         {listOpen && (
           <ViewerIssueList
