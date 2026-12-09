@@ -106,7 +106,9 @@ test('admin proje açar, klasör oluşturur ve üye ekler', async ({ browser }) 
   const adminSwitch = page.getByRole('switch', { name: 'admin project admin' });
   await expect(adminSwitch).toBeChecked();
   await adminSwitch.click({ force: true });
-  await expect(page.getByRole('alert')).toHaveText('The project’s last administrator cannot be removed');
+  await expect(page.getByRole('alert')).toHaveText(
+    'The project’s last administrator cannot be removed',
+  );
   await expect(adminSwitch).toBeChecked();
 
   // Şirket değişikliği kalıcıdır
